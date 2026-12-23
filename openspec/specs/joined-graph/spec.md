@@ -1,0 +1,124 @@
+# joined-graph Specification
+
+## Purpose
+Draw the open GO-CAM models as one graph, with the steps they have in common drawn once, so a curator
+can see how the models connect.
+
+## Requirements
+
+### Requirement: Matching units are one box
+
+The system SHALL draw units from different models as one box when all three match: the enabler, the
+molecular function, and the biological processes the function is directly linked to. Terms match when
+their IDs and any "NOT" are the same, and processes also need the same relation. Everything else,
+including cell type, location and complex components, MUST NOT affect the match.
+
+#### Scenario: Same step in two models
+
+- **WHEN** two open models each have a unit with the same enabler, function and process
+- **THEN** one box is drawn for both
+
+#### Scenario: Different cell types
+
+- **WHEN** two units match on all three but one is in a rod cell and the other in a cone cell
+- **THEN** one box is drawn for both
+
+#### Scenario: A NOT function
+
+- **WHEN** two units match except that one function is "NOT"
+- **THEN** two boxes are drawn
+
+### Requirement: Units with something missing are not joined
+
+The system SHALL draw a unit as its own box when its enabler, molecular function or biological process
+is missing.
+
+#### Scenario: No process
+
+- **WHEN** two units have the same enabler and function, and neither has a process
+- **THEN** two boxes are drawn
+
+### Requirement: Units of one model stay apart
+
+The system SHALL never draw two units of the same model as one box. When a model has two units that
+match a unit of another model, the first of them SHALL be the one that joins.
+
+#### Scenario: Two matching units in one model
+
+- **WHEN** one model has two matching units and another model has one
+- **THEN** two boxes are drawn, and one of them is shared by both models
+
+### Requirement: Shared boxes are marked
+
+The system SHALL show the number of models on a box that more than one model shares, for example
+"8 models". A box from one model SHALL have no such mark.
+
+#### Scenario: Shared by eight
+
+- **WHEN** eight open models have the same unit
+- **THEN** its box says "8 models"
+
+### Requirement: A box shows the terms of all its models
+
+The system SHALL show the enabler as the heading of a box and list its function and other terms with
+their relations. When the models behind a box differ, the terms of all of them SHALL be listed, each
+once. A term annotated with "NOT" SHALL be shown with "NOT" in front.
+
+#### Scenario: Rod and cone
+
+- **WHEN** a box joins a unit in a rod cell with one in a cone cell
+- **THEN** both cell types are listed in the box
+
+### Requirement: Arrows from all models
+
+The system SHALL draw every relation between two units, or between a unit and a molecule, from every
+open model, labeled with the relation's name, or its ID when Noctua gives no name. The same relation
+between the same two boxes SHALL be drawn once. An input SHALL be drawn from the molecule to the unit
+and labeled "input of".
+
+#### Scenario: Two models with the same arrow
+
+- **WHEN** two models both say that one shared unit directly positively regulates another
+- **THEN** one arrow is drawn between the two boxes
+
+#### Scenario: Unfamiliar relation
+
+- **WHEN** a model uses a relation the app has no color for
+- **THEN** the arrow is drawn in black with its name
+
+### Requirement: Molecules are separate
+
+The system SHALL draw each molecule of each model as its own circle, showing its name and, when the
+model gives one, its location.
+
+#### Scenario: Same molecule in two models
+
+- **WHEN** two models each have cGMP as an input of the same shared unit
+- **THEN** two cGMP circles are drawn
+
+### Requirement: Drawing follows the list of models
+
+The system SHALL redraw the graph when a model is added or removed, once every model has loaded or
+failed, and SHALL show "Loading models..." until then. A model that could not be opened SHALL be left
+out. Each redraw SHALL arrange the graph again and fit it in the window.
+
+#### Scenario: One model fails
+
+- **WHEN** three models are opened and one can't be
+- **THEN** the other two are drawn
+
+#### Scenario: Removing a model
+
+- **WHEN** the curator removes a model
+- **THEN** units only it had disappear, and boxes it shared have one model fewer
+
+### Requirement: Moving around the graph
+
+The system SHALL let the curator move the view by scrolling or by dragging the background, zoom at the
+pointer with Ctrl and the scroll wheel, and drag boxes and molecules. Dragging MUST NOT change any
+model.
+
+#### Scenario: Drag a box
+
+- **WHEN** the curator drags a box
+- **THEN** the box moves, its arrows follow, and nothing is saved to Noctua
