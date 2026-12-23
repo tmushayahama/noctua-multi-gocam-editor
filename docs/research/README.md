@@ -7,6 +7,7 @@ is worth taking from each, and what has to be decided before building.
 - [other-prototypes.md](other-prototypes.md) — `gocam-mega-editor`, PomBase, AmiGO 3, and our own tools
 - [join-rules.md](join-rules.md) — how models get joined, measured on 41 real models
 - [editing.md](editing.md) — what Noctua allows for single and multiple edits
+- [canvas-trial.md](canvas-trial.md) — 39 models drawn in JointJS: speed, and which version to use
 
 ## What this project is
 

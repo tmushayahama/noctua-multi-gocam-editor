@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Noctua Multi GO-CAM Editor — a React 19 + TypeScript SPA, embedded in Noctua as a workbench, for viewing and editing many GO-CAM models together. It follows the Noctua Visual Pathway Editor's stack: Vite, Tailwind CSS v4, Redux Toolkit + RTK Query, Mantine v9.
 
-The repository is a scaffold: app shell, login and tooling. `src/app/MultiGocamEditor.tsx` is a placeholder. `jointjs` and `dagre` are installed but not used yet.
+The repository is a scaffold: app shell, login and tooling. `src/app/MultiGocamEditor.tsx` is a placeholder. `@joint/core` and `dagre` are installed but not used yet.
 
 ### Directories to Ignore
 
