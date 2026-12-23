@@ -1,0 +1,40 @@
+schema: spec-driven
+
+context: |
+  A Noctua workbench where GO curators view and edit many GO-CAM models together. Models live in
+  Barista/Minerva. It is a universal workbench: Noctua passes it no model.
+  It is both a viewer and an editor. A view-only change must not rule out editing: everything
+  shown keeps the model and individuals it came from.
+  Minerva accepts one model per m3Batch request, so an edit across several models is several
+  saves, and some can fail while others succeed.
+  Background research and open decisions are in docs/research/. Its suggestions are not decided
+  requirements; ask before writing one into a spec.
+  Curator-facing wording (dialog text, menu labels, error messages) is part of the behavior
+  and must be specified exactly when a requirement depends on it.
+  Do not use people's names from conversations or issues as examples in artifacts; describe
+  the role instead (e.g. "the curator", "the model owner").
+  Prefer the simplest change that satisfies the request; no unrequested robustness or dedup.
+
+rules:
+  proposal:
+    - Reference GitHub issues as (#NNN) for this repo and owner/repo#NNN for others; never write
+      Closes/Fixes unless told to
+    - State explicitly what is out of scope when the request is narrow
+  specs:
+    - Describe behavior a curator can observe, not component or function names
+    - For any edit, state which models it changes and what the curator sees if a save fails
+  tasks:
+    - Do not add test-writing tasks unless the change is about tests or the user asked for them;
+      verify with existing tests, type-check, lint, or a described manual check in the browser
+    - Tasks that need a manual browser check say exactly what to click and what to expect
+  design:
+    - Use the shared dialog wrappers in src/@noctua.core/components/dialog/ over raw Modal
+
+operations:
+  apply:
+    guidance:
+      - Do not commit or push unless the user asks
+      - Work on the currently checked-out branch; do not create branches unless asked
+  archive:
+    guidance:
+      - Summarize which main specs were updated before finishing
