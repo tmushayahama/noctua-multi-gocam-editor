@@ -28,6 +28,9 @@ const modelApi = apiService.injectEndpoints({
 
 export const { useGetModelQuery } = modelApi
 
+/** What is known about one model so far. */
+export const selectModelResult = modelApi.endpoints.getModel.select
+
 /** Why a model could not be opened, for the curator. */
 export const getModelErrorMessage = (error: FetchBaseQueryError | SerializedError): string => {
   if (!('status' in error)) return `Noctua returned an error: ${error.message}`
