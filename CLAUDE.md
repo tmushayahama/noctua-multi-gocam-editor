@@ -1,0 +1,65 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+Noctua Multi GO-CAM Editor — a React 19 + TypeScript SPA, embedded in Noctua as a workbench, for viewing and editing many GO-CAM models together. It follows the Noctua Visual Pathway Editor's stack: Vite, Tailwind CSS v4, Redux Toolkit + RTK Query, Mantine v9.
+
+The repository is a scaffold: app shell, login and tooling. `src/app/MultiGocamEditor.tsx` is a placeholder. `jointjs` and `dagre` are installed but not used yet.
+
+### Directories to Ignore
+
+- `./workbenches/*/public/` — compiled deploy output; do not analyze or hand-edit.
+
+## Commands
+
+- `npm run dev` — dev server on port **4212**, under `/workbench/noctua-multi-gocam-editor/`
+- `npm run start` — same on host `0.0.0.0` (variants: `start:development`, `start:staging`, `start:production`)
+- `npm run build` — type-check, then build into `workbenches/noctua-multi-gocam-editor/public`
+- `npm run build:beta-test` — same into `workbenches/noctua-multi-gocam-editor-beta/public`, in `staging` mode
+- `npm run test` — Vitest (only `tests/**/*.test.{ts,tsx}`); single file: `npx vitest run tests/app/Toolbar.test.tsx`
+- `npm run test:e2e` — Playwright; stop any dev server on 4212 first, since it is reused
+- `npm run lint` / `lint:fix`, `npm run format`, `npm run type-check`
+- CI (`.github/workflows/ci.yml`) also fails a PR that changes `src/` without touching `openspec/changes/`, unless it has the `no-spec` label.
+
+Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `VITE_`. See `docs/workbench.md` for the build output, workbench type and what the Noctua host provides.
+
+## Architecture
+
+- `src/@noctua.core/` — shared library: dialogs, menu, toast, theme, constants. Some components keep their Redux slice alongside.
+- `src/app/` — store (`store/store.ts`, `store/apiService.ts`), typed hooks (`hooks.ts`), layout, and the page (`MultiGocamEditor.tsx`).
+- `src/features/` — self-contained feature modules (components, hooks, models, services, slices):
+  - `auth/` — Barista token (`?barista_token=`, then localStorage) and user info
+  - `users/` — contributor and group types
+- `tests/` — Vitest specs mirroring `src/`; `e2e/` — Playwright specs.
+- `workbenches/` — the Noctua workbench definitions (`config.yaml`) and their build output.
+
+RTK Query endpoints are injected into the one `apiService` and pass absolute URLs. New slices are registered in `store.ts`.
+
+## Enforced Patterns
+
+- **Typed Redux hooks only** — import `useAppDispatch`/`useAppSelector` from `src/app/hooks.ts`; the `react-redux` ones are lint errors.
+- **`import type`** for type-only imports.
+- **Path alias** — `@/*` for `src/*`, `@tests/*` for `tests/*`.
+- **UI library** — Mantine for components, Tailwind for layout and utilities. Use the dialog wrappers in `src/@noctua.core/components/dialog/` over raw `<Modal>`.
+- **Unused parameters** — prefix with `_`.
+
+## Conventions
+
+- Prettier: no semicolons, single quotes, 2-space indent, 100-char width, `arrowParens: avoid`. Tailwind classes are auto-sorted.
+- Naming: PascalCase for components, camelCase for hooks and utilities.
+
+## Task Management
+
+Non-trivial work is tracked with [OpenSpec](openspec/) (`spec-driven` schema; project rules in `openspec/config.yaml`).
+
+- `openspec/specs/<capability>/spec.md` — current behavior of the app, one folder per capability.
+- `openspec/changes/<name>/` — work in progress: `proposal.md`, `design.md`, `tasks.md`, and delta specs under `specs/`.
+- Workflow: `/opsx:explore` (think) → `/opsx:propose` (create change) → `/opsx:apply` (implement, ticking `tasks.md`) → `/opsx:archive` (merge deltas into `specs/`).
+- Resuming after context loss: read the open change's `tasks.md`; unchecked boxes are the checkpoint.
+
+## Git Commits
+
+- **Never** add `Co-Authored-By: Claude ...` trailers (or any Claude attribution) to commit messages.
+- Keep messages short: a one-line subject plus a few brief bullets, not paragraphs.
