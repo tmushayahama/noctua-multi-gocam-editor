@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Noctua Multi GO-CAM Editor — a React 19 + TypeScript SPA, embedded in Noctua as a workbench, for viewing and editing many GO-CAM models together. It follows the Noctua Visual Pathway Editor's stack: Vite, Tailwind CSS v4, Redux Toolkit + RTK Query, Mantine v9.
 
-So far it opens models from a list of IDs and draws them as one graph, with matching units joined. It does not edit yet.
+So far it opens models from a list of IDs, draws them as one graph with matching units joined, and has tools to read that graph (join options, details, search, colors, cell type layout, checks). It does not edit yet.
 
 ### Directories to Ignore
 
@@ -32,7 +32,7 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
 - `src/features/` — self-contained feature modules (components, hooks, models, services, slices):
   - `auth/` — Barista token (`?barista_token=`, then localStorage) and user info
   - `gocam/` — open models (`?ids=`), reading them from Barista, and the parser from Minerva JSON to activities, and joining activities across models (`joinServices.ts`)
-  - `pathway/` — the JointJS canvas (`@joint/core` 4, laid out with `dagre`)
+  - `pathway/` — the JointJS canvas (`@joint/core` 4, laid out with `dagre`), its toolbar and side panel. Join options and layout live in the page address (`?join=`, `?layout=`), the rest of the view in `viewSlice.ts`
   - `users/` — contributor and group types
 - `tests/` — Vitest specs mirroring `src/`; `e2e/` — Playwright specs.
 - `workbenches/` — the Noctua workbench definitions (`config.yaml`) and their build output.

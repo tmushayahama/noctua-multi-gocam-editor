@@ -3,6 +3,17 @@ import { Relations } from '@/@noctua.core/models/relations'
 export const UNIT_COLOR = '#c8e6c9'
 export const MOLECULE_COLOR = { fill: '#b2dfdb', stroke: '#80cbc4' }
 
+/** With boxes colored by "Shared". */
+export const SHARED_COLOR = '#ffe082'
+export const SINGLE_COLOR = '#eeeeee'
+
+export const SELECTED_COLOR = '#1e88e5'
+/** The outline of a unit without a cell type. */
+export const NO_CELL_COLOR = '#ef6c00'
+
+/** A light color for a model, by its place in the list. Neighbors in the list are far apart. */
+export const getModelColor = (index: number) => `hsl(${Math.round(index * 137.5) % 360} 65% 78%)`
+
 interface EdgeColor {
   line: string
   text: string

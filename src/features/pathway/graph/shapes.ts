@@ -1,5 +1,5 @@
 import { dia, g, shapes } from '@joint/core'
-import type { BoxRow } from '@/features/gocam/services/joinServices'
+import type { BoxRow, JoinedEdge } from '@/features/gocam/services/joinServices'
 import { getEdgeColor, MOLECULE_COLOR, UNIT_COLOR } from './colors'
 
 // The look of the unit box and the arrow comes from the Visual Pathway Editor.
@@ -12,6 +12,33 @@ const FOOTER_HEIGHT = 22
 const MOLECULE_SIZE = 120
 const ROWS = 'rows'
 
+/** Around the contents of a cell or organelle box. */
+export const BOX_PADDING = 24
+export const BOX_TITLE_HEIGHT = 64
+
+/**
+ * The name in large letters, shown instead of the other text when zoomed out. Short names get the
+ * largest letters that fit.
+ */
+const getFarLabelAttrs = (label: string, width: number) => {
+  // Noctua ends gene names with a species code, as in "GNB5 Hsap".
+  const text = label.replace(/ [A-Z][a-z]{3}$/, '')
+  const longestWord = Math.max(...text.split(' ').map(word => word.length))
+  const fontSize = Math.min(56, Math.max(26, width / (longestWord * 0.75)))
+  return { text, fontSize }
+}
+
+const farLabel = {
+  x: 'calc(w/2)',
+  y: 'calc(h/2)',
+  fontFamily: FONT_FAMILY,
+  fontWeight: 600,
+  fill: 'black',
+  textAnchor: 'middle',
+  textVerticalAnchor: 'middle',
+  textWrap: { width: '92%', height: '92%', ellipsis: true },
+}
+
 /** Rows sit under the header, in order. */
 const rowPosition = (ports: dia.Element.Port[]) =>
   ports.map((_port, index) => new g.Point(0, HEADER_HEIGHT + index * ROW_HEIGHT))
@@ -23,6 +50,8 @@ const rowText = {
   textAnchor: 'start',
   textVerticalAnchor: 'middle',
 }
+
+const getModelCountLabel = (modelCount: number) => (modelCount > 1 ? `${modelCount} models` : '')
 
 /** A unit: the enabler as heading, a row per term, and the number of models at the bottom. */
 export class NodeCellList extends dia.Element {
@@ -54,6 +83,7 @@ export class NodeCellList extends dia.Element {
           textAnchor: 'end',
           textVerticalAnchor: 'middle',
         },
+        farLabel,
       },
       ports: {
         groups: {
@@ -93,13 +123,15 @@ export class NodeCellList extends dia.Element {
       { tagName: 'rect', selector: 'body' },
       { tagName: 'text', selector: 'label' },
       { tagName: 'text', selector: 'modelCount' },
+      { tagName: 'text', selector: 'farLabel' },
     ]
   }
 
   static create(uid: string, label: string, rows: BoxRow[], modelCount: number): NodeCellList {
     const box = new NodeCellList({ id: uid })
     box.attr('label/text', label)
-    box.attr('modelCount/text', modelCount > 1 ? `${modelCount} models` : '')
+    box.attr('farLabel', getFarLabelAttrs(label, BOX_WIDTH))
+    box.attr('modelCount/text', getModelCountLabel(modelCount))
     box.addPorts(
       rows.map(({ relation, term }) => {
         const x = relation ? 60 : 8
@@ -141,6 +173,7 @@ export class NodeCellMolecule extends dia.Element {
           textVerticalAnchor: 'middle',
           textWrap: { width: '85%', height: '80%', ellipsis: true },
         },
+        farLabel,
       },
     }
   }
@@ -149,13 +182,54 @@ export class NodeCellMolecule extends dia.Element {
     this.markup = [
       { tagName: 'circle', selector: 'body' },
       { tagName: 'text', selector: 'label' },
+      { tagName: 'text', selector: 'farLabel' },
     ]
   }
 
-  static create(uid: string, label: string): NodeCellMolecule {
+  static create(uid: string, name: string, details: string[], modelCount: number) {
     const molecule = new NodeCellMolecule({ id: uid })
-    molecule.attr('label/text', label)
+    const lines = [name, ...details, getModelCountLabel(modelCount)].filter(Boolean)
+    molecule.attr('label/text', lines.join('\n'))
+    molecule.attr('farLabel', getFarLabelAttrs(name, MOLECULE_SIZE))
     return molecule
+  }
+}
+
+/** A cell type, or an organelle inside one. Units and molecules can be dragged in and out. */
+export class CellBox extends dia.Element {
+  override defaults() {
+    return {
+      ...super.defaults,
+      type: 'noctua.CellBox',
+      attrs: {
+        root: { cursor: 'move' },
+        body: { width: 'calc(w)', height: 'calc(h)', rx: 12, ry: 12, stroke: '#9e9e9e' },
+        label: {
+          x: BOX_PADDING,
+          y: BOX_TITLE_HEIGHT / 2,
+          fontFamily: FONT_FAMILY,
+          fontWeight: 600,
+          fill: '#424242',
+          textVerticalAnchor: 'middle',
+          textWrap: { width: `calc(w-${2 * BOX_PADDING})`, maxLineCount: 1, ellipsis: true },
+        },
+      },
+    }
+  }
+
+  override preinitialize() {
+    this.markup = [
+      { tagName: 'rect', selector: 'body' },
+      { tagName: 'text', selector: 'label' },
+    ]
+  }
+
+  static create(label: string, kind: 'cell' | 'organelle'): CellBox {
+    // Below the arrows, with organelles above the cell they are in.
+    const box = new CellBox({ z: kind === 'cell' ? -3 : -2 })
+    box.attr('label', { text: label, fontSize: kind === 'cell' ? 40 : 22 })
+    box.attr('body/fill', kind === 'cell' ? '#eef4fb' : '#fffdf3')
+    return box
   }
 }
 
@@ -165,9 +239,14 @@ export class NodeLink extends shapes.standard.Link {
     return { ...super.defaults, type: 'noctua.NodeLink' }
   }
 
-  static create(relationId: string, label: string, sourceId: string, targetId: string): NodeLink {
-    const { line, text } = getEdgeColor(relationId)
-    const link = new NodeLink({ source: { id: sourceId }, target: { id: targetId }, z: -1 })
+  static create({ uid, id }: JoinedEdge, label: string, sourceId: string, targetId: string) {
+    const { line, text } = getEdgeColor(id)
+    const link = new NodeLink({
+      id: uid,
+      source: { id: sourceId },
+      target: { id: targetId },
+      z: -1,
+    })
     link.attr('line', {
       stroke: line,
       strokeWidth: 1,
@@ -208,5 +287,5 @@ export class NodeLink extends shapes.standard.Link {
 /** Shapes by type name, for the graph and the paper. */
 export const cellNamespace = {
   ...shapes,
-  noctua: { NodeCellList, NodeCellMolecule, NodeLink },
+  noctua: { NodeCellList, NodeCellMolecule, CellBox, NodeLink },
 }

@@ -1,0 +1,59 @@
+# Spec Delta
+
+## Purpose
+
+Show a curator which models are behind a box, what each of them says, the evidence for it, and where
+they disagree.
+
+## ADDED Requirements
+
+### Requirement: Details of the selected box
+
+The system SHALL show the details of a box or molecule in a panel when it is clicked: its models by
+title, and for each of enabler, complex components, function, process, location, cell type, anatomy,
+inputs, outputs and other terms, every term with the models that give it. A field no model gives SHALL
+be left out, except cell type, which SHALL say "None given".
+
+#### Scenario: Shared box
+
+- **WHEN** the curator clicks a box marked "8 models"
+- **THEN** the panel lists the 8 models by title and the terms with the number of models giving each
+
+#### Scenario: Nothing selected
+
+- **WHEN** nothing is selected
+- **THEN** the panel says "Click a box to see the models behind it."
+
+#### Scenario: Several selected
+
+- **WHEN** three boxes are selected
+- **THEN** the panel lists them by name, and clicking a name shows its details
+
+### Requirement: Disagreements are marked
+
+The system SHALL mark a field "Models differ" when the models behind the box do not all give the same
+terms for it.
+
+#### Scenario: Different components
+
+- **WHEN** one model's complex is CNGA1 and CNGB1 and another's is CNGA3 and CNGB3
+- **THEN** "Complex components" is marked "Models differ" and each component shows which models give it
+
+### Requirement: Evidence by model
+
+The system SHALL show, for each term and model, the evidence for it: the evidence type, the reference
+and the "with" value, or "No evidence". PubMed and DOI references SHALL be links.
+
+#### Scenario: Different papers
+
+- **WHEN** two models give the same process based on different papers
+- **THEN** the curator can open the process and see each model with its own reference
+
+### Requirement: Open a model in the Visual Pathway Editor
+
+The system SHALL link each model in the panel to that model in the Visual Pathway Editor, in a new tab.
+
+#### Scenario: Follow the link
+
+- **WHEN** the curator clicks "Open in Visual Pathway Editor" next to a model
+- **THEN** the editor opens with that model

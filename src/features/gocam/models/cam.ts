@@ -11,8 +11,7 @@ export enum RootTypes {
   /** Gene products. ChEBI files them under CHEMICAL_ENTITY, so they carry both. */
   MOLECULAR_ENTITY = 'CHEBI:33695',
   CHEMICAL_ENTITY = 'CHEBI:24431',
-  CELL_TYPE = 'CL:0000000',
-  ANATOMICAL_ENTITY = 'UBERON:0001062',
+  EVIDENCE = 'ECO:0000000',
 }
 
 // `modelId` is on every node, edge and activity because models are shown together and an
@@ -30,6 +29,17 @@ export interface GraphNode {
   isComplement: boolean
 }
 
+export interface Evidence {
+  uid: string
+  /** The evidence type, e.g. ECO:0000314. */
+  id: string
+  label: string
+  /** E.g. PMID:12815043. */
+  reference: string
+  /** The "with/from" value, often empty. */
+  with: string
+}
+
 export interface Edge {
   /** Minerva gives edges no ID; this is subject, relation and object, so it survives a reload. */
   uid: string
@@ -39,6 +49,8 @@ export interface Edge {
   label: string
   sourceId: string
   targetId: string
+  target: GraphNode
+  evidence: Evidence[]
 }
 
 export interface Activity {
@@ -50,7 +62,10 @@ export interface Activity {
   rootNode: GraphNode
   enabledBy: GraphNode | null
   nodes: GraphNode[]
+  /** Edges inside the activity. */
   edges: Edge[]
+  /** Edges from the root node to other activities and molecules. */
+  connections: Edge[]
 }
 
 export interface GraphModel {
@@ -58,6 +73,4 @@ export interface GraphModel {
   title?: string
   state?: string
   activities: Activity[]
-  /** Edges between two activities, or an activity and a molecule. */
-  activityConnections: Edge[]
 }

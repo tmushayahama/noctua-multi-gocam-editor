@@ -1,30 +1,59 @@
 import type React from 'react'
+import type { RefObject } from 'react'
 import { useEffect, useRef } from 'react'
-import { useLoadedModels } from '@/features/gocam/hooks/useLoadedModels'
-import { joinModels } from '@/features/gocam/services/joinServices'
+import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { useOpenModels } from '@/features/gocam/hooks/useOpenModels'
+import type { JoinedGraph } from '@/features/gocam/services/joinServices'
 import { CamCanvas } from '../graph/camCanvas'
+import { useGraphOptions } from '../hooks/useGraphOptions'
+import {
+  selectBoxes,
+  selectColorBy,
+  selectHighlightedModelId,
+  selectSelectedUids,
+} from '../slices/viewSlice'
+
+interface PathwayGraphProps {
+  graph: JoinedGraph
+  isLoading: boolean
+  /** Filled in here, for the toolbar and the panels to show boxes with. */
+  canvasRef: RefObject<CamCanvas | null>
+}
 
 /** The open models, drawn as one graph. */
-const PathwayGraph: React.FC = () => {
-  const { models, isLoading } = useLoadedModels()
+const PathwayGraph: React.FC<PathwayGraphProps> = ({ graph, isLoading, canvasRef }) => {
+  const dispatch = useAppDispatch()
+  const { modelIds } = useOpenModels()
+  const { layout } = useGraphOptions()
+  const selectedUids = useAppSelector(selectSelectedUids)
+  const colorBy = useAppSelector(selectColorBy)
+  const highlightedModelId = useAppSelector(selectHighlightedModelId)
   const containerRef = useRef<HTMLDivElement>(null)
-  const canvasRef = useRef<CamCanvas | null>(null)
 
   useEffect(() => {
     if (!containerRef.current) return
     const canvas = new CamCanvas(containerRef.current)
+    canvas.onSelect = (uids, mode) => dispatch(selectBoxes({ uids, mode }))
     canvasRef.current = canvas
-    return () => canvas.destroy()
-  }, [])
+    return () => {
+      canvas.destroy()
+      canvasRef.current = null
+    }
+  }, [canvasRef, dispatch])
 
   // Once, when the last model is in, so the graph doesn't jump with each one.
   useEffect(() => {
-    if (!isLoading) canvasRef.current?.draw(joinModels(models))
-  }, [models, isLoading])
+    if (!isLoading) canvasRef.current?.draw(graph, layout)
+  }, [canvasRef, graph, layout, isLoading])
+
+  // After every render: a redraw makes new shapes, and unchanged ones cost nothing.
+  useEffect(() => {
+    canvasRef.current?.setStyle({ selectedUids, colorBy, highlightedModelId, modelIds })
+  })
 
   return (
-    <div className="relative min-w-0 flex-1 overflow-hidden bg-white">
-      <div className="absolute inset-0 select-none" ref={containerRef} />
+    <div className="relative min-h-0 flex-1 overflow-hidden bg-white">
+      <div className="graph-canvas absolute inset-0 select-none" ref={containerRef} />
       {isLoading && (
         <p className="absolute top-3 left-3 rounded border border-gray-300 bg-white px-2 py-1 text-sm">
           Loading models...

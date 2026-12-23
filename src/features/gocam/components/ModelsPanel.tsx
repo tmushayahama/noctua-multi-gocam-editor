@@ -2,7 +2,7 @@ import type React from 'react'
 import { useState } from 'react'
 import { Button, Textarea } from '@mantine/core'
 import { useOpenModels } from '../hooks/useOpenModels'
-import { parseModelIds } from '../services/modelIds'
+import { parseModelIds } from '../services/addressParams'
 import ModelRow from './ModelRow'
 
 const ModelsPanel: React.FC = () => {
@@ -35,8 +35,13 @@ const ModelsPanel: React.FC = () => {
         <p className="px-3 text-sm text-gray-600">No models open.</p>
       ) : (
         <ul className="min-h-0 flex-1 overflow-y-auto">
-          {modelIds.map(modelId => (
-            <ModelRow key={modelId} modelId={modelId} onRemove={() => removeModel(modelId)} />
+          {modelIds.map((modelId, index) => (
+            <ModelRow
+              key={modelId}
+              modelId={modelId}
+              index={index}
+              onRemove={() => removeModel(modelId)}
+            />
           ))}
         </ul>
       )}

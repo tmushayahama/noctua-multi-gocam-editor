@@ -1,18 +1,19 @@
-import { useLocation, useNavigate } from 'react-router-dom'
-import { parseModelIds, withModelIds } from '../services/modelIds'
+import { useMemo } from 'react'
+import { parseModelIds, stripModelPrefix } from '../services/addressParams'
+import { useListParam } from './useListParam'
 
 /** The open models. The page address is the only record of them. */
 export const useOpenModels = () => {
-  const { search } = useLocation()
-  const navigate = useNavigate()
-  const modelIds = parseModelIds(new URLSearchParams(search).get('ids') ?? '')
-
-  const setModelIds = (ids: string[]) =>
-    navigate({ search: withModelIds(search, ids) }, { replace: true })
+  const [ids, updateIds] = useListParam('ids')
+  const modelIds = useMemo(() => parseModelIds(ids.join()), [ids])
 
   return {
     modelIds,
-    addModels: (ids: string[]) => setModelIds([...new Set([...modelIds, ...ids])]),
-    removeModel: (id: string) => setModelIds(modelIds.filter(modelId => modelId !== id)),
+    addModels: (added: string[]) =>
+      updateIds(current => [...new Set([...current, ...added].map(stripModelPrefix))]),
+    removeModel: (removed: string) =>
+      updateIds(current =>
+        current.filter(id => stripModelPrefix(id) !== stripModelPrefix(removed))
+      ),
   }
 }
