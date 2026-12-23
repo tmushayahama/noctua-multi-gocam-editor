@@ -13,8 +13,9 @@ export const useLoadedModels = () => {
   )
   const isLoading = useAppSelector(state =>
     modelIds.some(id => {
-      const { isUninitialized, isLoading } = selectModelResult(id)(state)
-      return isUninitialized || isLoading
+      const { data, isUninitialized, isLoading } = selectModelResult(id)(state)
+      // One that is read again stays as it is until the answer comes.
+      return !data && (isUninitialized || isLoading)
     })
   )
   return { models, isLoading }

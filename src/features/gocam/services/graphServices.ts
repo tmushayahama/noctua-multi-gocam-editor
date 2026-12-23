@@ -132,6 +132,7 @@ export function transformGraphData(data: MinervaModel): GraphModel {
     id: modelId,
     title: getAnnotations(data.annotations, 'title')[0],
     state: getAnnotations(data.annotations, 'state')[0],
+    groupIds: getAnnotations(data.annotations, 'providedBy'),
     activities,
   }
 }

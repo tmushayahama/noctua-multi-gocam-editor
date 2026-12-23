@@ -4,24 +4,27 @@ import { useEffect, useRef } from 'react'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { useOpenModels } from '@/features/gocam/hooks/useOpenModels'
 import type { JoinedGraph } from '@/features/gocam/services/joinServices'
+import { findArrow, findBoxes } from '@/features/gocam/services/joinServices'
 import { CamCanvas } from '../graph/camCanvas'
 import { useGraphOptions } from '../hooks/useGraphOptions'
 import {
-  selectBoxes,
   selectColorBy,
   selectHighlightedModelId,
   selectSelectedUids,
+  setSelection,
 } from '../slices/viewSlice'
 
 interface PathwayGraphProps {
   graph: JoinedGraph
+  /** Changes when the graph should be arranged anew. */
+  viewKey: string
   isLoading: boolean
   /** Filled in here, for the toolbar and the panels to show boxes with. */
   canvasRef: RefObject<CamCanvas | null>
 }
 
 /** The open models, drawn as one graph. */
-const PathwayGraph: React.FC<PathwayGraphProps> = ({ graph, isLoading, canvasRef }) => {
+const PathwayGraph: React.FC<PathwayGraphProps> = ({ graph, viewKey, isLoading, canvasRef }) => {
   const dispatch = useAppDispatch()
   const { modelIds } = useOpenModels()
   const { layout } = useGraphOptions()
@@ -29,11 +32,12 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({ graph, isLoading, canvasRef
   const colorBy = useAppSelector(selectColorBy)
   const highlightedModelId = useAppSelector(selectHighlightedModelId)
   const containerRef = useRef<HTMLDivElement>(null)
+  const drawnViewKey = useRef('')
 
   useEffect(() => {
     if (!containerRef.current) return
     const canvas = new CamCanvas(containerRef.current)
-    canvas.onSelect = (uids, mode) => dispatch(selectBoxes({ uids, mode }))
+    canvas.onSelect = uids => dispatch(setSelection(uids))
     canvasRef.current = canvas
     return () => {
       canvas.destroy()
@@ -43,13 +47,27 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({ graph, isLoading, canvasRef
 
   // Once, when the last model is in, so the graph doesn't jump with each one.
   useEffect(() => {
-    if (!isLoading) canvasRef.current?.draw(graph, layout)
-  }, [canvasRef, graph, layout, isLoading])
+    if (isLoading) return
+    canvasRef.current?.draw(graph, layout, viewKey === drawnViewKey.current)
+    drawnViewKey.current = viewKey
+  }, [canvasRef, graph, layout, viewKey, isLoading])
 
   // After every render: a redraw makes new shapes, and unchanged ones cost nothing.
   useEffect(() => {
-    canvasRef.current?.setStyle({ selectedUids, colorBy, highlightedModelId, modelIds })
+    const boxUids = findBoxes(graph, selectedUids).map(({ uid }) => uid)
+    const arrowUid = findArrow(graph, selectedUids)?.uid ?? []
+    canvasRef.current?.setStyle({
+      selectedUids: boxUids.concat(arrowUid),
+      colorBy,
+      highlightedModelId,
+      modelIds,
+    })
   })
+
+  // A box that was just added can be anywhere.
+  useEffect(() => {
+    canvasRef.current?.reveal(selectedUids)
+  }, [canvasRef, selectedUids])
 
   return (
     <div className="relative min-h-0 flex-1 overflow-hidden bg-white">

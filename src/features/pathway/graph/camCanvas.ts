@@ -20,7 +20,7 @@ import {
 } from './colors'
 import { exportPng } from './exportPng'
 import type { LayoutNode } from './layout'
-import { arrange } from './layout'
+import { arrange, keepPositions } from './layout'
 import { CellBox, cellNamespace, NodeCellList, NodeCellMolecule, NodeLink } from './shapes'
 
 const MIN_SCALE = 0.05
@@ -31,7 +31,6 @@ const FADED = 0.15
 
 export type GraphLayout = 'flow' | 'cells'
 export type ColorBy = 'default' | 'shared' | 'model'
-export type SelectMode = 'replace' | 'toggle' | 'add'
 
 export interface GraphStyle {
   selectedUids: string[]
@@ -71,8 +70,8 @@ const getFill = (colors: string[]) =>
 
 /** The JointJS side of the canvas. Shows a joined graph and handles moving around in it. */
 export class CamCanvas {
-  /** Called when the curator selects on the canvas. */
-  onSelect: (uids: string[], mode: SelectMode) => void = () => {}
+  /** Called with what is selected from now on: boxes, by their first unit, or one arrow. */
+  onSelect: (uids: string[]) => void = () => {}
 
   private graph = new dia.Graph({}, { cellNamespace })
   private paper: dia.Paper
@@ -99,7 +98,7 @@ export class CamCanvas {
       clickThreshold: 5,
       defaultConnectionPoint: { name: 'boundary', args: { sticky: true } },
       defaultConnector: { name: 'smooth' },
-      // Boxes can be dragged. Arrows can't be redrawn until there is editing.
+      // Dragging a box only changes the drawing. Relations are edited in a dialog.
       interactive: {
         elementMove: true,
         linkMove: false,
@@ -117,7 +116,9 @@ export class CamCanvas {
     this.listenForSelecting()
   }
 
-  draw({ activities, edges }: JoinedGraph, layout: GraphLayout) {
+  /** `isUpdate` is for a change in the models: what is still there stays where it is. */
+  draw({ activities, edges }: JoinedGraph, layout: GraphLayout, isUpdate = false) {
+    const oldPositions = isUpdate ? this.getPositions(activities) : new Map<string, dia.Point>()
     this.boxes = new Map(activities.map(box => [box.uid, box]))
     this.edges = new Map(edges.map(edge => [edge.uid, edge]))
     const moleculeUids = new Set(
@@ -137,12 +138,13 @@ export class CamCanvas {
     this.graph.resetCells([...nodes.flatMap(flatten), ...links])
     this.stacking = new Map(this.graph.getCells().map(cell => [cell.id, cell.z()]))
     arrange(nodes, links)
+    keepPositions(nodes, oldPositions)
     const embed = ({ element, children = [] }: LayoutNode) => {
       children.forEach(embed)
       element.embed(children.map(child => child.element))
     }
     nodes.forEach(embed)
-    this.fit()
+    if (oldPositions.size === 0) this.fit()
   }
 
   setStyle({ selectedUids, colorBy, highlightedModelId, modelIds }: GraphStyle) {
@@ -178,7 +180,9 @@ export class CamCanvas {
       })
     }
     for (const { uid, edges } of this.edges.values()) {
-      this.graph.getCell(uid).attr('root/opacity', isFaded(edges) ? FADED : 1)
+      const link = this.graph.getCell(uid) as NodeLink
+      link.attr('root/opacity', isFaded(edges) ? FADED : 1)
+      link.setSelected(selectedUids.includes(uid))
     }
   }
 
@@ -188,7 +192,17 @@ export class CamCanvas {
 
   /** Bring boxes into view, as large as fits but not larger than life. */
   showBoxes(uids: string[]) {
-    this.showArea(this.graph.getCellsBBox(uids.map(uid => this.graph.getCell(uid))))
+    this.showArea(this.graph.getCellsBBox(uids.flatMap(uid => this.graph.getCell(uid) ?? [])))
+  }
+
+  /** Move these boxes into view if none of them is, without zooming. */
+  reveal(uids: string[]) {
+    const area = this.graph.getCellsBBox(uids.flatMap(uid => this.graph.getCell(uid) ?? []))
+    const visible = this.paper.getArea()
+    if (!area || area.intersect(visible)) return
+    const { sx } = this.paper.scale()
+    const { x, y } = visible.center().difference(area.center())
+    this.pan(x * sx, y * sx)
   }
 
   toPng() {
@@ -198,6 +212,37 @@ export class CamCanvas {
   destroy() {
     this.stopListening.abort()
     this.paper.remove()
+  }
+
+  /** Where the units of these boxes are drawn now. */
+  private getPositions(activities: JoinedActivity[]) {
+    const oldBoxes = new Map(
+      [...this.boxes.values()].flatMap(box => box.activities.map(({ uid }) => [uid, box.uid]))
+    )
+    const areas = [...this.boxes.keys()].map(uid => this.graph.getCell(uid).getBBox())
+    const positions = new Map<string, dia.Point>()
+    const takenUids = new Set<string>()
+    // A box that keeps its name comes first, because units that leave it are placed next to it.
+    const ordered = activities.toSorted(
+      (a, b) => Number(this.boxes.has(b.uid)) - Number(this.boxes.has(a.uid))
+    )
+    for (const box of ordered) {
+      const oldUid = box.activities.flatMap(({ uid }) => oldBoxes.get(uid) ?? [])[0]
+      const element = oldUid && this.graph.getCell(oldUid)
+      if (!element || !element.isElement()) continue
+      const area = element.getBBox()
+      if (takenUids.has(oldUid)) {
+        while (areas.some(other => other.intersect(area))) area.x += 40
+        areas.push(area)
+      }
+      positions.set(box.uid, { x: area.x, y: area.y })
+      takenUids.add(oldUid)
+    }
+    return positions
+  }
+
+  private getSelectedBoxes() {
+    return this.selectedUids.filter(uid => this.boxes.has(uid))
   }
 
   private showArea(area: dia.BBox | null) {
@@ -295,10 +340,16 @@ export class CamCanvas {
   private listenForSelecting() {
     this.paper.on('element:pointerclick', ({ model }: dia.ElementView, event: dia.Event) => {
       const uid = String(model.id)
-      if (this.boxes.has(uid)) this.onSelect([uid], event.shiftKey ? 'toggle' : 'replace')
+      if (!this.boxes.has(uid)) return
+      if (!event.shiftKey) return this.onSelect([uid])
+      const others = this.getSelectedBoxes().filter(other => other !== uid)
+      this.onSelect(this.selectedUids.includes(uid) ? others : [...others, uid])
+    })
+    this.paper.on('link:pointerclick', ({ model }: dia.LinkView) => {
+      this.onSelect([this.edges.get(String(model.id))!.edges[0].uid])
     })
     this.paper.on('blank:pointerclick', (event: dia.Event) => {
-      if (!event.shiftKey) this.onSelect([], 'replace')
+      if (!event.shiftKey) this.onSelect([])
     })
 
     this.paper.on('blank:pointerdown', event => {
@@ -330,10 +381,8 @@ export class CamCanvas {
         const uids = this.graph
           .findElementsInArea(this.paper.clientToLocalRect(area))
           .map(({ id }) => String(id))
-        this.onSelect(
-          uids.filter(uid => this.boxes.has(uid)),
-          'add'
-        )
+        const boxUids = uids.filter(uid => this.boxes.has(uid))
+        this.onSelect([...new Set([...this.getSelectedBoxes(), ...boxUids])])
       }
     )
   }

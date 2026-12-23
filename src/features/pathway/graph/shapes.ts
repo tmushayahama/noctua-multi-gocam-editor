@@ -282,6 +282,12 @@ export class NodeLink extends shapes.standard.Link {
     })
     return link
   }
+
+  setSelected(isSelected: boolean) {
+    const width = isSelected ? 3 : 1
+    this.attr('line/strokeWidth', width)
+    this.prop(['labels', 0, 'attrs', 'labelBody', 'strokeWidth'], width)
+  }
 }
 
 /** Shapes by type name, for the graph and the paper. */

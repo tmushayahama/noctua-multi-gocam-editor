@@ -140,6 +140,14 @@ export function getSharedGraph({ activities, edges }: JoinedGraph): JoinedGraph 
   }
 }
 
+/** The boxes these units or boxes are drawn as. A box keeps being found when its units change. */
+export const findBoxes = ({ activities }: JoinedGraph, uids: string[]) =>
+  activities.filter(box => box.activities.some(({ uid }) => uids.includes(uid)))
+
+/** The arrow a relation of one model is drawn as. */
+export const findArrow = ({ edges }: JoinedGraph, uids: string[]) =>
+  edges.find(arrow => arrow.edges.some(({ uid }) => uids.includes(uid)))
+
 /** The name of a box: the enabler of a unit, or the chemical of a molecule. */
 export const getBoxLabel = ({ activities: [{ enabledBy, rootNode }] }: JoinedActivity) =>
   getTermLabel(enabledBy ?? rootNode)

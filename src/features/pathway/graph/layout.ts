@@ -1,4 +1,4 @@
-import type { dia } from '@joint/core'
+import type { dia, g } from '@joint/core'
 import * as dagre from 'dagre'
 import { BOX_PADDING, BOX_TITLE_HEIGHT } from './shapes'
 
@@ -65,3 +65,45 @@ function arrangeLevel(nodes: LayoutNode[], links: dia.Link[]): Arrangement {
 /** Place everything from top to bottom, following the links. */
 export const arrange = (nodes: LayoutNode[], links: dia.Link[]) =>
   arrangeLevel(nodes, links).place(0, 0)
+
+const flatten = ({ element, children = [] }: LayoutNode): dia.Element[] => [
+  element,
+  ...children.flatMap(flatten),
+]
+
+/**
+ * Put back what had a position, make boxes fit around it again, and place what is new below it.
+ * Gives whether anything had one.
+ */
+export function keepPositions(nodes: LayoutNode[], positions: Map<string, dia.Point>): boolean {
+  const added: LayoutNode[] = []
+  let area: g.Rect | null = null
+  for (const node of nodes) {
+    const { element, children } = node
+    const position = positions.get(String(element.id))
+    if (children && keepPositions(children, positions)) {
+      const inner = children
+        .map(child => child.element.getBBox())
+        .reduce((all, box) => all.union(box))
+      element.position(inner.x - BOX_PADDING, inner.y - BOX_TITLE_HEIGHT)
+      element.resize(inner.width + 2 * BOX_PADDING, inner.height + BOX_TITLE_HEIGHT + BOX_PADDING)
+    } else if (position) {
+      element.position(position.x, position.y)
+    } else {
+      added.push(node)
+      continue
+    }
+    area = area ? area.union(element.getBBox()) : element.getBBox()
+  }
+  if (!area) return false
+
+  let left = area.x
+  for (const node of added) {
+    const { x, y, width } = node.element.getBBox()
+    for (const element of flatten(node)) {
+      element.translate(left - x, area.y + area.height + 60 - y)
+    }
+    left += width + 40
+  }
+  return true
+}

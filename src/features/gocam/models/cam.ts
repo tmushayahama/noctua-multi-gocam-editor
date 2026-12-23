@@ -12,19 +12,28 @@ export enum RootTypes {
   MOLECULAR_ENTITY = 'CHEBI:33695',
   CHEMICAL_ENTITY = 'CHEBI:24431',
   EVIDENCE = 'ECO:0000000',
+  ANATOMICAL_ENTITY = 'UBERON:0001062',
+}
+
+/** A term or a relation. */
+export interface Entity {
+  id: string
+  label: string
+}
+
+export interface Term extends Entity {
+  /** The broad kinds it belongs to, which say what it can be used for. */
+  rootTypes: string[]
 }
 
 // `modelId` is on every node, edge and activity because models are shown together and an
 // edit has to go back to the one it came from.
 
-export interface GraphNode {
+/** A term as used in a model. `id` is the term, e.g. GO:0003674. */
+export interface GraphNode extends Term {
   /** Minerva's ID for this individual, which is unique across models. */
   uid: string
   modelId: string
-  /** The term, e.g. GO:0003674. */
-  id: string
-  label: string
-  rootTypes: string[]
   /** A "NOT" annotation. */
   isComplement: boolean
 }
@@ -72,5 +81,7 @@ export interface GraphModel {
   id: string
   title?: string
   state?: string
+  /** The groups that work on the model, by the address that identifies them. */
+  groupIds: string[]
   activities: Activity[]
 }

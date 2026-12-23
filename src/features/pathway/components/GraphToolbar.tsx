@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button, SegmentedControl, Switch } from '@mantine/core'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { showToast } from '@/@noctua.core/components/toast/toastSlice'
+import { AddMenu } from '@/features/editing/components/EditActions'
 import type { JoinedGraph } from '@/features/gocam/services/joinServices'
 import type { CamCanvas, ColorBy, GraphLayout } from '../graph/camCanvas'
 import { useGraphOptions } from '../hooks/useGraphOptions'
@@ -13,11 +14,12 @@ import JoinOptionsMenu from './JoinOptionsMenu'
 
 interface GraphToolbarProps {
   graph: JoinedGraph
+  hasModels: boolean
   canvasRef: RefObject<CamCanvas | null>
   onShow: (uids: string[]) => void
 }
 
-const GraphToolbar: React.FC<GraphToolbarProps> = ({ graph, canvasRef, onShow }) => {
+const GraphToolbar: React.FC<GraphToolbarProps> = ({ graph, hasModels, canvasRef, onShow }) => {
   const dispatch = useAppDispatch()
   const { layout, setLayout } = useGraphOptions()
   const colorBy = useAppSelector(selectColorBy)
@@ -43,6 +45,7 @@ const GraphToolbar: React.FC<GraphToolbarProps> = ({ graph, canvasRef, onShow })
 
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-gray-300 bg-white px-3 py-2">
+      <AddMenu isDisabled={!hasModels} />
       <GraphSearch graph={graph} onShow={onShow} />
       <JoinOptionsMenu />
       <SegmentedControl

@@ -4,6 +4,7 @@ import { Button, Textarea } from '@mantine/core'
 import { useOpenModels } from '../hooks/useOpenModels'
 import { parseModelIds } from '../services/addressParams'
 import ModelRow from './ModelRow'
+import RelatedModels from './RelatedModels'
 
 const ModelsPanel: React.FC = () => {
   const { modelIds, addModels, removeModel } = useOpenModels()
@@ -45,6 +46,9 @@ const ModelsPanel: React.FC = () => {
           ))}
         </ul>
       )}
+      <div className="mt-auto border-t border-gray-300 p-3">
+        <RelatedModels />
+      </div>
     </aside>
   )
 }

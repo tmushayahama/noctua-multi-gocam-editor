@@ -1,10 +1,11 @@
 import type { PayloadAction } from '@reduxjs/toolkit'
 import { createSlice } from '@reduxjs/toolkit'
-import type { ColorBy, SelectMode } from '../graph/camCanvas'
+import type { ColorBy } from '../graph/camCanvas'
 
 export type SidePanelTab = 'details' | 'checks'
 
 interface ViewState {
+  /** Boxes, by a unit in them, or an arrow. */
   selectedUids: string[]
   colorBy: ColorBy
   highlightedModelId: string | null
@@ -25,17 +26,8 @@ export const viewSlice = createSlice({
   name: 'view',
   initialState,
   reducers: {
-    selectBoxes: (state, action: PayloadAction<{ uids: string[]; mode?: SelectMode }>) => {
-      const { uids, mode = 'replace' } = action.payload
-      if (mode === 'replace') {
-        state.selectedUids = uids
-      } else if (mode === 'add') {
-        state.selectedUids = [...new Set([...state.selectedUids, ...uids])]
-      } else {
-        const kept = state.selectedUids.filter(uid => !uids.includes(uid))
-        const added = uids.filter(uid => !state.selectedUids.includes(uid))
-        state.selectedUids = [...kept, ...added]
-      }
+    setSelection: (state, action: PayloadAction<string[]>) => {
+      state.selectedUids = action.payload
     },
     setColorBy: (state, action: PayloadAction<ColorBy>) => {
       state.colorBy = action.payload
@@ -59,7 +51,7 @@ export const viewSlice = createSlice({
   },
 })
 
-export const { selectBoxes, setColorBy, toggleHighlightedModel, setSharedOnly, setTab } =
+export const { setSelection, setColorBy, toggleHighlightedModel, setSharedOnly, setTab } =
   viewSlice.actions
 export const {
   selectSelectedUids,

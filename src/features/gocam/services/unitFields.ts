@@ -1,5 +1,5 @@
 import { Relations } from '@/@noctua.core/models/relations'
-import type { Activity, Edge, GraphNode } from '../models/cam'
+import type { Activity, Edge, GraphNode, Term } from '../models/cam'
 import { RootTypes } from '../models/cam'
 
 export type UnitField =
@@ -42,14 +42,14 @@ const COMPONENT_RELATIONS: string[] = [
 ]
 
 // Minerva gives cell types no root type of their own, only the one of anatomy.
-export const isCellType = (node: GraphNode) => node.id.startsWith('CL:')
+export const isCellType = (node: Term) => node.id.startsWith('CL:')
 
-const isAnatomy = (node: GraphNode) => node.id.startsWith('UBERON:')
+export const isAnatomy = (node: Term) => node.id.startsWith('UBERON:')
 
-export const isProcess = (node: GraphNode) => node.rootTypes.includes(RootTypes.BIOLOGICAL_PROCESS)
+export const isProcess = (node: Term) => node.rootTypes.includes(RootTypes.BIOLOGICAL_PROCESS)
 
 /** A cellular component that is a place. Complexes are cellular components in GO too. */
-export const isLocation = (node: GraphNode) =>
+export const isLocation = (node: Term) =>
   node.rootTypes.includes(RootTypes.CELLULAR_COMPONENT) &&
   !node.rootTypes.includes(RootTypes.PROTEIN_CONTAINING_COMPLEX)
 

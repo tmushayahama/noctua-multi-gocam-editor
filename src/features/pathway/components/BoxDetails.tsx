@@ -3,7 +3,8 @@ import { useAppSelector } from '@/app/hooks'
 import { ENVIRONMENT } from '@/@noctua.core/data/constants'
 import { parameterize } from '@/features/auth/authServices'
 import { selectBaristaToken } from '@/features/auth/slices/authSlice'
-import type { Evidence, GraphModel } from '@/features/gocam/models/cam'
+import { ModelActions } from '@/features/editing/components/EditActions'
+import type { GraphModel } from '@/features/gocam/models/cam'
 import { ActivityType } from '@/features/gocam/models/cam'
 import { modelsDiffer } from '@/features/gocam/services/joinChecks'
 import type { JoinedActivity } from '@/features/gocam/services/joinServices'
@@ -15,31 +16,7 @@ import {
   getUnitFields,
   UNIT_FIELDS,
 } from '@/features/gocam/services/unitFields'
-
-const getReferenceUrl = (reference: string): string | null => {
-  const [database, ...rest] = reference.split(':')
-  const id = rest.join(':')
-  if (database === 'PMID') return `https://pubmed.ncbi.nlm.nih.gov/${id}`
-  if (database === 'DOI') return `https://doi.org/${id}`
-  return null
-}
-
-const EvidenceItem: React.FC<{ evidence: Evidence }> = ({ evidence }) => {
-  const url = getReferenceUrl(evidence.reference)
-  return (
-    <div className="text-xs text-gray-600">
-      {evidence.label}{' '}
-      {url ? (
-        <a className="underline" href={url} target="_blank" rel="noreferrer">
-          {evidence.reference}
-        </a>
-      ) : (
-        evidence.reference
-      )}
-      {evidence.with && ` with ${evidence.with}`}
-    </div>
-  )
-}
+import EvidenceList from './EvidenceList'
 
 /** A term of the box, with what each model that gives it says about it. */
 interface TermGroup {
@@ -84,7 +61,7 @@ const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
           {modelCount === 1 ? '1 model' : `${modelCount} models`}
         </h4>
         <ul>
-          {box.activities.map(({ modelId }) => (
+          {box.activities.map(({ modelId, uid }) => (
             <li key={modelId} className="border-b border-gray-100 py-1 text-sm">
               {getTitle(modelId)}
               <a
@@ -95,6 +72,12 @@ const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
               >
                 Open in Visual Pathway Editor
               </a>
+              <ModelActions
+                modelId={modelId}
+                modelTitle={getTitle(modelId)}
+                uid={uid}
+                item="Unit"
+              />
             </li>
           ))}
         </ul>
@@ -135,13 +118,7 @@ const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
                   {statements.map(({ node, edge }) => (
                     <div key={edge?.uid ?? node.uid}>
                       {modelCount > 1 && <div className="text-xs">{getTitle(node.modelId)}</div>}
-                      {edge?.evidence.length ? (
-                        edge.evidence.map(evidence => (
-                          <EvidenceItem key={evidence.uid} evidence={evidence} />
-                        ))
-                      ) : (
-                        <div className="text-xs text-gray-600">No evidence</div>
-                      )}
+                      <EvidenceList evidence={edge?.evidence ?? []} />
                     </div>
                   ))}
                 </div>
