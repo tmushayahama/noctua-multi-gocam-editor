@@ -21,7 +21,7 @@ So far it opens models from a list of IDs, draws them as one graph with matching
 - `npm run test` — Vitest (only `tests/**/*.test.{ts,tsx}`); single file: `npx vitest run tests/app/Toolbar.test.tsx`
 - `npm run test:e2e` — Playwright; stop any dev server on 4212 first, since it is reused
 - `npm run lint` / `lint:fix`, `npm run format`, `npm run type-check`
-- CI (`.github/workflows/ci.yml`) also fails a PR that changes `src/` without touching `openspec/changes/`, unless it has the `no-spec` label.
+- CI (`.github/workflows/ci.yml`) runs type-check, lint, unit tests and a build. The stricter checks wait until the repository moves to `geneontology`.
 
 Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `VITE_`. See `docs/workbench.md` for the build output, workbench type and what the Noctua host provides.
 
