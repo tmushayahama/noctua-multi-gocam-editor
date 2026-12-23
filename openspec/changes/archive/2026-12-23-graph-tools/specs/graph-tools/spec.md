@@ -1,0 +1,82 @@
+# Spec Delta
+
+## Purpose
+
+Help a curator find their way around a graph of tens of models: search, color, highlight, filter,
+select and export.
+
+## ADDED Requirements
+
+### Requirement: Search
+
+The system SHALL list every box and molecule with a name, term or ID that contains the text typed in
+"Search genes and terms", ignoring case. Clicking a result SHALL select it and bring it into view. When
+nothing matches the list SHALL say "Nothing found."
+
+#### Scenario: Search a gene
+
+- **WHEN** the curator types "gnb5"
+- **THEN** every box with GNB5 as enabler, component or other term is listed
+
+### Requirement: Colors
+
+The system SHALL offer three ways to color boxes: "Default"; "Shared", where shared and single boxes
+have two different colors; and "Model", where a box has the color of its model, or a stripe for each of
+its models. With "Model", the list of models SHALL show each model's color.
+
+#### Scenario: Color by model
+
+- **WHEN** the curator chooses "Model" and a box is shared by two models
+- **THEN** the box has two stripes, in the colors shown next to those models
+
+### Requirement: Highlight one model
+
+The system SHALL let the curator highlight a model in the list, fading every box, molecule and arrow
+that is not in it. Clicking again SHALL end it.
+
+#### Scenario: Highlight
+
+- **WHEN** the curator highlights a model
+- **THEN** only what is in that model keeps its full color
+
+### Requirement: Shared boxes only
+
+The system SHALL offer "Shared only", which leaves out everything that comes from a single model and
+the arrows to it.
+
+#### Scenario: Turn on
+
+- **WHEN** the curator turns on "Shared only"
+- **THEN** only boxes and joined molecules of two or more models are drawn, with the arrows between
+  them
+
+### Requirement: Readable when zoomed out
+
+The system SHALL replace the text of boxes and molecules by their name in large letters, and leave out
+arrow labels, when the view is zoomed out below 40%.
+
+#### Scenario: Whole graph in view
+
+- **WHEN** 16 models are opened and the whole graph is in view
+- **THEN** the names in the boxes can be read
+
+### Requirement: Select several boxes
+
+The system SHALL select a box when it is clicked, add it to or remove it from the selection with
+Shift+click, and select every box in a rectangle drawn with Shift+drag on the background. Clicking the
+background SHALL clear the selection. Dragging a selected box SHALL move all selected boxes.
+
+#### Scenario: Rectangle
+
+- **WHEN** the curator holds Shift and drags a rectangle around three boxes
+- **THEN** the three boxes are selected
+
+### Requirement: Export a picture
+
+The system SHALL save the whole graph as a PNG file with "Export PNG", at most 8,000 pixels wide or
+high, with the full text of the boxes whatever the zoom.
+
+#### Scenario: Export while zoomed in
+
+- **WHEN** the curator has zoomed in on one box and clicks "Export PNG"
+- **THEN** the file contains the whole graph

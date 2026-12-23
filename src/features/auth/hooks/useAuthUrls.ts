@@ -1,29 +1,21 @@
 import { ENVIRONMENT } from '@/@noctua.core/data/constants'
 import { useAppSelector } from '@/app/hooks'
 import { selectBaristaToken } from '../slices/authSlice'
-import { useMemo } from 'react'
 import { parameterize } from '../authServices'
 
+/** Links that come back to the current address, so use them where an address change re-renders. */
 export const useAuthUrls = () => {
   const baristaToken = useAppSelector(selectBaristaToken)
 
-  return useMemo(() => {
-    const returnUrl = window.location.href
-    const returnUrlParams: Record<string, string | null> = { return: returnUrl }
+  const returnParams = { return: window.location.href }
+  const tokenParams = { barista_token: baristaToken }
 
-    // Create a properly typed baristaParams object
-    const baristaParams: Record<string, string | null> = {}
-    if (baristaToken) {
-      baristaParams['barista_token'] = baristaToken
-    }
-
-    return {
-      loginUrl: `${ENVIRONMENT.globalBaristaLocation}/login?${parameterize(returnUrlParams)}`,
-      logoutUrl: `${ENVIRONMENT.globalBaristaLocation}/logout?${parameterize({
-        ...baristaParams,
-        ...returnUrlParams,
-      })}`,
-      noctuaUrl: `${ENVIRONMENT.noctuaUrl}?${baristaToken ? parameterize(baristaParams) : ''}`,
-    }
-  }, [baristaToken])
+  return {
+    loginUrl: `${ENVIRONMENT.globalBaristaLocation}/login?${parameterize(returnParams)}`,
+    logoutUrl: `${ENVIRONMENT.globalBaristaLocation}/logout?${parameterize({
+      ...tokenParams,
+      ...returnParams,
+    })}`,
+    noctuaUrl: `${ENVIRONMENT.noctuaUrl}?${parameterize(tokenParams)}`,
+  }
 }

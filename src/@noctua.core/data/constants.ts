@@ -1,8 +1,10 @@
 declare global {
   interface Window {
     global_barista_location?: string
+    global_golr_neo_server?: string
     global_minerva_definition_name?: string
     global_noctua_url?: string
+    global_workbench_url?: string
   }
 }
 
@@ -18,7 +20,9 @@ export const ENVIRONMENT = {
 
   globalBaristaLocation: window.global_barista_location ?? 'http://localhost:3400',
   globalMinervaDefinitionName: window.global_minerva_definition_name ?? 'minerva_local',
+  globalGolrNeoServer: window.global_golr_neo_server ?? 'http://noctua-golr.berkeleybop.org/',
   noctuaUrl: window.global_noctua_url ?? window.location.origin,
+  workbenchUrl: window.global_workbench_url ?? `${window.location.origin}/workbench/`,
 }
 
 export const EXTERNAL_LINKS = {

@@ -1,0 +1,64 @@
+# Spec Delta
+
+## Purpose
+
+Show where the steps of a pathway happen by arranging them in boxes for cell types and organelles.
+
+## ADDED Requirements
+
+### Requirement: A box per cell type
+
+The system SHALL offer the layouts "Flow" and "Cell types". In "Cell types", units SHALL be drawn
+inside a box for their cell type, and inside that in a box for their location. A cell type that is part
+of another SHALL have its own box, named for example "ON-bipolar cell, part of cone retinal bipolar
+cell". The layout SHALL be part of the page address.
+
+#### Scenario: Switch layout
+
+- **WHEN** the curator chooses "Cell types" for the 16 rod and cone models
+- **THEN** there is a box for rod cells and a box for cone cells, with the units inside
+
+### Requirement: Units of different cell types are apart
+
+The system SHALL keep units of different cell types apart in the "Cell types" layout, as if "Same cell
+type" were on, and SHALL show that option as on and locked.
+
+#### Scenario: Box shared by rod and cone
+
+- **WHEN** a box joins rod and cone units in "Flow" and the curator chooses "Cell types"
+- **THEN** there is one box in the rod cell and one in the cone cell
+
+### Requirement: Units with no cell type
+
+The system SHALL draw units with no cell type outside the cell boxes, with a dashed orange outline.
+
+#### Scenario: Missing cell type
+
+- **WHEN** a unit has no cell type
+- **THEN** it is outside every cell box and has a dashed orange outline
+
+### Requirement: Molecules in the layout
+
+The system SHALL draw a molecule inside a cell box when its model places it in that cell type, or when
+it is inside the cell and all units it is connected to are in that box. Other molecules, including
+those outside the cell, SHALL be drawn outside the boxes.
+
+#### Scenario: Neurotransmitter
+
+- **WHEN** a molecule is in the synaptic cleft
+- **THEN** it is drawn outside the cell boxes
+
+### Requirement: Moving things between boxes
+
+The system SHALL move everything in a cell box with it, and SHALL let the curator drag a unit into or
+out of a box. This MUST change only the drawing, not the model.
+
+#### Scenario: Drag a cell
+
+- **WHEN** the curator drags a cell box
+- **THEN** its organelle boxes, units and molecules move with it
+
+#### Scenario: Drop a unit in a cell
+
+- **WHEN** the curator drags a unit with no cell type into a cell box
+- **THEN** it moves with that box from then on, and nothing is saved to Noctua

@@ -3,3 +3,24 @@
  */
 
 @import './print.css';
+
+/* Graph canvas: when zoomed out, boxes show their name in large letters instead of all their text.
+   Hidden with `visibility`, because JointJS measures the text of arrow labels. */
+.graph-canvas [joint-selector='farLabel'],
+.graph-canvas.is-far :is([joint-selector='label'], [joint-selector='modelCount']),
+.graph-canvas.is-far .joint-port,
+.graph-canvas.is-far .joint-link .labels {
+  visibility: hidden;
+}
+
+.graph-canvas.is-far [joint-selector='farLabel'],
+.graph-canvas.is-far [data-type='noctua.CellBox'] [joint-selector='label'] {
+  visibility: visible;
+}
+
+.graph-rectangle {
+  position: absolute;
+  border: 1px dashed #1e88e5;
+  background: rgb(30 136 229 / 12%);
+  pointer-events: none;
+}

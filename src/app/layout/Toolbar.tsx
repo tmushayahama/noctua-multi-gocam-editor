@@ -5,6 +5,7 @@ import { usePopover } from '@/@noctua.core/hooks/usePopover'
 import { FaGithub } from 'react-icons/fa'
 import { IoChevronDown } from 'react-icons/io5'
 import { useAuth } from '@/features/auth/authProvider'
+import { useAuthUrls } from '@/features/auth/hooks/useAuthUrls'
 import { useAppSelector } from '../hooks'
 import { selectAuthUser } from '@/features/auth/slices/authSlice'
 import { ENVIRONMENT, EXTERNAL_LINKS } from '@/@noctua.core/data/constants'
@@ -13,7 +14,8 @@ const Toolbar: React.FC = () => {
   const userMenu = usePopover()
   const helpMenu = usePopover()
 
-  const { isLoggedIn, loginUrl, logoutUrl, noctuaUrl } = useAuth()
+  const { isLoggedIn } = useAuth()
+  const { loginUrl, logoutUrl, noctuaUrl } = useAuthUrls()
   const user = useAppSelector(selectAuthUser)
 
   const { isDev, isBeta, isProd } = ENVIRONMENT

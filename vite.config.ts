@@ -58,7 +58,7 @@ export default defineConfig(({ mode }) => {
         output: {
           manualChunks(id) {
             if (id.includes('@mantine')) return 'mantine'
-            if (id.includes('jointjs')) return 'jointjs'
+            if (id.includes('@joint/')) return 'jointjs'
             if (id.includes('dagre') || id.includes('graphlib')) return 'dagre'
             if (id.includes('@reduxjs') || id.includes('react-redux')) return 'redux'
             if (id.includes('react-router')) return 'react-router'

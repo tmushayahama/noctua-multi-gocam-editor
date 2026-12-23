@@ -14,7 +14,8 @@ next to the title here, e.g. `(#3)`, and use it in the OpenSpec proposal.
 **Decided (2026-12-22)**
 
 - The app both views and edits models.
-- Units join when enabler, MF and BP match. Rod and cone versions of a unit therefore become one box.
+- Units join when enabler and BP match (changed 2026-12-23; it was enabler, MF and BP). MF, or both, can
+  be chosen instead. Rod and cone versions of a unit therefore become one box.
 - When a shared box is edited, the curator ticks which models change.
 - When a term changes, the curator is asked every time what happens to its evidence.
 - Tens of models at once (about 40), drawn with JointJS.
@@ -24,7 +25,7 @@ Background: [research/](research/README.md).
 
 ---
 
-# Canvas: try 39 models in JointJS before building on it
+# Canvas: try 39 models in JointJS before building on it (#1)
 
 The Visual Pathway Editor has only ever drawn one model. Check JointJS can handle our size first.
 
@@ -35,7 +36,7 @@ The Visual Pathway Editor has only ever drawn one model. Check JointJS can handl
 
 ---
 
-# Load models: open many models from a list of IDs
+# Load models: open many models from a list of IDs (#2)
 
 - [ ] Paste model IDs separated by spaces, commas or new lines, with or without `gomodel:`
 - [ ] Open a link that already has the IDs in it
@@ -46,7 +47,7 @@ The Visual Pathway Editor has only ever drawn one model. Check JointJS can handl
 
 ---
 
-# Join: draw matching units as one box
+# Join: draw matching units as one box (#3)
 
 - [ ] Join units from different models when enabler, MF and BP all match
 - [ ] If any of the three is missing, do not join
@@ -62,7 +63,7 @@ CNGA3/CNGB3. The two issues below are how a curator sees that and separates them
 
 ---
 
-# Join options: let the curator make the rule stricter
+# Join options: let the curator make the rule stricter (#4)
 
 Off by default, each one splits boxes that no longer match:
 
@@ -75,7 +76,7 @@ Off by default, each one splits boxes that no longer match:
 
 ---
 
-# Box details: show every model behind a shared box
+# Box details: show every model behind a shared box (#5)
 
 - [ ] Clicking a box lists every source model by title
 - [ ] Show each model's MF, BP, CC, cell type, complex components, inputs, outputs and evidence
@@ -84,7 +85,7 @@ Off by default, each one splits boxes that no longer match:
 
 ---
 
-# Canvas tools: find your way around a large graph
+# Canvas tools: find your way around a large graph (#6)
 
 - [ ] Search by gene or term, listing every match
 - [ ] Color by model, or by shared and not shared
@@ -96,7 +97,7 @@ Off by default, each one splits boxes that no longer match:
 
 ---
 
-# Cell locations: draw boxes for cell types
+# Cell locations: draw boxes for cell types (#7)
 
 - [ ] A layout with one box per cell type and its units inside
 - [ ] Units with no cell type stay outside and are marked
@@ -108,7 +109,7 @@ split into one box per cell, or drawn between the cells?
 
 ---
 
-# Join checks: explain why units did not join
+# Join checks: explain why units did not join (#8)
 
 - [ ] List units with the same enabler that did not join, and what differs: MF, BP, or missing value
 - [ ] Also list shared boxes that combine different cell types or complex components
