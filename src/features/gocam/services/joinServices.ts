@@ -1,8 +1,8 @@
 import { Relations } from '@/@noctua.core/models/relations'
 import type { Activity, Edge, GraphModel } from '../models/cam'
 import { ActivityType } from '../models/cam'
-import type { JoinOption } from '../models/joinOptions'
-import { JOIN_OPTIONS } from '../models/joinOptions'
+import type { JoinRule, MatchField, MatchRule } from '../models/joinOptions'
+import { JOIN_OPTIONS, MATCH_FIELDS, MATCH_RULES } from '../models/joinOptions'
 import { getFieldKey, getTermKey, getTermLabel, getUnitFields } from './unitFields'
 
 /** A box on the canvas: one unit or molecule, or matching units of different models. */
@@ -30,47 +30,57 @@ export interface JoinedGraph {
   edges: JoinedEdge[]
 }
 
-/** Equal for units with the same function, or the same processes. Empty when missing. */
-export const getFunctionKey = ({ rootNode }: Activity) => (rootNode.id ? getTermKey(rootNode) : '')
-
-export const getProcessKey = (activity: Activity) =>
-  getUnitFields(activity)
+/** Equal for units that can join as far as this field goes. Empty when a needed term is missing. */
+export const getMatchKey = (activity: Activity, field: MatchField, match: MatchRule) => {
+  const { rootNode } = activity
+  if (!MATCH_RULES[match].fields.includes(field)) {
+    // A protein that does something never joins one that does "NOT", whatever the rule.
+    return field === 'function' && rootNode.isComplement ? 'NOT' : 'any'
+  }
+  if (field === 'function') return rootNode.id ? getTermKey(rootNode) : ''
+  return getUnitFields(activity)
     .process.filter(({ node }) => node.id)
     .map(({ node, edge }) => `${edge?.id} ${getTermKey(node)}`)
     .sort()
     .join()
+}
 
 /** What has to be equal for two units to join, or null when something is missing. */
-const getUnitKey = (activity: Activity, options: JoinOption[]): string | null => {
+const getUnitKey = (activity: Activity, { match, options }: JoinRule): string | null => {
   const base = [
     activity.enabledBy?.id && getTermKey(activity.enabledBy),
-    getFunctionKey(activity),
-    getProcessKey(activity),
+    ...MATCH_FIELDS.map(field => getMatchKey(activity, field, match)),
   ]
   if (!base.every(Boolean)) return null
   const fields = options.flatMap(option => JOIN_OPTIONS[option].fields)
   return [...base, ...fields.map(field => getFieldKey(activity, field))].join('|')
 }
 
-/** Group activities with equal keys into boxes, never two of one model. Null joins nothing. */
-const groupByKey = (activities: Activity[], getKey: (activity: Activity) => string | null) => {
-  const boxes: JoinedActivity[] = []
-  const boxesByKey = new Map<string, JoinedActivity[]>()
-  for (const activity of activities) {
-    const key = getKey(activity)
-    const candidates = (key && boxesByKey.get(key)) || []
-    const match = candidates.find(box =>
-      box.activities.every(({ modelId }) => modelId !== activity.modelId)
+const createBox = (activity: Activity): JoinedActivity => ({
+  uid: activity.uid,
+  type: activity.type,
+  activities: [activity],
+})
+
+/** Join boxes with equal keys, never two units of one model. Null joins nothing. */
+const joinByKey = (boxes: JoinedActivity[], getKey: (activity: Activity) => string | null) => {
+  const joined: JoinedActivity[] = []
+  const joinedByKey = new Map<string, JoinedActivity[]>()
+  for (const box of boxes) {
+    const key = getKey(box.activities[0])
+    const candidates = (key && joinedByKey.get(key)) || []
+    const modelIds = box.activities.map(({ modelId }) => modelId)
+    const match = candidates.find(({ activities }) =>
+      activities.every(({ modelId }) => !modelIds.includes(modelId))
     )
     if (match) {
-      match.activities.push(activity)
+      match.activities.push(...box.activities)
       continue
     }
-    const box = { uid: activity.uid, type: activity.type, activities: [activity] }
-    boxes.push(box)
-    if (key) boxesByKey.set(key, [...candidates, box])
+    joined.push(box)
+    if (key) joinedByKey.set(key, [...candidates, box])
   }
-  return boxes
+  return joined
 }
 
 const EXTRACELLULAR_IDS = [
@@ -84,14 +94,17 @@ export const isOutsideCell = ({ nodes }: Activity) =>
   nodes.some(({ id }) => EXTRACELLULAR_IDS.includes(id))
 
 /** One graph from several models, with units that match drawn as one box. */
-export function joinModels(models: GraphModel[], options: JoinOption[] = []): JoinedGraph {
+export function joinModels(models: GraphModel[], rule: JoinRule): JoinedGraph {
   const all = models.flatMap(model => model.activities)
   const connections = all.flatMap(activity => activity.connections)
 
-  const units = groupByKey(
-    all.filter(({ type }) => type === ActivityType.ACTIVITY),
-    unit => getUnitKey(unit, options)
+  // Units with the same function and process find each other first. A model can have two units that
+  // match by the rule, and this pairs each with the right one.
+  const alike = joinByKey(
+    all.filter(({ type }) => type === ActivityType.ACTIVITY).map(createBox),
+    unit => getUnitKey(unit, { ...rule, match: 'both' })
   )
+  const units = joinByKey(alike, unit => getUnitKey(unit, rule))
   const boxUids = new Map(
     units.flatMap(box => box.activities.map(({ uid }): [string, string] => [uid, box.uid]))
   )
@@ -105,12 +118,12 @@ export function joinModels(models: GraphModel[], options: JoinOption[] = []): Jo
     addArrow(sourceId, `${id} to ${boxUids.get(targetId)}`)
     addArrow(targetId, `${id} from ${boxUids.get(sourceId)}`)
   }
-  const molecules = groupByKey(
-    all.filter(({ type }) => type === ActivityType.MOLECULE),
+  const molecules = joinByKey(
+    all.filter(({ type }) => type === ActivityType.MOLECULE).map(createBox),
     molecule => {
       const locations = molecule.nodes.slice(1).map(getTermKey)
       const arrows = arrowsByMolecule.get(molecule.uid) ?? []
-      if (!options.includes('molecules') || locations.length === 0) return null
+      if (!rule.options.includes('molecules') || locations.length === 0) return null
       if (isOutsideCell(molecule) || arrows.length === 0) return null
       return [getTermKey(molecule.rootNode), ...locations, ...arrows.sort()].join('|')
     }
@@ -182,13 +195,15 @@ export function getBoxRows({ activities }: JoinedActivity): BoxRow[] {
     return [...groups.values()].flatMap(({ row, uids }) => [row, ...rowsBelow(uids, depth + 1)])
   }
 
+  const functions = new Set(activities.map(({ rootNode }) => getTermLabel(rootNode)))
+
   // Parts of the gene product or complex come above the function, as in the Visual Pathway Editor.
   return [
     ...rowsBelow(
       activities.flatMap(activity => activity.enabledBy?.uid ?? []),
       0
     ),
-    { relation: '', term: getTermLabel(activities[0].rootNode) },
+    ...[...functions].map(term => ({ relation: '', term })),
     ...rowsBelow(
       activities.map(activity => activity.uid),
       0

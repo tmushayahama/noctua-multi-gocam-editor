@@ -1,5 +1,5 @@
 import type { Activity, GraphModel } from '@/features/gocam/models/cam'
-import type { JoinOption } from '@/features/gocam/models/joinOptions'
+import type { JoinRule } from '@/features/gocam/models/joinOptions'
 import { joinModels } from '@/features/gocam/services/joinServices'
 
 export interface JoinEffect {
@@ -10,15 +10,15 @@ export interface JoinEffect {
 }
 
 /** The other models in the box of a unit. */
-const getCompanions = (models: GraphModel[], options: JoinOption[], activity: Activity) =>
-  joinModels(models, options)
+const getCompanions = (models: GraphModel[], rule: JoinRule, activity: Activity) =>
+  joinModels(models, rule)
     .activities.find(({ activities }) => activities.some(({ uid }) => uid === activity.uid))
     ?.activities.flatMap(({ modelId }) => (modelId === activity.modelId ? [] : modelId)) ?? []
 
 /** What saving a unit does to the boxes. `before` is null for a new unit. */
 export function getJoinEffect(
   models: GraphModel[],
-  options: JoinOption[],
+  rule: JoinRule,
   before: Activity | null,
   after: Activity
 ): JoinEffect {
@@ -29,8 +29,8 @@ export function getJoinEffect(
       : [...model.activities, after]
     return { ...model, activities }
   })
-  const old = before ? getCompanions(models, options, before) : []
-  const current = getCompanions(changedModels, options, after)
+  const old = before ? getCompanions(models, rule, before) : []
+  const current = getCompanions(changedModels, rule, after)
   return {
     leftModelIds: old.filter(id => !current.includes(id)),
     joinedModelIds: current.filter(id => !old.includes(id)),

@@ -14,7 +14,8 @@ next to the title here, e.g. `(#3)`, and use it in the OpenSpec proposal.
 **Decided (2026-12-22)**
 
 - The app both views and edits models.
-- Units join when enabler, MF and BP match. Rod and cone versions of a unit therefore become one box.
+- Units join when enabler and BP match (changed 2026-12-23; it was enabler, MF and BP). MF, or both, can
+  be chosen instead. Rod and cone versions of a unit therefore become one box.
 - When a shared box is edited, the curator ticks which models change.
 - When a term changes, the curator is asked every time what happens to its evidence.
 - Tens of models at once (about 40), drawn with JointJS.

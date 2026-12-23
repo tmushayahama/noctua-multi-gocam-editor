@@ -33,7 +33,7 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
   - `auth/` — Barista token (`?barista_token=`, then localStorage) and user info
   - `gocam/` — open models (`?ids=`), reading them from Barista, the parser from Minerva JSON to activities, and joining activities across models (`joinServices.ts`). `noctuaSocket.ts` hears about changes made elsewhere
   - `editing/` — dialogs that change units and relations. A form edits a draft; `operations.ts` turns the differences into Minerva requests; `saveApiSlice.ts` saves one model and undoes a failed save with `reset`. `bulkPlan.ts` is the same change in many models
-  - `pathway/` — the JointJS canvas (`@joint/core` 4, laid out with `dagre`), its toolbar and side panel. Join options and layout live in the page address (`?join=`, `?layout=`), the rest of the view in `viewSlice.ts`
+  - `pathway/` — the JointJS canvas (`@joint/core` 4, laid out with `dagre`), its toolbar and side panel. Join options and layout live in the page address (`?match=`, `?join=`, `?layout=`), the rest of the view in `viewSlice.ts`
   - `search/` — ontology term search (GOlr, read as JSONP)
   - `users/` — contributor and group types, and the list of groups
 - `tests/` — Vitest specs mirroring `src/`; `e2e/` — Playwright specs.

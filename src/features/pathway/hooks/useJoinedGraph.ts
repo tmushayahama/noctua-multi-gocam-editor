@@ -8,15 +8,15 @@ import { useGraphOptions } from './useGraphOptions'
 /** The open models as one graph: all of it, and the part that is drawn. */
 export const useJoinedGraph = () => {
   const { models, isLoading } = useLoadedModels()
-  const { joinOptions, layout } = useGraphOptions()
+  const { joinRule, layout } = useGraphOptions()
   const sharedOnly = useAppSelector(selectSharedOnly)
 
-  const graph = useMemo(() => joinModels(models, joinOptions), [models, joinOptions])
+  const graph = useMemo(() => joinModels(models, joinRule), [models, joinRule])
   const drawnGraph = useMemo(
     () => (sharedOnly ? getSharedGraph(graph) : graph),
     [graph, sharedOnly]
   )
   /** What the curator chose to see. Equal when only what is in the models changed. */
-  const viewKey = JSON.stringify([joinOptions, layout, sharedOnly, models.map(({ id }) => id)])
-  return { models, isLoading, joinOptions, drawnGraph, viewKey }
+  const viewKey = JSON.stringify([joinRule, layout, sharedOnly, models.map(({ id }) => id)])
+  return { models, isLoading, drawnGraph, viewKey }
 }

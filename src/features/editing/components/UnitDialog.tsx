@@ -34,7 +34,7 @@ const UnitDialog: React.FC<UnitDialogProps> = ({ type, activity, models }) => {
   const [chosenId, setChosenId] = useState(models.length === 1 ? models[0].id : null)
   const [isChecked, setIsChecked] = useState(false)
   const { save, isSaving, errorMessage } = useSave()
-  const { joinOptions } = useGraphOptions()
+  const { joinRule } = useGraphOptions()
 
   const model = models.find(({ id }) => id === (original?.modelId ?? chosenId)) ?? null
   const filled = useMemo(() => removeEmptyTerms(draft), [draft])
@@ -48,8 +48,8 @@ const UnitDialog: React.FC<UnitDialogProps> = ({ type, activity, models }) => {
   )
   const effect = useMemo(
     () =>
-      model && getJoinEffect(models, joinOptions, original, toActivity(filled, model.id, original)),
-    [models, model, joinOptions, original, filled]
+      model && getJoinEffect(models, joinRule, original, toActivity(filled, model.id, original)),
+    [models, model, joinRule, original, filled]
   )
 
   const handleSave = () => {

@@ -22,13 +22,13 @@ interface SidePanelProps {
 
 const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
   const dispatch = useAppDispatch()
-  const { joinOptions } = useGraphOptions()
+  const { joinRule } = useGraphOptions()
   const tab = useAppSelector(selectTab)
   const selectedUids = useAppSelector(selectSelectedUids)
   // In the order they were selected, which is the direction of a new relation.
   const selected = [...new Set(selectedUids.flatMap(uid => findBoxes(graph, [uid])))]
   const arrow = findArrow(graph, selectedUids)
-  const checks = useMemo(() => getJoinChecks(graph, joinOptions), [graph, joinOptions])
+  const checks = useMemo(() => getJoinChecks(graph, joinRule), [graph, joinRule])
 
   return (
     <aside className="flex h-full w-80 shrink-0 flex-col border-l border-gray-300 bg-white">
