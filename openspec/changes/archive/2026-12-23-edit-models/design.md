@@ -40,7 +40,8 @@ are shown and can be removed, but not changed.
 
 ### A failed save is undone
 
-After any failure the app sends `reset` and shows the model it gives back. `reset` also drops changes
+After any failure in Minerva the app sends `reset` and shows the model it gives back. When Barista turns
+the request down, for example because the login has expired, there is nothing to undo. `reset` also drops changes
 that someone else made and has not stored, but the editors in use store with every save. If the reset
 fails as well, the message says that Noctua may hold part of the change.
 

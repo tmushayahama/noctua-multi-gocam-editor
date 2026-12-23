@@ -19,6 +19,11 @@ export type SaveError = FetchBaseQueryError & {
   isUndoFailed?: boolean
 }
 
+/** Barista turned the request down, e.g. because the login has expired. Nothing was changed. */
+const isRefusedByBarista = ({ data }: FetchBaseQueryError) =>
+  // Minerva spells it `message-type`.
+  (data as { message_type?: string } | undefined)?.message_type === 'error'
+
 const saveApi = apiService.injectEndpoints({
   endpoints: builder => ({
     /** Change one model. It is saved completely or, when anything fails, not at all. */
@@ -56,6 +61,7 @@ const saveApi = apiService.injectEndpoints({
         // `get` makes Minerva answer with the whole model instead of what changed.
         const result = await request([...operations, step('store'), step('get')])
         if (!result.error) return result
+        if (isRefusedByBarista(result.error)) return { error: result.error }
         // Minerva keeps the steps before the one that failed, and the next save by anyone would
         // make them permanent.
         const undo = await request([step('reset')])
