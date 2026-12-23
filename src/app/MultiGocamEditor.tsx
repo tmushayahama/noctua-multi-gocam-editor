@@ -1,9 +1,10 @@
 import type React from 'react'
+import ModelsPanel from '@/features/gocam/components/ModelsPanel'
 
-/** The page. Placeholder until the first OpenSpec change defines the editor. */
+/** The page. The canvas will fill the space beside the panel. */
 const MultiGocamEditor: React.FC = () => (
-  <div className="flex h-full items-center justify-center" data-testid="multi-gocam-editor">
-    <p className="text-sm text-gray-600">The editor goes here.</p>
+  <div className="flex h-full" data-testid="multi-gocam-editor">
+    <ModelsPanel />
   </div>
 )
 

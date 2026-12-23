@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Noctua Multi GO-CAM Editor — a React 19 + TypeScript SPA, embedded in Noctua as a workbench, for viewing and editing many GO-CAM models together. It follows the Noctua Visual Pathway Editor's stack: Vite, Tailwind CSS v4, Redux Toolkit + RTK Query, Mantine v9.
 
-The repository is a scaffold: app shell, login and tooling. `src/app/MultiGocamEditor.tsx` is a placeholder. `@joint/core` and `dagre` are installed but not used yet.
+So far it opens models from a list of IDs and lists them. The canvas is not built: `@joint/core` and `dagre` are installed but not used yet.
 
 ### Directories to Ignore
 
@@ -31,6 +31,7 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
 - `src/app/` — store (`store/store.ts`, `store/apiService.ts`), typed hooks (`hooks.ts`), layout, and the page (`MultiGocamEditor.tsx`).
 - `src/features/` — self-contained feature modules (components, hooks, models, services, slices):
   - `auth/` — Barista token (`?barista_token=`, then localStorage) and user info
+  - `gocam/` — open models (`?ids=`), reading them from Barista, and the parser from Minerva JSON to activities
   - `users/` — contributor and group types
 - `tests/` — Vitest specs mirroring `src/`; `e2e/` — Playwright specs.
 - `workbenches/` — the Noctua workbench definitions (`config.yaml`) and their build output.
