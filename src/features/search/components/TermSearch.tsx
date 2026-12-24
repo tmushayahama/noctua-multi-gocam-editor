@@ -76,7 +76,7 @@ const TermSearch: React.FC<TermSearchProps> = ({
       }
       renderOption={({ option }) => (
         <div>
-          {option.label} <span className="text-xs text-gray-600">{option.value}</span>
+          {option.label} <span className="text-xs text-ink-soft">{option.value}</span>
           {option.disabled && <span className="text-xs text-red-700"> Not for annotation</span>}
         </div>
       )}

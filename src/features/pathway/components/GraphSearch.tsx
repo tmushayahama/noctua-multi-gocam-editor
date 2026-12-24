@@ -1,7 +1,7 @@
 import type React from 'react'
 import { useState } from 'react'
 import { Popover, TextInput } from '@mantine/core'
-import { IoSearch } from 'react-icons/io5'
+import { TbSearch } from 'react-icons/tb'
 import type { JoinedActivity, JoinedGraph } from '@/features/gocam/services/joinServices'
 import { getBoxLabel } from '@/features/gocam/services/joinServices'
 import { getTermLabel } from '@/features/gocam/services/unitFields'
@@ -39,11 +39,11 @@ const GraphSearch: React.FC<GraphSearchProps> = ({ graph, onShow }) => {
     >
       <Popover.Target>
         <TextInput
-          className="w-48"
+          className="max-w-64 min-w-32 flex-1"
           size="xs"
           aria-label="Search genes and terms"
           placeholder="Search genes and terms"
-          leftSection={<IoSearch />}
+          leftSection={<TbSearch />}
           value={text}
           onFocus={() => setIsOpen(true)}
           onChange={event => {
@@ -54,21 +54,21 @@ const GraphSearch: React.FC<GraphSearchProps> = ({ graph, onShow }) => {
       </Popover.Target>
       <Popover.Dropdown p={0}>
         {results.length === 0 ? (
-          <p className="px-3 py-2 text-sm text-gray-600">Nothing found.</p>
+          <p className="px-3 py-2 text-sm text-ink-soft">Nothing found.</p>
         ) : (
           <ul className="max-h-80 overflow-y-auto py-1">
             {results.map(({ uid, label, term }) => (
               <li key={uid}>
                 <button
                   type="button"
-                  className="w-full px-3 py-1 text-left text-sm hover:bg-gray-100"
+                  className="w-full px-3 py-1 text-left text-sm hover:bg-canvas"
                   onClick={() => {
                     onShow([uid])
                     setIsOpen(false)
                   }}
                 >
                   {label}
-                  {term !== label && <span className="block text-xs text-gray-600">{term}</span>}
+                  {term !== label && <span className="block text-xs text-ink-soft">{term}</span>}
                 </button>
               </li>
             ))}

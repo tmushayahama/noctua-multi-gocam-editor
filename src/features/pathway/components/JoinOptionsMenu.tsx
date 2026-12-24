@@ -2,7 +2,7 @@ import type React from 'react'
 import { useMemo } from 'react'
 import { useAppDispatch } from '@/app/hooks'
 import { Button, Checkbox, Popover, Radio } from '@mantine/core'
-import { IoChevronDown } from 'react-icons/io5'
+import { TbArrowsJoin2, TbChevronDown } from 'react-icons/tb'
 import type { JoinOption, JoinRule, MatchRule } from '@/features/gocam/models/joinOptions'
 import {
   DEFAULT_MATCH_RULE,
@@ -22,7 +22,7 @@ const toggle = (options: JoinOption[], option: JoinOption) =>
   options.includes(option) ? options.filter(name => name !== option) : [...options, option]
 
 const Count: React.FC<{ value: number }> = ({ value }) => (
-  <span className="text-xs text-gray-600 tabular-nums">{value}</span>
+  <span className="text-xs text-ink-soft tabular-nums">{value}</span>
 )
 
 /** Mounted only while the menu is open, since it joins the models again for every choice. */
@@ -67,7 +67,7 @@ const JoinOptionsForm: React.FC = () => {
           </Button>
         ))}
       </div>
-      <p className="text-xs text-gray-600">
+      <p className="text-xs text-ink-soft">
         <b>{counts.now === 1 ? '1 shared box' : `${counts.now} shared boxes`}</b> now. The numbers
         say how many there would be after a click.
       </p>
@@ -104,7 +104,7 @@ const JoinOptionsForm: React.FC = () => {
         {OPTIONS.map(option => (
           <div
             key={option}
-            className={`flex justify-between ${option === 'molecules' ? 'border-t border-gray-200 pt-2' : ''}`}
+            className={`flex justify-between ${option === 'molecules' ? 'border-t border-line pt-2' : ''}`}
           >
             <Checkbox
               size="xs"
@@ -131,7 +131,12 @@ const JoinOptionsMenu: React.FC = () => {
   return (
     <Popover position="bottom-start">
       <Popover.Target>
-        <Button size="xs" variant="default" rightSection={<IoChevronDown />}>
+        <Button
+          size="xs"
+          variant="default"
+          leftSection={<TbArrowsJoin2 size={15} />}
+          rightSection={<TbChevronDown />}
+        >
           Join options{changeCount > 0 && ` (${changeCount})`}
         </Button>
       </Popover.Target>

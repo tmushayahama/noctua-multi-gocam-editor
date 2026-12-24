@@ -193,7 +193,7 @@ const RelationDialog: React.FC<RelationDialogProps> = ({
             onChange={setDirectness}
           />
         )}
-        {option && <span className="pb-1.5 text-sm text-gray-600">{option.label}</span>}
+        {option && <span className="pb-1.5 text-sm text-ink-soft">{option.label}</span>}
       </div>
       {hasQuestion && (
         <EvidenceChoiceField

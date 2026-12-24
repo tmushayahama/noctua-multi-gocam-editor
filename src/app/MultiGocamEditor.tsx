@@ -5,6 +5,7 @@ import EditDialogs from '@/features/editing/components/EditDialogs'
 import ChangesBar from '@/features/gocam/components/ChangesBar'
 import ModelsPanel from '@/features/gocam/components/ModelsPanel'
 import { useOutsideChanges } from '@/features/gocam/hooks/useOutsideChanges'
+import GraphKey from '@/features/pathway/components/GraphKey'
 import GraphToolbar from '@/features/pathway/components/GraphToolbar'
 import PathwayGraph from '@/features/pathway/components/PathwayGraph'
 import SidePanel from '@/features/pathway/components/SidePanel'
@@ -34,9 +35,12 @@ const MultiGocamEditor: React.FC = () => {
   }
 
   return (
-    <div className="flex h-full" data-testid="multi-gocam-editor">
-      <ModelsPanel unlinkedModelIds={unlinkedModelIds} />
-      <div className="flex min-w-0 flex-1 flex-col">
+    <div className="relative flex h-full gap-4 px-4 pt-11 pb-4" data-testid="multi-gocam-editor">
+      <div className="relative z-10 flex w-66 shrink-0 flex-col gap-4 min-[1400px]:w-76">
+        <ModelsPanel unlinkedModelIds={unlinkedModelIds} />
+        {openModels.length > 0 && <GraphKey />}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-4">
         <GraphToolbar
           graph={drawnGraph}
           models={drawnModels}

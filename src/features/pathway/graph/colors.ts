@@ -1,54 +1,71 @@
 import { Relations } from '@/@noctua.core/models/relations'
 
-export const UNIT_COLOR = '#c8e6c9'
-export const MOLECULE_COLOR = { fill: '#b2dfdb', stroke: '#80cbc4' }
+/** Text on the canvas, and what is said more quietly. */
+export const INK_COLOR = '#12302f'
+export const MUTED_COLOR = '#4d6967'
+
+/** Proteins and small molecules, as in a drawing of a cell. */
+export const UNIT_COLOR = '#cbbcf6'
+export const UNIT_EDGE_COLOR = '#8a70d6'
+export const MOLECULE_COLOR = { fill: '#ffd25a', stroke: '#d1960a' }
+
+/** The heads and tails of the lipids around a cell, and what is inside. */
+export const MEMBRANE_COLOR = { head: '#ee7f55', tail: '#ffd3b5', inside: '#fff1e6' }
+export const ORGANELLE_COLOR = { head: '#e6a13c', tail: '#ffe6b3', inside: '#fffaf0' }
+
+/** Outside and inside of the cell that the page is, with the proteins that crowd it. */
+export const OUTSIDE_COLOR = { base: '#0b3b3c', crowd: ['#0e4546', '#104b4b', '#0d4041'] }
+export const INSIDE_COLOR = { base: '#d3ebe5', crowd: ['#cae5df', '#cee8e2', '#c6e2db'] }
 
 /** With boxes colored by "Shared". */
-export const SHARED_COLOR = '#ffe082'
-export const SINGLE_COLOR = '#eeeeee'
+export const SHARED_COLOR = '#ff9f80'
+export const SINGLE_COLOR = '#f1f5f4'
 
 /** For what the app works out itself, and is not in a model. */
-export const CHEMICAL_LINK_COLOR = { line: '#7e57c2', text: '#4527a0', fill: '#ede7f6' }
-export const NEAR_MISS_COLOR = { line: '#f9a825', text: '#8d5a00' }
+export const CHEMICAL_LINK_COLOR = { line: '#b27700', text: '#754d00', fill: '#fff2c9' }
+export const NEAR_MISS_COLOR = { line: '#c22f8b', text: '#961f69' }
 
-export const SELECTED_COLOR = '#1e88e5'
+export const SELECTED_COLOR = '#1746d8'
 /** The outline of a unit without a cell type. */
-export const NO_CELL_COLOR = '#ef6c00'
+export const NO_CELL_COLOR = '#d9480f'
 
-/** A light color for a model, by its place in the list. Neighbors in the list are far apart. */
+/** Neighbors in the list are far apart. The first ones are not the red and green of relations. */
+const getModelHue = (index: number) => Math.round(205 + index * 137.5) % 360
+
+/** A light color for a model, by its place in the list. */
 export const getModelColor = (index: number, lightness = 78) =>
-  `hsl(${Math.round(index * 137.5) % 360} 65% ${lightness}%)`
+  `hsl(${getModelHue(index)} 65% ${lightness}%)`
+
+/** The same color, strong enough for a small bead. Yellow to cyan look lighter than the rest. */
+export const getModelBead = (index: number) => {
+  const hue = getModelHue(index)
+  return getModelColor(index, hue > 40 && hue < 200 ? 43 : 58)
+}
 
 export interface EdgeColor {
   line: string
   text: string
 }
 
-const POSITIVE: EdgeColor = { line: '#43a047', text: '#2e7d32' }
-const NEGATIVE: EdgeColor = { line: '#e53935', text: '#c62828' }
-const NEUTRAL: EdgeColor = { line: '#757575', text: '#424242' }
-const OTHER: EdgeColor = { line: 'black', text: 'black' }
+export const POSITIVE_COLOR: EdgeColor = { line: '#17834f', text: '#0f6239' }
+export const NEGATIVE_COLOR: EdgeColor = { line: '#d32f2f', text: '#a81f1f' }
+export const NEUTRAL_COLOR: EdgeColor = { line: '#5b7775', text: '#3d5654' }
 
 const EDGE_COLORS: Partial<Record<string, EdgeColor>> = {
-  [Relations.POSITIVELY_REGULATES]: POSITIVE,
-  [Relations.DIRECTLY_POSITIVELY_REGULATES]: POSITIVE,
-  [Relations.INDIRECTLY_POSITIVELY_REGULATES]: POSITIVE,
-  [Relations.CAUSALLY_UPSTREAM_OF_POSITIVE_EFFECT]: POSITIVE,
-  [Relations.CAUSALLY_UPSTREAM_OF_OR_WITHIN_POSITIVE_EFFECT]: POSITIVE,
-  [Relations.IS_SMALL_MOLECULE_ACTIVATOR_OF]: POSITIVE,
+  [Relations.POSITIVELY_REGULATES]: POSITIVE_COLOR,
+  [Relations.DIRECTLY_POSITIVELY_REGULATES]: POSITIVE_COLOR,
+  [Relations.INDIRECTLY_POSITIVELY_REGULATES]: POSITIVE_COLOR,
+  [Relations.CAUSALLY_UPSTREAM_OF_POSITIVE_EFFECT]: POSITIVE_COLOR,
+  [Relations.CAUSALLY_UPSTREAM_OF_OR_WITHIN_POSITIVE_EFFECT]: POSITIVE_COLOR,
+  [Relations.IS_SMALL_MOLECULE_ACTIVATOR_OF]: POSITIVE_COLOR,
 
-  [Relations.NEGATIVELY_REGULATES]: NEGATIVE,
-  [Relations.DIRECTLY_NEGATIVELY_REGULATES]: NEGATIVE,
-  [Relations.INDIRECTLY_NEGATIVELY_REGULATES]: NEGATIVE,
-  [Relations.CAUSALLY_UPSTREAM_OF_NEGATIVE_EFFECT]: NEGATIVE,
-  [Relations.CAUSALLY_UPSTREAM_OF_OR_WITHIN_NEGATIVE_EFFECT]: NEGATIVE,
-  [Relations.IS_SMALL_MOLECULE_INHIBITOR_OF]: NEGATIVE,
-
-  [Relations.CAUSALLY_UPSTREAM_OF]: NEUTRAL,
-  [Relations.CAUSALLY_UPSTREAM_OF_OR_WITHIN]: NEUTRAL,
-  [Relations.IMMEDIATELY_CONSTITUTIVELY_UPSTREAM_OF]: NEUTRAL,
-  [Relations.PROVIDES_INPUT_FOR]: NEUTRAL,
-  [Relations.REMOVES_INPUT_FOR]: NEUTRAL,
+  [Relations.NEGATIVELY_REGULATES]: NEGATIVE_COLOR,
+  [Relations.DIRECTLY_NEGATIVELY_REGULATES]: NEGATIVE_COLOR,
+  [Relations.INDIRECTLY_NEGATIVELY_REGULATES]: NEGATIVE_COLOR,
+  [Relations.CAUSALLY_UPSTREAM_OF_NEGATIVE_EFFECT]: NEGATIVE_COLOR,
+  [Relations.CAUSALLY_UPSTREAM_OF_OR_WITHIN_NEGATIVE_EFFECT]: NEGATIVE_COLOR,
+  [Relations.IS_SMALL_MOLECULE_INHIBITOR_OF]: NEGATIVE_COLOR,
 }
 
-export const getEdgeColor = (relationId: string): EdgeColor => EDGE_COLORS[relationId] ?? OTHER
+export const getEdgeColor = (relationId: string): EdgeColor =>
+  EDGE_COLORS[relationId] ?? NEUTRAL_COLOR

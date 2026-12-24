@@ -7,6 +7,7 @@ import {
   Checkbox,
   Menu,
   Modal,
+  Popover,
   ActionIcon,
   Tooltip,
   type MantineColorsTuple,
@@ -43,9 +44,9 @@ export const mantineTheme = createTheme({
   primaryColor: 'primary',
   primaryShade: 5,
   colors: { primary, accent },
-  defaultRadius: 'sm',
+  defaultRadius: 'lg',
   fontFamily:
-    'Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", Oxygen, Ubuntu, Cantarell, sans-serif',
+    '"Atkinson Hyperlegible Next", -apple-system, BlinkMacSystemFont, "Segoe UI", Oxygen, Ubuntu, Cantarell, sans-serif',
   fontSizes: {
     xs: '0.75rem',
     sm: '0.875rem',
@@ -60,9 +61,10 @@ export const mantineTheme = createTheme({
     Button: Button.extend({
       defaultProps: {
         size: 'xs',
+        radius: 'xl',
       },
       styles: {
-        root: { textTransform: 'none' },
+        root: { textTransform: 'none', fontWeight: 700 },
       },
     }),
     ActionIcon: ActionIcon.extend({
@@ -110,22 +112,17 @@ export const mantineTheme = createTheme({
       },
     }),
     Menu: Menu.extend({
-      styles: {
-        dropdown: {
-          backgroundColor: noctuaColors.noctuadark[100],
-          color: noctuaColors.noctuadark[900],
-        },
-        item: {
-          color: noctuaColors.noctuadark[900],
-        },
-      },
+      defaultProps: { shadow: 'md' },
+    }),
+    Popover: Popover.extend({
+      defaultProps: { shadow: 'md' },
     }),
     Modal: Modal.extend({
       defaultProps: {
         withCloseButton: false,
         padding: 0,
-        radius: 'md',
-        overlayProps: { backgroundOpacity: 0.4, blur: 1 },
+        radius: 28,
+        overlayProps: { color: '#0b3b3c', backgroundOpacity: 0.55, blur: 2 },
         transitionProps: { transition: 'pop', duration: 150 },
       },
     }),

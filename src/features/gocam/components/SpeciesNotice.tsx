@@ -11,7 +11,7 @@ const SpeciesNotice: React.FC = () => {
   return (
     <p
       role="status"
-      className="mx-3 mb-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm"
+      className="mx-3 mb-3 rounded-lg bg-accent-100 px-3 py-2 text-xs leading-relaxed"
     >
       These models are of {speciesIds.length} species:{' '}
       {speciesIds.map(id => names[id] ?? id).join(', ')}. Units of different species never join.

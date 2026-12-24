@@ -151,7 +151,7 @@ const ChangeTermDialog: React.FC<ChangeTermDialogProps> = props => {
           {isChecked && questionError && <p className="text-xs text-red-700">{questionError}</p>}
           {isEvidenceNeeded && (
             <div>
-              <p className="text-xs text-gray-600">
+              <p className="text-xs text-ink-soft">
                 {evidenceChoice === 'replace'
                   ? 'Evidence for the new term'
                   : 'Evidence for the units that have none for this term'}
@@ -171,7 +171,10 @@ const ChangeTermDialog: React.FC<ChangeTermDialogProps> = props => {
             const problem = !isStarted && plan && getProblem(plan)
             const result = results[model.id]
             return (
-              <li key={model.id} className="rounded border border-gray-200 p-2 text-sm">
+              <li
+                key={model.id}
+                className="flex flex-col gap-2 rounded-lg border border-line p-3 text-sm"
+              >
                 <div className="flex items-start gap-3">
                   <Checkbox
                     size="xs"
@@ -188,7 +191,7 @@ const ChangeTermDialog: React.FC<ChangeTermDialogProps> = props => {
                     disabled={isStarted}
                   />
                   {result && (
-                    <span className={STATUS_COLORS[result.status] ?? 'text-gray-600'}>
+                    <span className={STATUS_COLORS[result.status] ?? 'text-ink-soft'}>
                       {result.status}
                     </span>
                   )}
@@ -196,12 +199,12 @@ const ChangeTermDialog: React.FC<ChangeTermDialogProps> = props => {
                 {result?.message && <p className="text-xs text-red-700">{result.message}</p>}
                 {problem && <p className="text-xs text-red-700">{problem}</p>}
                 {!isStarted && <GroupNotice model={model} />}
-                <ul className="mt-1 pl-6 text-xs">
+                <ul className="pl-6 text-xs empty:hidden">
                   {plan?.units.map(unit => (
                     <li key={unit.activity.uid}>
                       {getName(unit.activity)}:{' '}
                       {unit.skipReason !== undefined ? (
-                        <span className="text-gray-600">Skipped. {unit.skipReason}</span>
+                        <span className="text-ink-soft">Skipped. {unit.skipReason}</span>
                       ) : (
                         <>
                           {unit.oldTerm?.term?.label ?? 'none'} → <b>{term!.label}</b>
@@ -215,7 +218,7 @@ const ChangeTermDialog: React.FC<ChangeTermDialogProps> = props => {
           })}
         </ul>
       </div>
-      <div className="sticky bottom-0 z-10 flex items-center justify-end gap-2 border-t border-gray-200 bg-gray-50 px-4 py-3">
+      <div className="sticky bottom-0 z-10 flex items-center justify-end gap-2 border-t border-line bg-white px-4 py-3">
         {isStarted && !isSaving && (
           <span className="mr-auto text-sm" role="status">
             {statuses.length - failed.length} saved, {failed.length} failed

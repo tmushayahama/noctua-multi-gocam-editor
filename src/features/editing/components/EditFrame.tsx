@@ -10,7 +10,7 @@ import { useGetGroupsQuery } from '@/features/users/slices/groupsApiSlice'
 import { closeEditDialog } from '../slices/editSlice'
 
 export const Notice: React.FC<{ children: ReactNode }> = ({ children }) => (
-  <div className="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm">{children}</div>
+  <div className="rounded-lg bg-accent-100 px-3 py-2 text-[13px] leading-relaxed">{children}</div>
 )
 
 export const GroupNotice: React.FC<{ model: GraphModel }> = ({ model }) => {
@@ -72,20 +72,20 @@ const EditFrame: React.FC<EditFrameProps> = ({
             allowDeselect={false}
           />
         ) : (
-          <p className="text-sm">
-            <span className="text-gray-600">Model:</span> <b>{model?.title || model?.id}</b>
+          <p className="rounded-lg bg-canvas px-3 py-2 text-[13px]">
+            <span className="text-ink-soft">Model:</span> <b>{model?.title || model?.id}</b>
           </p>
         )}
         {model && <GroupNotice model={model} />}
         {children}
       </div>
-      <div className="sticky bottom-0 z-10 flex items-center justify-end gap-2 border-t border-gray-200 bg-gray-50 px-4 py-3">
+      <div className="sticky bottom-0 z-10 flex items-center justify-end gap-2 border-t border-line bg-white px-4 py-3">
         <div className="mr-auto text-sm text-red-700" role="alert">
           {isChanged
             ? 'Someone changed this model. Reload it before editing.'
             : errorMessage && `Couldn't save. ${errorMessage}`}
         </div>
-        <Button variant="outline" onClick={close} disabled={isSaving}>
+        <Button variant="default" onClick={close} disabled={isSaving}>
           Cancel
         </Button>
         <Button

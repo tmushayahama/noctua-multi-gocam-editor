@@ -1,82 +1,146 @@
 import { connectors, dia, g, shapes } from '@joint/core'
 import type { BoxRow, JoinedEdge } from '@/features/gocam/services/joinServices'
+import { splitName } from '@/features/gocam/services/names'
+import { getBlobPath } from './blobs'
 import type { EdgeColor } from './colors'
 import {
   CHEMICAL_LINK_COLOR,
   getEdgeColor,
+  getModelBead,
   getModelColor,
+  INK_COLOR,
+  MEMBRANE_COLOR,
   MOLECULE_COLOR,
+  MUTED_COLOR,
+  NEGATIVE_COLOR,
+  ORGANELLE_COLOR,
   SELECTED_COLOR,
   UNIT_COLOR,
+  UNIT_EDGE_COLOR,
 } from './colors'
 import type { DrawnModel } from './modelBoxes'
 
-// The look of the unit box and the arrow comes from the Visual Pathway Editor.
-
-const FONT_FAMILY = 'sans-serif'
-const BOX_WIDTH = 200
-const HEADER_HEIGHT = 32
-const ROW_HEIGHT = 35
-const FOOTER_HEIGHT = 22
+/** Tells 1, l and I apart, and 0 and O, which matters in names like OPN1LW. */
+export const FONT_NAME = 'Atkinson Hyperlegible Next'
+const FONT_FAMILY = `'${FONT_NAME}', 'Helvetica Neue', Arial, sans-serif`
+const BOX_WIDTH = 256
+/** Left and right of the text in a unit. */
+const MARGIN = 27
+const HEADER_HEIGHT = 68
+const HEADER_LINE = 18
+/** The bumps of a protein, and the window in it with the terms. */
+const BUMPS = { depth: 13, radius: 58 }
+/** Far away there is no window, so the shape can be more like that of a protein. */
+const FAR_BUMPS = { depth: 28, radius: 112 }
+const SHEET_LEFT = 16
+const SHEET_BOTTOM = 19
+/** A row with one line of text. A second line makes it higher. */
+const ROW_HEIGHT = 21
+const ROW_LINE = 13
+/** Where the terms start, right of their relations. */
+const TERM_LEFT = 86
 const MOLECULE_SIZE = 120
 const CHEMICAL_NODE_SIZE = { width: 160, height: 60 }
 const ROWS = 'rows'
-const DOTS = 'dots'
-const DOTS_PER_ROW = 12
-const DOT_SIZE = 15
+const BEADS = 'beads'
+const BEAD_SIZE = 11
+/** Around a protein that is far away. */
+const FAR_BEAD_SIZE = 34
 
-/** Around the contents of a cell or organelle box. */
-export const BOX_PADDING = 24
-export const BOX_TITLE_HEIGHT = 64
+/** The title above what is in a cell, organelle or model, the room around it, and its least width. */
+export interface Frame {
+  titleHeight: number
+  padding: number
+  minWidth: number
+}
 /** Titles of models are long, so they get three lines and some room. */
-export const MODEL_TITLE = { titleHeight: 96, minWidth: 380 }
+export const MODEL_FRAME: Frame = { titleHeight: 104, padding: 36, minWidth: 380 }
+
+let context: CanvasRenderingContext2D | null = null
+const measure = (text: string, font: string) => {
+  context ??= document.createElement('canvas').getContext('2d')
+  if (!context) return 0
+  context.font = `${font} ${FONT_FAMILY}`
+  return context.measureText(text).width
+}
+
+/** How many lines a text takes, up to two. JointJS breaks a line a little early. */
+const countLines = (text: string, fullWidth: number, font: string) => {
+  const width = fullWidth * 0.97
+  const words = text.split(' ')
+  let line = words[0]
+  if (measure(line, font) > width) return 2
+  for (const word of words.slice(1)) {
+    line += ` ${word}`
+    if (measure(line, font) > width) return 2
+  }
+  return 1
+}
 
 /**
  * The name in large letters, shown instead of the other text when zoomed out. Short names get the
  * largest letters that fit.
  */
 const getFarLabelAttrs = (label: string, width: number) => {
-  // Noctua ends gene names with a species code, as in "GNB5 Hsap".
-  const text = label.replace(/ [A-Z][a-z]{3}$/, '')
-  const longestWord = Math.max(...text.split(' ').map(word => word.length))
-  const fontSize = Math.min(56, Math.max(26, width / (longestWord * 0.75)))
-  return { text, fontSize }
+  const text = splitName(label).name
+  const longestWord = Math.max(...text.split(' ').map(word => measure(word, '700 10px') / 10))
+  return { text, fontSize: Math.min(60, Math.max(14, (width * 0.76) / longestWord)) }
 }
 
 const farLabel = {
   x: 'calc(w/2)',
   y: 'calc(h/2)',
   fontFamily: FONT_FAMILY,
-  fontWeight: 600,
-  fill: 'black',
+  fontWeight: 700,
+  fill: INK_COLOR,
   textAnchor: 'middle',
   textVerticalAnchor: 'middle',
-  textWrap: { width: '92%', height: '92%', ellipsis: true },
+  textWrap: { width: '80%', height: '64%', ellipsis: true },
 }
 
-/** Rows sit under the header, in order. */
-const rowPosition = (ports: dia.Element.Port[]) =>
-  ports.map((_port, index) => new g.Point(0, HEADER_HEIGHT + index * ROW_HEIGHT))
+const rowPosition: dia.Element.PortPositionCallback = rows => rows.map(({ y }) => new g.Point(0, y))
 
-/** Dots fill the lines between the rows and the footer. */
-const dotPosition = (ports: dia.Element.Port[], { height }: g.Rect) => {
-  const top = height - FOOTER_HEIGHT - Math.ceil(ports.length / DOTS_PER_ROW) * DOT_SIZE
-  return ports.map((_port, index) => {
-    const column = index % DOTS_PER_ROW
-    const line = Math.floor(index / DOTS_PER_ROW)
-    return new g.Point(8 + (column + 0.5) * DOT_SIZE, top + (line + 0.5) * DOT_SIZE)
+const beadPosition: dia.Element.PortPositionCallback = beads =>
+  beads.map(({ x, y }) => new g.Point(x, y))
+
+/** Up close in a row under the name, and from far away bound to the lower side of the protein. */
+const getBeads = (colors: string[], y: number, height: number) =>
+  colors.map((fill, index): dia.Element.Port => {
+    const step = Math.min(BEAD_SIZE + 2, (BOX_WIDTH - 2 * MARGIN - 62) / colors.length)
+    const x = MARGIN + BEAD_SIZE / 2 + index * step
+    const farStep = Math.min(FAR_BEAD_SIZE + 4, (BOX_WIDTH - 50) / colors.length)
+    const fromMiddle = (index - (colors.length - 1) / 2) * farStep
+    return {
+      group: BEADS,
+      args: { x, y },
+      attrs: {
+        bead: { fill },
+        farBead: {
+          fill,
+          cx: BOX_WIDTH / 2 + fromMiddle - x,
+          cy: height - 14 - fromMiddle ** 2 / 420 - y,
+        },
+      },
+    }
   })
-}
 
 const rowText = {
-  y: ROW_HEIGHT / 2,
+  y: 'calc(h/2)',
   fontFamily: FONT_FAMILY,
-  fill: 'black',
   textAnchor: 'start',
   textVerticalAnchor: 'middle',
 }
 
-/** A unit: the enabler as heading, a row per term, and how many it stands for at the bottom. */
+interface UnitBoxOptions {
+  uid: string
+  label: string
+  rows: BoxRow[]
+  count: string
+  /** A color for each model that has the unit. */
+  beads: string[]
+}
+
+/** A unit, drawn as a protein: the enabler, a bead per model, and a window with a row per term. */
 export class NodeCellList extends dia.Element {
   override defaults() {
     return {
@@ -85,60 +149,61 @@ export class NodeCellList extends dia.Element {
       size: { width: BOX_WIDTH, height: HEADER_HEIGHT },
       attrs: {
         root: { cursor: 'move' },
-        body: { width: 'calc(w)', height: 'calc(h)', fill: UNIT_COLOR },
+        shadow: { transform: 'translate(0 5)', fill: INK_COLOR, fillOpacity: 0.16 },
+        body: { fill: UNIT_COLOR, stroke: UNIT_EDGE_COLOR },
+        farBody: { fill: UNIT_COLOR, stroke: UNIT_EDGE_COLOR },
+        farShine: {
+          cx: 'calc(0.36*w)',
+          cy: 'calc(0.19*h)',
+          rx: 'calc(0.15*w)',
+          ry: 'calc(0.045*h)',
+          fill: 'white',
+          fillOpacity: 0.55,
+        },
+        sheet: { x: SHEET_LEFT, width: `calc(w-${2 * SHEET_LEFT})`, rx: 18, ry: 18, fill: 'white' },
         label: {
-          x: 8,
-          y: HEADER_HEIGHT / 2,
+          x: MARGIN,
           fontFamily: FONT_FAMILY,
-          fontWeight: 600,
-          fontSize: 12,
-          fill: 'black',
+          fontWeight: 700,
+          fontSize: 16,
+          lineHeight: HEADER_LINE,
+          fill: INK_COLOR,
           textVerticalAnchor: 'middle',
-          textWrap: { width: BOX_WIDTH - 16, maxLineCount: 1, ellipsis: true },
         },
         count: {
-          x: 'calc(w-8)',
-          y: `calc(h-${FOOTER_HEIGHT / 2})`,
+          x: `calc(w-${MARGIN})`,
           fontFamily: FONT_FAMILY,
-          fontWeight: 600,
-          fontSize: 12,
-          fill: 'black',
+          fontWeight: 500,
+          fontSize: 11.5,
+          fill: INK_COLOR,
           textAnchor: 'end',
           textVerticalAnchor: 'middle',
         },
-        farLabel,
+        farLabel: { ...farLabel, y: 'calc(h/2-6)' },
       },
       ports: {
         groups: {
           [ROWS]: {
             position: rowPosition,
-            size: { width: BOX_WIDTH, height: ROW_HEIGHT },
             markup: [
-              { tagName: 'rect', selector: 'rowBody' },
               { tagName: 'text', selector: 'relation' },
               { tagName: 'text', selector: 'term' },
             ],
             attrs: {
-              rowBody: {
-                width: 'calc(w)',
-                height: 'calc(h)',
-                fill: 'transparent',
-                stroke: 'white',
-                strokeWidth: 1,
-              },
-              relation: {
-                ...rowText,
-                x: 8,
-                fontSize: 9,
-                textWrap: { width: 50, maxLineCount: 2, ellipsis: true },
-              },
-              term: { ...rowText, fontSize: 12 },
+              relation: { ...rowText, fontSize: 10, fill: MUTED_COLOR },
+              term: { ...rowText, fontSize: 12, lineHeight: ROW_LINE, fill: INK_COLOR },
             },
           },
-          [DOTS]: {
-            position: dotPosition,
-            markup: [{ tagName: 'circle', selector: 'dot' }],
-            attrs: { dot: { r: DOT_SIZE / 2 - 1.5, stroke: '#616161', strokeWidth: 1 } },
+          [BEADS]: {
+            position: beadPosition,
+            markup: [
+              { tagName: 'circle', selector: 'bead' },
+              { tagName: 'circle', selector: 'farBead' },
+            ],
+            attrs: {
+              bead: { r: BEAD_SIZE / 2, stroke: 'white', strokeWidth: 1.5 },
+              farBead: { r: FAR_BEAD_SIZE / 2, stroke: 'white', strokeWidth: 5 },
+            },
           },
         },
         items: [],
@@ -148,43 +213,88 @@ export class NodeCellList extends dia.Element {
 
   override preinitialize() {
     this.markup = [
-      { tagName: 'rect', selector: 'body' },
+      { tagName: 'path', selector: 'shadow' },
+      { tagName: 'path', selector: 'body' },
+      { tagName: 'path', selector: 'farBody' },
+      { tagName: 'ellipse', selector: 'farShine' },
+      { tagName: 'rect', selector: 'sheet' },
       { tagName: 'text', selector: 'label' },
       { tagName: 'text', selector: 'count' },
       { tagName: 'text', selector: 'farLabel' },
     ]
   }
 
-  /** `dotColors` has a color for each model that shares the box, if that is to be shown. */
-  static create(
-    uid: string,
-    label: string,
-    rows: BoxRow[],
-    count: string,
-    dotColors: string[] = []
-  ): NodeCellList {
+  static create({ uid, label, rows, count, beads }: UnitBoxOptions): NodeCellList {
     const box = new NodeCellList({ id: uid })
-    box.attr('label/text', label)
-    box.attr('farLabel', getFarLabelAttrs(label, BOX_WIDTH))
-    box.attr('count/text', count)
-    box.addPorts(
-      rows.map(({ relation, term }) => {
-        const x = relation ? 60 : 8
-        const textWrap = { width: BOX_WIDTH - x - 8, maxLineCount: 2, ellipsis: true }
-        return {
-          group: ROWS,
-          attrs: { relation: { text: relation }, term: { text: term, x, textWrap } },
-        }
-      })
-    )
-    box.addPorts(dotColors.map(fill => ({ group: DOTS, attrs: { dot: { fill } } })))
-    const dotsHeight = Math.ceil(dotColors.length / DOTS_PER_ROW) * DOT_SIZE
-    box.resize(BOX_WIDTH, HEADER_HEIGHT + rows.length * ROW_HEIGHT + dotsHeight + FOOTER_HEIGHT)
+    const labelWidth = BOX_WIDTH - 2 * MARGIN
+    const headerHeight =
+      HEADER_HEIGHT + (countLines(label, labelWidth, '700 16px') - 1) * HEADER_LINE
+    const { name, code } = splitName(label)
+    box.attr({
+      label: {
+        text: label,
+        y: (headerHeight - 4) / 2,
+        textWrap: { width: labelWidth, maxLineCount: 2, ellipsis: true },
+        annotations: !code
+          ? []
+          : [
+              {
+                start: name.length,
+                end: label.length,
+                attrs: { 'font-weight': 400, 'font-size': 12, 'fill-opacity': 0.75 },
+              },
+            ],
+      },
+      count: { text: count, y: headerHeight - 15 },
+      sheet: { y: headerHeight, height: `calc(h-${headerHeight + SHEET_BOTTOM})` },
+      farLabel: getFarLabelAttrs(label, BOX_WIDTH - 16),
+    })
+
+    let y = headerHeight + 6
+    const ports = rows.map(({ relation, term, depth }): dia.Element.Port => {
+      const relationLeft = MARGIN + Math.min(depth, 3) * 7
+      const relationWidth = TERM_LEFT - relationLeft - 6
+      const x = relation ? TERM_LEFT : MARGIN
+      const termWidth = BOX_WIDTH - x - MARGIN
+      const font = relation ? '400 12px' : '500 12px'
+      const lines = Math.max(
+        countLines(term, termWidth, font),
+        relation ? countLines(relation, relationWidth, '400 10px') : 1
+      )
+      const height = ROW_HEIGHT + (lines - 1) * ROW_LINE
+      const port = {
+        group: ROWS,
+        args: { y },
+        size: { width: BOX_WIDTH, height },
+        attrs: {
+          relation: {
+            text: relation,
+            x: relationLeft,
+            textWrap: { width: relationWidth, maxLineCount: 2, ellipsis: true },
+          },
+          term: {
+            text: term,
+            x,
+            fontWeight: relation ? 400 : 500,
+            textWrap: { width: termWidth, maxLineCount: 2, ellipsis: true },
+          },
+        },
+      }
+      y += height
+      return port
+    })
+    const height = y + 6 + SHEET_BOTTOM
+    box.addPorts([...ports, ...getBeads(beads, headerHeight - 15, height)])
+    const getPath = (bumps: typeof BUMPS) =>
+      getBlobPath(splitName(label).name, { width: BOX_WIDTH, height, ...bumps })
+    const d = getPath(BUMPS)
+    box.attr({ shadow: { d }, body: { d }, farBody: { d: getPath(FAR_BUMPS) } })
+    box.resize(BOX_WIDTH, height)
     return box
   }
 }
 
-/** A small molecule. */
+/** A small molecule, drawn as a ball. */
 export class NodeCellMolecule extends dia.Element {
   override defaults() {
     return {
@@ -200,15 +310,34 @@ export class NodeCellMolecule extends dia.Element {
           strokeWidth: 2,
           ...MOLECULE_COLOR,
         },
+        shine: {
+          cx: 'calc(0.36*w)',
+          cy: 'calc(0.2*h)',
+          rx: 'calc(0.17*w)',
+          ry: 'calc(0.075*h)',
+          transform: 'rotate(-24 43 24)',
+          fill: 'white',
+          fillOpacity: 0.75,
+        },
         label: {
           x: 'calc(w/2)',
-          y: 'calc(h/2)',
           fontFamily: FONT_FAMILY,
           fontSize: 12,
-          fill: '#333333',
+          fontWeight: 700,
+          fill: INK_COLOR,
           textAnchor: 'middle',
           textVerticalAnchor: 'middle',
-          textWrap: { width: '85%', height: '80%', ellipsis: true },
+          textWrap: { width: '82%', maxLineCount: 3, ellipsis: true },
+        },
+        place: {
+          x: 'calc(w/2)',
+          y: 'calc(0.75*h)',
+          fontFamily: FONT_FAMILY,
+          fontSize: 10.5,
+          fill: INK_COLOR,
+          textAnchor: 'middle',
+          textVerticalAnchor: 'middle',
+          textWrap: { width: '68%', maxLineCount: 3, ellipsis: true },
         },
         farLabel,
       },
@@ -218,15 +347,18 @@ export class NodeCellMolecule extends dia.Element {
   override preinitialize() {
     this.markup = [
       { tagName: 'circle', selector: 'body' },
+      { tagName: 'ellipse', selector: 'shine' },
       { tagName: 'text', selector: 'label' },
+      { tagName: 'text', selector: 'place' },
       { tagName: 'text', selector: 'farLabel' },
     ]
   }
 
-  static create(uid: string, name: string, details: string[], count: string) {
+  static create(uid: string, name: string, location: string, count: string) {
     const molecule = new NodeCellMolecule({ id: uid })
-    const lines = [name, ...details, count].filter(Boolean)
-    molecule.attr('label/text', lines.join('\n'))
+    const place = [location && `in ${location}`, count].filter(Boolean).join('\n')
+    molecule.attr('label', { text: name, y: place ? 'calc(0.42*h)' : 'calc(h/2)' })
+    molecule.attr('place/text', place)
     molecule.attr('farLabel', getFarLabelAttrs(name, MOLECULE_SIZE))
     return molecule
   }
@@ -255,6 +387,7 @@ export class ChemicalNode extends dia.Element {
           y: 'calc(h/2)',
           fontFamily: FONT_FAMILY,
           fontSize: 12,
+          fontWeight: 500,
           fill: CHEMICAL_LINK_COLOR.text,
           textAnchor: 'middle',
           textVerticalAnchor: 'middle',
@@ -288,6 +421,36 @@ export class ChemicalNode extends dia.Element {
   }
 }
 
+const MEMBRANES = {
+  cell: {
+    colors: MEMBRANE_COLOR,
+    head: 15,
+    thickness: 29,
+    bumps: { depth: 62, radius: 330 },
+    title: { height: 200, fontSize: 58 },
+    padding: 124,
+  },
+  organelle: {
+    colors: ORGANELLE_COLOR,
+    head: 8,
+    thickness: 15,
+    bumps: { depth: 18, radius: 110 },
+    title: { height: 104, fontSize: 26 },
+    padding: 56,
+  },
+}
+type CellKind = keyof typeof MEMBRANES
+
+/** Wide enough for the whole title. */
+export const getCellFrame = (label: string, kind: CellKind): Frame => {
+  const { title, padding } = MEMBRANES[kind]
+  return {
+    titleHeight: title.height,
+    padding,
+    minWidth: measure(label, `700 ${title.fontSize}px`) * 1.05,
+  }
+}
+
 /** A cell type, an organelle inside one, or a model. Units and molecules are dragged in and out. */
 export class CellBox extends dia.Element {
   override defaults() {
@@ -296,15 +459,22 @@ export class CellBox extends dia.Element {
       type: 'noctua.CellBox',
       attrs: {
         root: { cursor: 'move' },
-        body: { width: 'calc(w)', height: 'calc(h)', rx: 12, ry: 12, stroke: '#9e9e9e' },
+        body: { fill: 'none' },
+        lipids: { fill: 'none' },
+        outerHeads: { fill: 'none', strokeLinecap: 'round' },
+        innerHeads: { fill: 'none', strokeLinecap: 'round' },
         label: {
-          x: BOX_PADDING,
-          y: BOX_TITLE_HEIGHT / 2,
+          x: MODEL_FRAME.padding,
+          y: MODEL_FRAME.titleHeight / 2 + 4,
           fontFamily: FONT_FAMILY,
-          fontWeight: 600,
-          fill: '#424242',
+          fontWeight: 700,
+          fill: INK_COLOR,
           textVerticalAnchor: 'middle',
-          textWrap: { width: `calc(w-${2 * BOX_PADDING})`, maxLineCount: 1, ellipsis: true },
+          textWrap: {
+            width: `calc(w-${2 * MODEL_FRAME.padding})`,
+            maxLineCount: 3,
+            ellipsis: true,
+          },
         },
       },
     }
@@ -312,16 +482,44 @@ export class CellBox extends dia.Element {
 
   override preinitialize() {
     this.markup = [
-      { tagName: 'rect', selector: 'body' },
+      { tagName: 'path', selector: 'body' },
+      { tagName: 'path', selector: 'lipids' },
+      { tagName: 'path', selector: 'outerHeads' },
+      { tagName: 'path', selector: 'innerHeads' },
       { tagName: 'text', selector: 'label' },
     ]
   }
 
-  static create(label: string, kind: 'cell' | 'organelle'): CellBox {
+  /** With a membrane of two layers of lipids. Its size follows from what is in it, later. */
+  static create(label: string, kind: CellKind): CellBox {
     // Below the arrows, with organelles above the cell they are in.
     const box = new CellBox({ z: kind === 'cell' ? -3 : -2 })
-    box.attr('label', { text: label, fontSize: kind === 'cell' ? 40 : 22 })
-    box.attr('body/fill', kind === 'cell' ? '#eef4fb' : '#fffdf3')
+    const { colors, head, thickness, bumps, title, padding } = MEMBRANES[kind]
+    const heads = { stroke: colors.head, strokeWidth: head, strokeDasharray: `0 ${head + 1.5}` }
+    box.attr({
+      label: {
+        text: label,
+        fontSize: title.fontSize,
+        x: 'calc(w/2)',
+        y: title.height * 0.6,
+        textAnchor: 'middle',
+        textWrap: { width: `calc(w-${2 * padding - 20})`, maxLineCount: 1 },
+      },
+      body: { fill: colors.inside },
+      lipids: { stroke: colors.tail, strokeWidth: thickness },
+      outerHeads: heads,
+      innerHeads: heads,
+    })
+    box.on('change:size', () => {
+      const getPath = (inset: number) =>
+        getBlobPath(label, { ...box.size(), ...bumps, inset: inset + head / 2 })
+      box.attr({
+        body: { d: getPath(-head / 2) },
+        lipids: { d: getPath(thickness / 2) },
+        outerHeads: { d: getPath(0) },
+        innerHeads: { d: getPath(thickness) },
+      })
+    })
     return box
   }
 
@@ -332,17 +530,28 @@ export class CellBox extends dia.Element {
     box.attr({
       root: { title },
       body: {
-        fill: getModelColor(index, 96),
-        stroke: getModelColor(index, 55),
-        strokeWidth: 3,
-        strokeDasharray: isInProduction ? 'none' : '14 8',
+        d: 'M 40 0 H calc(w-40) A 40 40 0 0 1 calc(w) 40 V calc(h-40) A 40 40 0 0 1 calc(w-40) calc(h) H 40 A 40 40 0 0 1 0 calc(h-40) V 40 A 40 40 0 0 1 40 0 Z',
+        fill: getModelColor(index, 95),
+        stroke: getModelBead(index),
+        strokeWidth: 4,
+        strokeDasharray: isInProduction ? 'none' : '16 10',
       },
-      label: { text: title, fontSize: 20, y: MODEL_TITLE.titleHeight / 2 },
+      label: { text: title, fontSize: 21 },
     })
-    box.attr('label/textWrap/maxLineCount', 3)
     return box
   }
 }
+
+const LINE_WIDTH = 2.25
+const SELECTED_LINE_WIDTH = 5
+const ARROW = 'M 14 -7 0 0 14 7 11 0 Z'
+
+const getFrame = (width: number, height: number) => ({
+  x: -width / 2,
+  y: -height / 2,
+  width,
+  height,
+})
 
 /** The text on a line, in a small box. */
 const createLineLabel = (label: string, { line, text }: EdgeColor): dia.Link.Label => ({
@@ -355,21 +564,20 @@ const createLineLabel = (label: string, { line, text }: EdgeColor): dia.Link.Lab
       text: label,
       fill: text,
       fontFamily: FONT_FAMILY,
-      fontSize: 8,
+      fontSize: 10.5,
+      fontWeight: 500,
       textAnchor: 'middle',
       textVerticalAnchor: 'middle',
     },
     labelBody: {
-      ref: 'labelText',
-      x: 'calc(x-5)',
-      y: 'calc(y-5)',
-      width: 'calc(w+10)',
-      height: 'calc(h+10)',
+      // Not from the text itself, which is measured wrong while the graph is small.
+      ...getFrame(measure(label, '500 10.5px') + 18, 20),
       fill: 'white',
       stroke: line,
+      strokeOpacity: 0.35,
       strokeWidth: 1,
-      rx: 5,
-      ry: 5,
+      rx: 10,
+      ry: 10,
     },
   },
 })
@@ -381,7 +589,7 @@ export class NodeLink extends shapes.standard.Link {
   }
 
   static create({ uid, id }: JoinedEdge, label: string, sourceId: string, targetId: string) {
-    const { line, text } = getEdgeColor(id)
+    const color = getEdgeColor(id)
     const link = new NodeLink({
       id: uid,
       source: { id: sourceId },
@@ -401,18 +609,27 @@ export class NodeLink extends shapes.standard.Link {
       link.connector('curve', { sourceDirection: RIGHT, targetDirection: RIGHT })
     }
     link.attr('line', {
-      stroke: line,
-      strokeWidth: 1,
-      targetMarker: { type: 'path', stroke: line, fill: line, d: 'M 10 -5 0 0 10 5 Z' },
+      stroke: color.line,
+      strokeWidth: LINE_WIDTH,
+      // An inhibition ends in a bar, as in pathway diagrams, so it doesn't take color to see it.
+      targetMarker:
+        color === NEGATIVE_COLOR
+          ? {
+              type: 'path',
+              stroke: color.line,
+              strokeWidth: 4,
+              strokeLinecap: 'round',
+              d: 'M 7 -9 7 9',
+            }
+          : { type: 'path', stroke: 'none', fill: color.line, d: ARROW },
     })
-    link.appendLabel(createLineLabel(label, { line, text }))
+    link.appendLabel(createLineLabel(label, color))
     return link
   }
 
   setSelected(isSelected: boolean) {
-    const width = isSelected ? 3 : 1
-    this.attr('line/strokeWidth', width)
-    this.prop(['labels', 0, 'attrs', 'labelBody', 'strokeWidth'], width)
+    this.attr('line/strokeWidth', isSelected ? SELECTED_LINE_WIDTH : LINE_WIDTH)
+    this.prop(['labels', 0, 'attrs', 'labelBody', 'strokeOpacity'], isSelected ? 1 : 0.35)
   }
 }
 
@@ -441,13 +658,13 @@ export class DashedLink extends shapes.standard.Link {
     })
     const getMarker = (isShown = false) => ({
       type: 'path',
-      stroke: isShown ? color.line : 'none',
+      stroke: 'none',
       fill: isShown ? color.line : 'none',
-      d: 'M 10 -5 0 0 10 5 Z',
+      d: ARROW,
     })
     link.attr('line', {
       stroke: color.line,
-      strokeWidth: 1.5,
+      strokeWidth: LINE_WIDTH,
       strokeDasharray: '6 4',
       sourceMarker: getMarker(arrows.hasSourceArrow),
       targetMarker: getMarker(arrows.hasTargetArrow),

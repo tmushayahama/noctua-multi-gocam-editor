@@ -25,41 +25,58 @@ const ModelsPanel: React.FC<ModelsPanelProps> = ({ unlinkedModelIds }) => {
   const [text, setText] = useState('')
   const enteredIds = parseModelIds(text)
 
-  const handleSubmit = (event: React.FormEvent) => {
-    event.preventDefault()
+  const open = () => {
     addModels(enteredIds)
     setText('')
   }
 
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col border-r border-gray-300 bg-white">
-      <form className="flex flex-col gap-2 border-b border-gray-300 p-3" onSubmit={handleSubmit}>
+    <aside className="flex min-h-0 flex-1 flex-col rounded-[26px] bg-white shadow-panel">
+      <div className="flex items-center gap-2 px-5 pt-4 pb-3">
+        <h2 className="text-xl font-bold">Open models</h2>
+        <span className="rounded-full bg-primary-500 px-2.5 py-0.5 text-xs font-bold text-white tabular-nums">
+          {modelIds.length}
+        </span>
+      </div>
+      <form
+        className="flex items-start gap-1.5 px-4 pb-4"
+        onSubmit={event => {
+          event.preventDefault()
+          open()
+        }}
+      >
         <Textarea
-          label="Model IDs"
-          description="Separated by spaces, commas or new lines"
-          rows={3}
+          aria-label="Model IDs"
+          placeholder="Paste model IDs"
+          title="Separated by spaces, commas or new lines"
+          className="flex-1"
+          autosize
+          minRows={1}
+          maxRows={6}
           value={text}
           onChange={event => setText(event.currentTarget.value)}
+          onKeyDown={event => {
+            if (event.key !== 'Enter' || event.shiftKey) return
+            event.preventDefault()
+            open()
+          }}
         />
-        <Button type="submit" className="self-end" disabled={enteredIds.length === 0}>
+        <Button type="submit" disabled={enteredIds.length === 0}>
           Open
         </Button>
       </form>
-      <h2 className="px-3 pt-3 pb-1 text-sm font-bold">Models ({modelIds.length})</h2>
       <SpeciesNotice />
       {modelIds.length > 1 && (
         <Switch
           size="xs"
-          className="px-3 pb-2"
+          className="border-t border-line px-5 py-3"
           label="Hide unconnected models"
           checked={hidesUnlinked}
           onChange={event => dispatch(setHidesUnlinked(event.currentTarget.checked))}
         />
       )}
-      {modelIds.length === 0 ? (
-        <p className="px-3 text-sm text-gray-600">No models open.</p>
-      ) : (
-        <ul className="min-h-0 flex-1 overflow-y-auto">
+      {modelIds.length > 0 && (
+        <ul className="min-h-0 flex-1 overflow-y-auto border-t border-line p-2">
           {modelIds.map((modelId, index) => (
             <ModelRow
               key={modelId}
@@ -74,7 +91,7 @@ const ModelsPanel: React.FC<ModelsPanelProps> = ({ unlinkedModelIds }) => {
           ))}
         </ul>
       )}
-      <div className="mt-auto border-t border-gray-300 p-3">
+      <div className="mt-auto border-t border-line p-4">
         <RelatedModels />
       </div>
     </aside>

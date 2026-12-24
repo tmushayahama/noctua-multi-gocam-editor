@@ -8,8 +8,11 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-* :focus {
-  outline: none !important;
+/* A click draws no ring, but the keyboard focus has to show. */
+:where(a, button, summary, [role='button'], [tabindex]:not([tabindex='-1'])):focus-visible,
+:where(input[type='checkbox'], input[type='radio']):focus-visible {
+  outline: 2px solid var(--color-primary-500);
+  outline-offset: 2px;
 }
 
 body {
@@ -112,18 +115,10 @@ body.no-animate *::after {
   animation: none !important;
 }
 
-button:focus {
-  outline: none;
-}
-
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus,
 input:-webkit-autofill:active {
   transition-delay: 9999s;
   transition-property: background-color, color;
-}
-
-:focus {
-  outline-color: transparent;
 }

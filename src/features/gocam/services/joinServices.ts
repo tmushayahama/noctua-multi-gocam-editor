@@ -236,6 +236,8 @@ export const getBoxLabel = ({ activities: [{ enabledBy, rootNode }] }: JoinedAct
 export interface BoxRow {
   relation: string
   term: string
+  /** How far it is below the unit: a part of a part is at 1. */
+  depth: number
 }
 
 /** The terms of all the activities in a box, each once, in tree order. */
@@ -255,7 +257,7 @@ export function getBoxRows({ activities }: JoinedActivity): BoxRow[] {
       const group = groups.get(key)
       if (group) group.uids.push(target.uid)
       else {
-        const row = { relation: '—'.repeat(depth) + edge.label, term: getTermLabel(target) }
+        const row = { relation: edge.label, term: getTermLabel(target), depth }
         groups.set(key, { row, uids: [target.uid] })
       }
     }
@@ -270,7 +272,7 @@ export function getBoxRows({ activities }: JoinedActivity): BoxRow[] {
       activities.flatMap(activity => activity.enabledBy?.uid ?? []),
       0
     ),
-    ...[...functions].map(term => ({ relation: '', term })),
+    ...[...functions].map(term => ({ relation: '', term, depth: 0 })),
     ...rowsBelow(
       activities.map(activity => activity.uid),
       0

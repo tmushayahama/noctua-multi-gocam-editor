@@ -19,7 +19,7 @@ const ChangesBar: React.FC<{ models: GraphModel[] }> = ({ models }) => {
   return (
     <div
       role="status"
-      className="max-h-32 shrink-0 overflow-y-auto border-b border-amber-300 bg-amber-50 px-3 py-2 text-sm"
+      className="relative z-10 max-h-32 shrink-0 overflow-y-auto rounded-xl bg-accent-100 px-4 py-2.5 text-[13px] shadow-panel"
     >
       Changed in Noctua by someone else or in another window:
       <ul>
