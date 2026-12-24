@@ -1,0 +1,118 @@
+import type { GraphModel, GraphNode } from '../models/cam'
+import { ActivityType } from '../models/cam'
+import type { JoinRule } from '../models/joinOptions'
+import type { ChemicalEnd, ChemicalLink } from './chemicalLinks'
+import { getModelIds } from './copies'
+import type { JoinedActivity, JoinedGraph } from './joinServices'
+import { getBoxLabel, getSharedGraph } from './joinServices'
+import type { UnitField } from './unitFields'
+import { getTermKey, getTermLabel, getUnitFields, UNIT_FIELDS } from './unitFields'
+
+/** The terms of a box in one field, each once, with the models that give it. */
+function getTerms({ activities }: JoinedActivity, field: UnitField) {
+  const terms = new Map<string, { node: GraphNode; modelIds: Set<string> }>()
+  for (const activity of activities) {
+    for (const { node } of getUnitFields(activity)[field]) {
+      const term = terms.get(getTermKey(node)) ?? { node, modelIds: new Set() }
+      terms.set(getTermKey(node), term)
+      term.modelIds.add(activity.modelId)
+    }
+  }
+  return [...terms.values()]
+}
+
+const TABLE_FIELDS: UnitField[] = ['enabler', 'function', 'process', 'location', 'cellType']
+
+/** The shared boxes of units as tab-separated text, with a row for each. */
+export function getSharedTable(graph: JoinedGraph, models: GraphModel[]): string {
+  const header = [
+    ...TABLE_FIELDS.flatMap(field => [UNIT_FIELDS[field], `${UNIT_FIELDS[field]} ID`]),
+    'Number of models',
+    'Model IDs',
+    'Models',
+  ]
+  const rows = getSharedGraph(graph)
+    .activities.filter(({ type }) => type === ActivityType.ACTIVITY)
+    .map(box => {
+      const modelIds = getModelIds(box.activities)
+      return [
+        ...TABLE_FIELDS.flatMap(field => {
+          const nodes = getTerms(box, field).map(({ node }) => node)
+          return [nodes.map(getTermLabel), nodes.map(getTermKey)]
+        }),
+        [String(modelIds.length)],
+        modelIds,
+        modelIds.map(modelId => models.find(({ id }) => id === modelId)?.title || modelId),
+      ].map(values => values.join('; '))
+    })
+  return [header, ...rows]
+    .map(cells => cells.map(cell => cell.replace(/\s+/g, ' ')).join('\t') + '\n')
+    .join('')
+}
+
+const toTerm = (node: GraphNode) => ({ id: getTermKey(node), label: getTermLabel(node) })
+
+const toEnds = (ends: ChemicalEnd[]) =>
+  ends.map(({ molecule, unit, role }) => ({
+    model: molecule.modelId,
+    molecule: molecule.uid,
+    unit: unit.uid,
+    role,
+  }))
+
+/**
+ * What is drawn, as JSON. It has a form of its own, because a GO-CAM model has no place for several
+ * models behind one unit, and so nobody takes it for a model that can be loaded.
+ */
+export function getGraphFile(
+  { activities, edges, chemicalLinks }: JoinedGraph & { chemicalLinks: ChemicalLink[] },
+  models: GraphModel[],
+  { match, options, exceptions }: JoinRule
+): string {
+  const file = {
+    note: 'Several GO-CAM models drawn as one graph. For reading only: this is not a GO-CAM model and must not be loaded into Noctua.',
+    joinedBy: {
+      match,
+      options,
+      byHand: (exceptions?.joined.length ?? 0) + (exceptions?.split.length ?? 0) > 0,
+    },
+    models: models.map(({ id, title, state, speciesIds }) => ({
+      id,
+      title,
+      state,
+      species: speciesIds,
+    })),
+    boxes: activities.map(box => ({
+      id: box.uid,
+      type: box.type === ActivityType.ACTIVITY ? 'unit' : 'molecule',
+      label: getBoxLabel(box),
+      models: getModelIds(box.activities),
+      units: box.activities.map(({ uid }) => uid),
+      terms: Object.fromEntries(
+        (Object.keys(UNIT_FIELDS) as UnitField[]).flatMap(field => {
+          const terms = getTerms(box, field)
+          if (terms.length === 0) return []
+          return [
+            [
+              field,
+              terms.map(({ node, modelIds }) => ({ ...toTerm(node), models: [...modelIds] })),
+            ],
+          ]
+        })
+      ),
+    })),
+    relations: edges.map(({ id, label, sourceId, targetId, edges }) => ({
+      from: sourceId,
+      to: targetId,
+      relation: { id, label },
+      models: getModelIds(edges),
+    })),
+    chemicalLinks: chemicalLinks.map(({ chemical, location, made, used }) => ({
+      chemical: toTerm(chemical),
+      location: toTerm(location),
+      made: toEnds(made),
+      used: toEnds(used),
+    })),
+  }
+  return JSON.stringify(file, null, 2)
+}

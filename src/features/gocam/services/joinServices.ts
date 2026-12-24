@@ -216,11 +216,9 @@ export function getSharedGraph({ activities, edges }: JoinedGraph): JoinedGraph 
   }
 }
 
-/** How many boxes of units are shared with this rule. */
-export const countSharedUnits = (models: GraphModel[], rule: JoinRule) =>
-  getSharedGraph(joinModels(models, rule)).activities.filter(
-    ({ type }) => type === ActivityType.ACTIVITY
-  ).length
+/** How many boxes of units are shared. */
+export const countShared = (graph: JoinedGraph) =>
+  getSharedGraph(graph).activities.filter(({ type }) => type === ActivityType.ACTIVITY).length
 
 /** The boxes these units or boxes are drawn as. A box keeps being found when its units change. */
 export const findBoxes = ({ activities }: JoinedGraph, uids: string[]) =>

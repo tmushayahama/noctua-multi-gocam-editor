@@ -39,6 +39,7 @@ const MultiGocamEditor: React.FC = () => {
       <div className="flex min-w-0 flex-1 flex-col">
         <GraphToolbar
           graph={drawnGraph}
+          models={drawnModels}
           hasModels={visibleModels.length > 0}
           canvasRef={canvasRef}
           onShow={showBoxes}

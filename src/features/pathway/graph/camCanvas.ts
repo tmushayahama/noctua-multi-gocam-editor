@@ -24,7 +24,7 @@ import {
   SINGLE_COLOR,
   UNIT_COLOR,
 } from './colors'
-import { exportPng } from './exportPng'
+import { exportPng, exportSvg } from './exportPicture'
 import type { LayoutNode } from './layout'
 import { arrange, arrangeColumns, keepPositions } from './layout'
 import type { DrawnModel } from './modelBoxes'
@@ -322,6 +322,10 @@ export class CamCanvas {
 
   toPng() {
     return exportPng(this.paper)
+  }
+
+  async toSvg() {
+    return exportSvg(this.paper)
   }
 
   destroy() {
