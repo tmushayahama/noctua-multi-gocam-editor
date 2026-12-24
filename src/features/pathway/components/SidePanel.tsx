@@ -28,7 +28,7 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
   // In the order they were selected, which is the direction of a new relation.
   const selected = [...new Set(selectedUids.flatMap(uid => findBoxes(graph, [uid])))]
   const arrow = findArrow(graph, selectedUids)
-  const checks = useMemo(() => getJoinChecks(graph, joinRule), [graph, joinRule])
+  const checks = useMemo(() => getJoinChecks(graph, joinRule, models), [graph, joinRule, models])
 
   return (
     <aside className="flex h-full w-80 shrink-0 flex-col border-l border-gray-300 bg-white">

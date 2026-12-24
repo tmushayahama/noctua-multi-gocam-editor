@@ -1,4 +1,4 @@
-import { dia, g, shapes } from '@joint/core'
+import { connectors, dia, g, shapes } from '@joint/core'
 import type { BoxRow, JoinedEdge } from '@/features/gocam/services/joinServices'
 import { getEdgeColor, MOLECULE_COLOR, UNIT_COLOR } from './colors'
 
@@ -51,9 +51,7 @@ const rowText = {
   textVerticalAnchor: 'middle',
 }
 
-const getModelCountLabel = (modelCount: number) => (modelCount > 1 ? `${modelCount} models` : '')
-
-/** A unit: the enabler as heading, a row per term, and the number of models at the bottom. */
+/** A unit: the enabler as heading, a row per term, and how many it stands for at the bottom. */
 export class NodeCellList extends dia.Element {
   override defaults() {
     return {
@@ -73,7 +71,7 @@ export class NodeCellList extends dia.Element {
           textVerticalAnchor: 'middle',
           textWrap: { width: BOX_WIDTH - 16, maxLineCount: 1, ellipsis: true },
         },
-        modelCount: {
+        count: {
           x: 'calc(w-8)',
           y: `calc(h-${FOOTER_HEIGHT / 2})`,
           fontFamily: FONT_FAMILY,
@@ -122,16 +120,16 @@ export class NodeCellList extends dia.Element {
     this.markup = [
       { tagName: 'rect', selector: 'body' },
       { tagName: 'text', selector: 'label' },
-      { tagName: 'text', selector: 'modelCount' },
+      { tagName: 'text', selector: 'count' },
       { tagName: 'text', selector: 'farLabel' },
     ]
   }
 
-  static create(uid: string, label: string, rows: BoxRow[], modelCount: number): NodeCellList {
+  static create(uid: string, label: string, rows: BoxRow[], count: string): NodeCellList {
     const box = new NodeCellList({ id: uid })
     box.attr('label/text', label)
     box.attr('farLabel', getFarLabelAttrs(label, BOX_WIDTH))
-    box.attr('modelCount/text', getModelCountLabel(modelCount))
+    box.attr('count/text', count)
     box.addPorts(
       rows.map(({ relation, term }) => {
         const x = relation ? 60 : 8
@@ -186,9 +184,9 @@ export class NodeCellMolecule extends dia.Element {
     ]
   }
 
-  static create(uid: string, name: string, details: string[], modelCount: number) {
+  static create(uid: string, name: string, details: string[], count: string) {
     const molecule = new NodeCellMolecule({ id: uid })
-    const lines = [name, ...details, getModelCountLabel(modelCount)].filter(Boolean)
+    const lines = [name, ...details, count].filter(Boolean)
     molecule.attr('label/text', lines.join('\n'))
     molecule.attr('farLabel', getFarLabelAttrs(name, MOLECULE_SIZE))
     return molecule
@@ -247,6 +245,18 @@ export class NodeLink extends shapes.standard.Link {
       target: { id: targetId },
       z: -1,
     })
+    if (sourceId === targetId) {
+      // Between two copies in one box: a loop on its right side.
+      const getEnd = (dy: number) => ({
+        id: sourceId,
+        anchor: { name: 'right' as const, args: { dy } },
+        connectionPoint: { name: 'anchor' as const },
+      })
+      const { RIGHT } = connectors.curve.TangentDirections
+      link.source(getEnd(-30))
+      link.target(getEnd(30))
+      link.connector('curve', { sourceDirection: RIGHT, targetDirection: RIGHT })
+    }
     link.attr('line', {
       stroke: line,
       strokeWidth: 1,

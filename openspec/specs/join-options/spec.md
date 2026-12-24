@@ -24,10 +24,9 @@ they also have the same terms for it. Two units that both have none SHALL count 
 
 ### Requirement: Joining molecules
 
-The system SHALL offer "Join molecules inside the cell", off by default. When it is on, molecules of
-different models SHALL be drawn as one circle when they are the same chemical at the same location and
-have the same arrows to the same boxes. Molecules outside the cell, or with no location, MUST stay
-separate.
+The system SHALL offer "Join molecules inside the cell", off by default. When it is on, molecules SHALL be
+drawn as one circle when they are the same chemical at the same location and have the same arrows to the
+same boxes. Molecules outside the cell, or with no location, MUST stay separate.
 
 #### Scenario: Same molecule in the cytosol
 

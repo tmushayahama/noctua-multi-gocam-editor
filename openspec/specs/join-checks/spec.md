@@ -9,10 +9,10 @@ different things.
 ### Requirement: Units that did not join
 
 The system SHALL list, under "Checks", every enabler that has more than one box across different
-models, with the reasons: "Function differs", "Function missing", "Process differs" and "Process
-missing" for the terms that have to match, and for each join option that is on, "Cell type differs",
-"Components differ", "Location differs" or "Inputs or outputs differ". When there is no such reason it
-SHALL say "Twice in one model".
+models, with the reasons: "Species differs" or "Species missing", "Function differs", "Function missing",
+"Process differs" and "Process missing" for the terms that have to match, and for each join option that is
+on, "Cell type differs", "Components differ", "Location differs" or "Inputs or outputs differ". When there
+is no such reason it SHALL say "More than once in a model".
 
 #### Scenario: Different process
 
@@ -24,10 +24,16 @@ SHALL say "Twice in one model".
 - **WHEN** two units are apart because one function is "NOT", with any match chosen
 - **THEN** the enabler is listed with "Function differs"
 
+#### Scenario: Human and mouse complex
+
+- **WHEN** a human and a mouse model have the same complex with the same function
+- **THEN** the complex is listed with "Species differs"
+
 ### Requirement: Mixed boxes
 
-The system SHALL also list shared boxes whose models give different terms: "Mixed functions", "Mixed
-processes", "Mixed cell types" or "Mixed components".
+The system SHALL also list boxes whose units give different terms: "Mixed functions", "Mixed processes",
+"Mixed cell types" or "Mixed components". A box with copies of a unit SHALL be listed with "More than once
+in a model".
 
 #### Scenario: CNG channel
 
@@ -38,6 +44,11 @@ processes", "Mixed cell types" or "Mixed components".
 
 - **WHEN** units join on process, and the models behind a shared box give different functions
 - **THEN** the box is listed with "Mixed functions"
+
+#### Scenario: GNB5 twice
+
+- **WHEN** a model has GNB5 twice with the same function
+- **THEN** its box is listed with "More than once in a model"
 
 ### Requirement: Find a check on the graph
 

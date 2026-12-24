@@ -5,6 +5,7 @@ import { useOpenModels } from '../hooks/useOpenModels'
 import { parseModelIds } from '../services/addressParams'
 import ModelRow from './ModelRow'
 import RelatedModels from './RelatedModels'
+import SpeciesNotice from './SpeciesNotice'
 
 const ModelsPanel: React.FC = () => {
   const { modelIds, addModels, removeModel } = useOpenModels()
@@ -32,6 +33,7 @@ const ModelsPanel: React.FC = () => {
         </Button>
       </form>
       <h2 className="px-3 pt-3 pb-1 text-sm font-bold">Models ({modelIds.length})</h2>
+      <SpeciesNotice />
       {modelIds.length === 0 ? (
         <p className="px-3 text-sm text-gray-600">No models open.</p>
       ) : (

@@ -6,7 +6,7 @@ next to the title here, e.g. `(#3)`, and use it in the OpenSpec proposal.
 
 **Status (2026-12-23):** everything down to "Dependencies" is built. It was merged in #10, except "Open
 together", which waits in the landing page repository. The issues after it come from the GO-CAM Collator
-specs and are not started.
+specs. "Species and copies" is built, and the others are not started.
 
 **Words used**
 
@@ -185,12 +185,11 @@ Part of this belongs in the `noctua-landing-page` repository.
 
 # Species and copies: join what belongs together
 
-- [ ] Read the species of each model and show it in the list
-- [ ] Never join units of two species. Today a human and a mouse complex with the same GO term become one
-      box
-- [ ] Say so when the open models are of more than one species
-- [ ] Put all copies of a unit in one model in the same box, marked "×2"
-- [ ] List each copy in the details with its own Edit and Delete, and count models, not units
+- [x] Read the species of each model and show it in the list
+- [x] Never join units of two species. A human and a mouse complex have the same GO term
+- [x] Say so when the open models are of more than one species
+- [x] Put all copies of a unit in one model in the same box, marked "×2"
+- [x] List each copy in the details with its own Edit and Delete, and count models, not units
 
 ---
 

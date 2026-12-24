@@ -44,32 +44,26 @@ The system SHALL draw a unit as its own box when it has no enabler, or lacks a t
 - **WHEN** units join on process, and two units have the same enabler and no process
 - **THEN** two boxes are drawn
 
-### Requirement: Units of one model stay apart
-
-The system SHALL never draw two units of the same model as one box. When a model has two units that
-match a unit of another model, the one with the same function and process SHALL be the one that joins,
-or the first when neither or both have them.
-
-#### Scenario: Two matching units in one model
-
-- **WHEN** one model has two matching units and another model has one
-- **THEN** two boxes are drawn, and one of them is shared by both models
-
-#### Scenario: Two functions in the same process
-
-- **WHEN** two models each have the G-protein beta/gamma complex twice in the same process, once with
-  "signaling receptor complex adaptor activity" and once with "ion channel regulator activity"
-- **THEN** two boxes are drawn, one for each function, and both are shared by the two models
-
 ### Requirement: Shared boxes are marked
 
 The system SHALL show the number of models on a box that more than one model shares, for example
-"8 models". A box from one model SHALL have no such mark.
+"8 models". When a model has the unit more than once, the box SHALL also show the most copies in one
+model, for example "×2". A box for a single unit SHALL have no such mark.
 
 #### Scenario: Shared by eight
 
 - **WHEN** eight open models have the same unit
 - **THEN** its box says "8 models"
+
+#### Scenario: Twice in two models
+
+- **WHEN** two open models each have the same unit twice
+- **THEN** its box says "2 models, ×2"
+
+#### Scenario: Copies in one model
+
+- **WHEN** only one open model has a unit, and has it twice
+- **THEN** its box says "×2" and does not count as shared
 
 ### Requirement: A box shows the terms of all its models
 
@@ -86,8 +80,8 @@ once. A term annotated with "NOT" SHALL be shown with "NOT" in front.
 
 The system SHALL draw every relation between two units, or between a unit and a molecule, from every
 open model, labeled with the relation's name, or its ID when Noctua gives no name. The same relation
-between the same two boxes SHALL be drawn once. An input SHALL be drawn from the molecule to the unit
-and labeled "input of".
+between the same two boxes SHALL be drawn once, and one between two copies as a loop on their box. An
+input SHALL be drawn from the molecule to the unit and labeled "input of".
 
 #### Scenario: Two models with the same arrow
 
@@ -98,6 +92,11 @@ and labeled "input of".
 
 - **WHEN** a model uses a relation the app has no color for
 - **THEN** the arrow is drawn in black with its name
+
+#### Scenario: Between two copies
+
+- **WHEN** one copy of a unit directly positively regulates the other
+- **THEN** a loop is drawn on their box, and its details say which copy it goes from and to
 
 ### Requirement: Molecules are separate
 
@@ -130,3 +129,32 @@ The system SHALL let the curator move the view by scrolling or by dragging the b
 
 - **WHEN** the curator drags a box
 - **THEN** the box moves, its arrows follow, and nothing is saved to Noctua
+
+### Requirement: Copies of a unit are one box
+
+The system SHALL draw units of the same model as one box when they match, as it does units of different
+models. Two units of one model with different functions MUST stay apart, also when units join on process.
+Then a unit of another model SHALL join the one with the same function, if there is one.
+
+#### Scenario: Two matching units in one model
+
+- **WHEN** one model has two matching units and another model has one
+- **THEN** one box is drawn for all three
+
+#### Scenario: Two functions in the same process
+
+- **WHEN** units join on process, and two models each have the G-protein beta/gamma complex twice in the
+  same process, once with "signaling receptor complex adaptor activity" and once with "ion channel
+  regulator activity"
+- **THEN** two boxes are drawn, one for each function, and both are shared by the two models
+
+### Requirement: Species never mix
+
+The system SHALL NOT join units of models of different species. This matters for enablers that species
+share, such as the GO term of a complex. When only one of the models states its species, such units MUST
+stay apart too.
+
+#### Scenario: Human and mouse complex
+
+- **WHEN** a human and a mouse model both have the CNG channel complex with the same function
+- **THEN** two boxes are drawn

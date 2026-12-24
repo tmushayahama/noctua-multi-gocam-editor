@@ -6,6 +6,7 @@ import type {
   JoinedEdge,
   JoinedGraph,
 } from '@/features/gocam/services/joinServices'
+import { getCountLabel, getModelIds } from '@/features/gocam/services/copies'
 import { getBoxLabel, getBoxRows } from '@/features/gocam/services/joinServices'
 import { getCellTypeLabel, getTermLabel, isLocation } from '@/features/gocam/services/unitFields'
 import { getCellPlaces } from './cellGroups'
@@ -45,9 +46,9 @@ const createElement = (box: JoinedActivity): dia.Element => {
   if (type === ActivityType.MOLECULE) {
     const location = activities[0].nodes.find(isLocation)
     const details = location ? [`located in: ${getTermLabel(location)}`] : []
-    return NodeCellMolecule.create(uid, getBoxLabel(box), details, activities.length)
+    return NodeCellMolecule.create(uid, getBoxLabel(box), details, getCountLabel(activities))
   }
-  return NodeCellList.create(uid, getBoxLabel(box), getBoxRows(box), activities.length)
+  return NodeCellList.create(uid, getBoxLabel(box), getBoxRows(box), getCountLabel(activities))
 }
 
 const createLink = (edge: JoinedEdge, moleculeUids: Set<string>): NodeLink =>
@@ -156,10 +157,11 @@ export class CamCanvas {
     for (const { uid, type, activities } of this.boxes.values()) {
       const element = this.graph.getCell(uid)
       const isUnit = type === ActivityType.ACTIVITY
+      const modelIdsOfBox = getModelIds(activities)
       const colors = {
         default: [isUnit ? UNIT_COLOR : MOLECULE_COLOR.fill],
-        shared: [activities.length > 1 ? SHARED_COLOR : SINGLE_COLOR],
-        model: activities.map(({ modelId }) => modelColors.get(modelId) ?? SINGLE_COLOR),
+        shared: [modelIdsOfBox.length > 1 ? SHARED_COLOR : SINGLE_COLOR],
+        model: modelIdsOfBox.map(id => modelColors.get(id) ?? SINGLE_COLOR),
       }[colorBy]
       const hasCell = !isUnit || getCellTypeLabel(activities[0]) !== ''
       const isSelected = selectedUids.includes(uid)
