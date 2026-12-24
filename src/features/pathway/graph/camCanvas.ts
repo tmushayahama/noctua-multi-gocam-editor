@@ -7,7 +7,7 @@ import type {
   JoinedGraph,
 } from '@/features/gocam/services/joinServices'
 import { getCountLabel, getModelIds } from '@/features/gocam/services/copies'
-import { getBoxLabel, getBoxRows } from '@/features/gocam/services/joinServices'
+import { findBoxes, getBoxLabel, getBoxRows } from '@/features/gocam/services/joinServices'
 import { getCellTypeLabel, getTermLabel, isLocation } from '@/features/gocam/services/unitFields'
 import { getCellPlaces } from './cellGroups'
 import {
@@ -21,16 +21,27 @@ import {
 } from './colors'
 import { exportPng } from './exportPng'
 import type { LayoutNode } from './layout'
-import { arrange, keepPositions } from './layout'
-import { CellBox, cellNamespace, NodeCellList, NodeCellMolecule, NodeLink } from './shapes'
+import { arrange, arrangeColumns, keepPositions } from './layout'
+import type { DrawnModel } from './modelBoxes'
+import { getGapIndex, getHome, getHomes, orderModels } from './modelBoxes'
+import {
+  CellBox,
+  cellNamespace,
+  MODEL_TITLE,
+  NodeCellList,
+  NodeCellMolecule,
+  NodeLink,
+} from './shapes'
 
 const MIN_SCALE = 0.05
 const MAX_SCALE = 3
 /** Below this the boxes show only their name, in large letters. */
 const FAR_SCALE = 0.4
+/** The view opens on one model with at least this. */
+const READABLE_SCALE = 0.55
 const FADED = 0.15
 
-export type GraphLayout = 'flow' | 'cells'
+export type GraphLayout = 'flow' | 'cells' | 'models'
 export type ColorBy = 'default' | 'shared' | 'model'
 
 export interface GraphStyle {
@@ -41,14 +52,25 @@ export interface GraphStyle {
   modelIds: string[]
 }
 
-const createElement = (box: JoinedActivity): dia.Element => {
+/** `models` is given when it should show which of them share a box. */
+const createElement = (box: JoinedActivity, models: DrawnModel[]): dia.Element => {
   const { uid, type, activities } = box
   if (type === ActivityType.MOLECULE) {
     const location = activities[0].nodes.find(isLocation)
     const details = location ? [`located in: ${getTermLabel(location)}`] : []
     return NodeCellMolecule.create(uid, getBoxLabel(box), details, getCountLabel(activities))
   }
-  return NodeCellList.create(uid, getBoxLabel(box), getBoxRows(box), getCountLabel(activities))
+  const modelIds = getHome(box) ? [] : getModelIds(activities)
+  const dotColors = models
+    .filter(({ id }) => modelIds.includes(id))
+    .map(({ index }) => getModelColor(index))
+  return NodeCellList.create(
+    uid,
+    getBoxLabel(box),
+    getBoxRows(box),
+    getCountLabel(activities),
+    dotColors
+  )
 }
 
 const createLink = (edge: JoinedEdge, moleculeUids: Set<string>): NodeLink =>
@@ -79,6 +101,7 @@ export class CamCanvas {
   private boxes = new Map<string, JoinedActivity>()
   private edges = new Map<string, JoinedEdge>()
   private selectedUids: string[] = []
+  private layout: GraphLayout = 'flow'
   /** How everything is stacked: cell boxes, organelle boxes, arrows, then units and molecules. */
   private stacking = new Map<dia.Cell.ID, number | undefined>()
   private stopListening = new AbortController()
@@ -106,11 +129,13 @@ export class CamCanvas {
         labelMove: false,
         addLinkFromMagnet: false,
       },
-      // Dropping something on a cell box puts it in that box.
+      // Dropping something on a cell box puts it in that box. A model only takes what is its own.
       embeddingMode: true,
       findParentBy: 'pointer',
       validateEmbedding: (child, parent) =>
-        parent.model instanceof CellBox && !(child.model instanceof CellBox),
+        parent.model instanceof CellBox &&
+        !(child.model instanceof CellBox) &&
+        (this.layout !== 'models' || this.getModelBoxId(child.model.id) === parent.model.id),
     })
     this.paper.on('scale', () => this.updateFar())
     this.listenForMoving()
@@ -118,34 +143,49 @@ export class CamCanvas {
   }
 
   /** `isUpdate` is for a change in the models: what is still there stays where it is. */
-  draw({ activities, edges }: JoinedGraph, layout: GraphLayout, isUpdate = false) {
-    const oldPositions = isUpdate ? this.getPositions(activities) : new Map<string, dia.Point>()
+  draw(
+    { activities, edges }: JoinedGraph,
+    layout: GraphLayout,
+    models: DrawnModel[],
+    isUpdate = false
+  ) {
+    const isFirst = this.boxes.size === 0
+    // A unit that is shared from now on, or no longer, has to leave its place in this layout.
+    const isKept = isUpdate && (layout !== 'models' || !this.hasNewHomes(activities))
+    const oldPositions = isKept ? this.getPositions(activities) : new Map<string, dia.Point>()
+    this.layout = layout
     this.boxes = new Map(activities.map(box => [box.uid, box]))
     this.edges = new Map(edges.map(edge => [edge.uid, edge]))
     const moleculeUids = new Set(
       activities.filter(({ type }) => type === ActivityType.MOLECULE).map(({ uid }) => uid)
     )
-    const elements = activities.map(createElement)
+    const elements = activities.map(box => createElement(box, layout === 'models' ? models : []))
     const links = edges.map(edge => createLink(edge, moleculeUids))
 
+    const columns = layout === 'models' ? this.groupByModel(elements, activities, models) : null
     const nodes: LayoutNode[] =
-      layout === 'cells'
+      columns?.flat() ??
+      (layout === 'cells'
         ? this.groupByCell(elements, activities, edges)
-        : elements.map(element => ({ element }))
+        : elements.map(element => ({ element })))
     const flatten = (node: LayoutNode): dia.Element[] => [
       node.element,
       ...(node.children ?? []).flatMap(flatten),
     ]
     this.graph.resetCells([...nodes.flatMap(flatten), ...links])
     this.stacking = new Map(this.graph.getCells().map(cell => [cell.id, cell.z()]))
-    arrange(nodes, links)
+    if (columns) arrangeColumns(columns, links)
+    else arrange(nodes, links)
     keepPositions(nodes, oldPositions)
     const embed = ({ element, children = [] }: LayoutNode) => {
       children.forEach(embed)
       element.embed(children.map(child => child.element))
     }
     nodes.forEach(embed)
-    if (oldPositions.size === 0) this.fit()
+    if (!isUpdate || isFirst) return this.open(models)
+    if (!isKept) {
+      this.reveal(findBoxes({ activities, edges }, this.selectedUids).map(({ uid }) => uid))
+    }
   }
 
   setStyle({ selectedUids, colorBy, highlightedModelId, modelIds }: GraphStyle) {
@@ -180,6 +220,10 @@ export class CamCanvas {
           strokeDasharray: hasCell ? 'none' : '8 5',
         },
       })
+    }
+    for (const modelId of modelIds) {
+      const box = this.graph.getCell(CellBox.getModelBoxId(modelId))
+      box?.attr('root/opacity', isFaded([{ modelId }]) ? FADED : 1)
     }
     for (const { uid, edges } of this.edges.values()) {
       const link = this.graph.getCell(uid) as NodeLink
@@ -223,6 +267,10 @@ export class CamCanvas {
     )
     const areas = [...this.boxes.keys()].map(uid => this.graph.getCell(uid).getBBox())
     const positions = new Map<string, dia.Point>()
+    // The box of a model can be empty, and then nothing inside says where it was.
+    for (const element of this.graph.getElements()) {
+      if (element instanceof CellBox) positions.set(String(element.id), element.position())
+    }
     const takenUids = new Set<string>()
     // A box that keeps its name comes first, because units that leave it are placed next to it.
     const ordered = activities.toSorted(
@@ -243,16 +291,42 @@ export class CamCanvas {
     return positions
   }
 
+  /** Something is drawn in another model than before, or between models. */
+  private hasNewHomes(activities: JoinedActivity[]) {
+    const oldHomes = getHomes(this.boxes.values())
+    return [...getHomes(activities)].some(
+      ([uid, home]) => oldHomes.has(uid) && oldHomes.get(uid) !== home
+    )
+  }
+
+  private getModelBoxId(uid: dia.Cell.ID) {
+    const box = this.boxes.get(String(uid))
+    const home = box && getHome(box)
+    return home ? CellBox.getModelBoxId(home) : null
+  }
+
+  /** The first view: the model that shares the most, or everything in the other layouts. */
+  private open(models: DrawnModel[]) {
+    if (this.layout !== 'models' || models.length === 0) return this.fit()
+    const shared = [...this.boxes.values()].filter(box => !getHome(box))
+    const getShared = (modelId: string) =>
+      shared.filter(({ activities }) => activities.some(unit => unit.modelId === modelId))
+    const { id } = models.reduce((best, model) =>
+      getShared(model.id).length > getShared(best.id).length ? model : best
+    )
+    this.showArea(this.graph.getCell(CellBox.getModelBoxId(id)).getBBox(), READABLE_SCALE)
+  }
+
   private getSelectedBoxes() {
     return this.selectedUids.filter(uid => this.boxes.has(uid))
   }
 
-  private showArea(area: dia.BBox | null) {
+  private showArea(area: dia.BBox | null, minScale = MIN_SCALE) {
     if (!area) return
     this.paper.transformToFitContent({
       contentArea: area,
       padding: 20,
-      minScale: MIN_SCALE,
+      minScale,
       maxScale: 1,
       horizontalAlign: 'middle',
       verticalAlign: 'middle',
@@ -261,6 +335,31 @@ export class CamCanvas {
 
   private updateFar() {
     this.container.classList.toggle('is-far', this.paper.scale().sx < FAR_SCALE)
+  }
+
+  /** Columns from left to right: a model, then what it shares with models further on, and so on. */
+  private groupByModel(
+    elements: dia.Element[],
+    activities: JoinedActivity[],
+    models: DrawnModel[]
+  ): LayoutNode[][] {
+    const ordered = orderModels(
+      models.map(({ id }) => id),
+      activities
+    )
+    const columns = ordered.map((modelId, index): [LayoutNode[], LayoutNode[]] => {
+      const own: LayoutNode[] = []
+      const shared: LayoutNode[] = []
+      activities.forEach((box, position) => {
+        const home = getHome(box)
+        if (home === modelId) own.push({ element: elements[position] })
+        if (!home && getGapIndex(box, ordered) === index)
+          shared.push({ element: elements[position] })
+      })
+      const element = CellBox.createForModel(models.find(({ id }) => id === modelId)!)
+      return [[{ element, children: own, frame: MODEL_TITLE }], shared]
+    })
+    return columns.flat()
   }
 
   /** Units and molecules inside organelles inside cell types. */

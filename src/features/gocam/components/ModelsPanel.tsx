@@ -1,13 +1,26 @@
 import type React from 'react'
 import { useState } from 'react'
-import { Button, Textarea } from '@mantine/core'
+import { Button, Switch, Textarea } from '@mantine/core'
+import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import {
+  forgetModel,
+  selectHidesUnlinked,
+  setHidesUnlinked,
+} from '@/features/pathway/slices/viewSlice'
 import { useOpenModels } from '../hooks/useOpenModels'
 import { parseModelIds } from '../services/addressParams'
 import ModelRow from './ModelRow'
 import RelatedModels from './RelatedModels'
 import SpeciesNotice from './SpeciesNotice'
 
-const ModelsPanel: React.FC = () => {
+interface ModelsPanelProps {
+  /** The models that share no box with another. */
+  unlinkedModelIds: string[]
+}
+
+const ModelsPanel: React.FC<ModelsPanelProps> = ({ unlinkedModelIds }) => {
+  const dispatch = useAppDispatch()
+  const hidesUnlinked = useAppSelector(selectHidesUnlinked)
   const { modelIds, addModels, removeModel } = useOpenModels()
   const [text, setText] = useState('')
   const enteredIds = parseModelIds(text)
@@ -34,6 +47,15 @@ const ModelsPanel: React.FC = () => {
       </form>
       <h2 className="px-3 pt-3 pb-1 text-sm font-bold">Models ({modelIds.length})</h2>
       <SpeciesNotice />
+      {modelIds.length > 1 && (
+        <Switch
+          size="xs"
+          className="px-3 pb-2"
+          label="Hide models that share nothing"
+          checked={hidesUnlinked}
+          onChange={event => dispatch(setHidesUnlinked(event.currentTarget.checked))}
+        />
+      )}
       {modelIds.length === 0 ? (
         <p className="px-3 text-sm text-gray-600">No models open.</p>
       ) : (
@@ -43,7 +65,11 @@ const ModelsPanel: React.FC = () => {
               key={modelId}
               modelId={modelId}
               index={index}
-              onRemove={() => removeModel(modelId)}
+              isLeftOut={hidesUnlinked && unlinkedModelIds.includes(modelId)}
+              onRemove={() => {
+                removeModel(modelId)
+                dispatch(forgetModel(modelId))
+              }}
             />
           ))}
         </ul>

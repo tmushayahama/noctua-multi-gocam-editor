@@ -1,6 +1,7 @@
 import { connectors, dia, g, shapes } from '@joint/core'
 import type { BoxRow, JoinedEdge } from '@/features/gocam/services/joinServices'
-import { getEdgeColor, MOLECULE_COLOR, UNIT_COLOR } from './colors'
+import { getEdgeColor, getModelColor, MOLECULE_COLOR, UNIT_COLOR } from './colors'
+import type { DrawnModel } from './modelBoxes'
 
 // The look of the unit box and the arrow comes from the Visual Pathway Editor.
 
@@ -11,10 +12,15 @@ const ROW_HEIGHT = 35
 const FOOTER_HEIGHT = 22
 const MOLECULE_SIZE = 120
 const ROWS = 'rows'
+const DOTS = 'dots'
+const DOTS_PER_ROW = 12
+const DOT_SIZE = 15
 
 /** Around the contents of a cell or organelle box. */
 export const BOX_PADDING = 24
 export const BOX_TITLE_HEIGHT = 64
+/** Titles of models are long, so they get three lines and some room. */
+export const MODEL_TITLE = { titleHeight: 96, minWidth: 380 }
 
 /**
  * The name in large letters, shown instead of the other text when zoomed out. Short names get the
@@ -42,6 +48,16 @@ const farLabel = {
 /** Rows sit under the header, in order. */
 const rowPosition = (ports: dia.Element.Port[]) =>
   ports.map((_port, index) => new g.Point(0, HEADER_HEIGHT + index * ROW_HEIGHT))
+
+/** Dots fill the lines between the rows and the footer. */
+const dotPosition = (ports: dia.Element.Port[], { height }: g.Rect) => {
+  const top = height - FOOTER_HEIGHT - Math.ceil(ports.length / DOTS_PER_ROW) * DOT_SIZE
+  return ports.map((_port, index) => {
+    const column = index % DOTS_PER_ROW
+    const line = Math.floor(index / DOTS_PER_ROW)
+    return new g.Point(8 + (column + 0.5) * DOT_SIZE, top + (line + 0.5) * DOT_SIZE)
+  })
+}
 
 const rowText = {
   y: ROW_HEIGHT / 2,
@@ -110,6 +126,11 @@ export class NodeCellList extends dia.Element {
               term: { ...rowText, fontSize: 12 },
             },
           },
+          [DOTS]: {
+            position: dotPosition,
+            markup: [{ tagName: 'circle', selector: 'dot' }],
+            attrs: { dot: { r: DOT_SIZE / 2 - 1.5, stroke: '#616161', strokeWidth: 1 } },
+          },
         },
         items: [],
       },
@@ -125,7 +146,14 @@ export class NodeCellList extends dia.Element {
     ]
   }
 
-  static create(uid: string, label: string, rows: BoxRow[], count: string): NodeCellList {
+  /** `dotColors` has a color for each model that shares the box, if that is to be shown. */
+  static create(
+    uid: string,
+    label: string,
+    rows: BoxRow[],
+    count: string,
+    dotColors: string[] = []
+  ): NodeCellList {
     const box = new NodeCellList({ id: uid })
     box.attr('label/text', label)
     box.attr('farLabel', getFarLabelAttrs(label, BOX_WIDTH))
@@ -140,7 +168,9 @@ export class NodeCellList extends dia.Element {
         }
       })
     )
-    box.resize(BOX_WIDTH, HEADER_HEIGHT + rows.length * ROW_HEIGHT + FOOTER_HEIGHT)
+    box.addPorts(dotColors.map(fill => ({ group: DOTS, attrs: { dot: { fill } } })))
+    const dotsHeight = Math.ceil(dotColors.length / DOTS_PER_ROW) * DOT_SIZE
+    box.resize(BOX_WIDTH, HEADER_HEIGHT + rows.length * ROW_HEIGHT + dotsHeight + FOOTER_HEIGHT)
     return box
   }
 }
@@ -193,7 +223,7 @@ export class NodeCellMolecule extends dia.Element {
   }
 }
 
-/** A cell type, or an organelle inside one. Units and molecules can be dragged in and out. */
+/** A cell type, an organelle inside one, or a model. Units and molecules are dragged in and out. */
 export class CellBox extends dia.Element {
   override defaults() {
     return {
@@ -227,6 +257,24 @@ export class CellBox extends dia.Element {
     const box = new CellBox({ z: kind === 'cell' ? -3 : -2 })
     box.attr('label', { text: label, fontSize: kind === 'cell' ? 40 : 22 })
     box.attr('body/fill', kind === 'cell' ? '#eef4fb' : '#fffdf3')
+    return box
+  }
+
+  static getModelBoxId = (modelId: string) => `box of ${modelId}`
+
+  static createForModel({ id, title, isInProduction, index }: DrawnModel): CellBox {
+    const box = new CellBox({ id: CellBox.getModelBoxId(id), z: -3 })
+    box.attr({
+      root: { title },
+      body: {
+        fill: getModelColor(index, 96),
+        stroke: getModelColor(index, 55),
+        strokeWidth: 3,
+        strokeDasharray: isInProduction ? 'none' : '14 8',
+      },
+      label: { text: title, fontSize: 20, y: MODEL_TITLE.titleHeight / 2 },
+    })
+    box.attr('label/textWrap/maxLineCount', 3)
     return box
   }
 }

@@ -10,6 +10,10 @@ interface ViewState {
   colorBy: ColorBy
   highlightedModelId: string | null
   sharedOnly: boolean
+  /** Hidden by the curator, one by one. */
+  hiddenModelIds: string[]
+  /** Leaves out models that share no box with another. */
+  hidesUnlinked: boolean
   tab: SidePanelTab
 }
 
@@ -18,6 +22,8 @@ const initialState: ViewState = {
   colorBy: 'default',
   highlightedModelId: null,
   sharedOnly: false,
+  hiddenModelIds: [],
+  hidesUnlinked: false,
   tab: 'details',
 }
 
@@ -38,6 +44,22 @@ export const viewSlice = createSlice({
     setSharedOnly: (state, action: PayloadAction<boolean>) => {
       state.sharedOnly = action.payload
     },
+    toggleHiddenModel: (state, action: PayloadAction<string>) => {
+      const modelId = action.payload
+      const isHidden = state.hiddenModelIds.includes(modelId)
+      state.hiddenModelIds = isHidden
+        ? state.hiddenModelIds.filter(id => id !== modelId)
+        : [...state.hiddenModelIds, modelId]
+      if (state.highlightedModelId === modelId) state.highlightedModelId = null
+    },
+    setHidesUnlinked: (state, action: PayloadAction<boolean>) => {
+      state.hidesUnlinked = action.payload
+    },
+    /** For a model that is closed. */
+    forgetModel: (state, action: PayloadAction<string>) => {
+      state.hiddenModelIds = state.hiddenModelIds.filter(id => id !== action.payload)
+      if (state.highlightedModelId === action.payload) state.highlightedModelId = null
+    },
     setTab: (state, action: PayloadAction<SidePanelTab>) => {
       state.tab = action.payload
     },
@@ -47,16 +69,28 @@ export const viewSlice = createSlice({
     selectColorBy: state => state.colorBy,
     selectHighlightedModelId: state => state.highlightedModelId,
     selectSharedOnly: state => state.sharedOnly,
+    selectHiddenModelIds: state => state.hiddenModelIds,
+    selectHidesUnlinked: state => state.hidesUnlinked,
     selectTab: state => state.tab,
   },
 })
 
-export const { setSelection, setColorBy, toggleHighlightedModel, setSharedOnly, setTab } =
-  viewSlice.actions
+export const {
+  setSelection,
+  setColorBy,
+  toggleHighlightedModel,
+  setSharedOnly,
+  toggleHiddenModel,
+  setHidesUnlinked,
+  forgetModel,
+  setTab,
+} = viewSlice.actions
 export const {
   selectSelectedUids,
   selectColorBy,
   selectHighlightedModelId,
   selectSharedOnly,
+  selectHiddenModelIds,
+  selectHidesUnlinked,
   selectTab,
 } = viewSlice.selectors

@@ -4,13 +4,16 @@ import type { JoinOption, JoinRule, MatchRule } from '@/features/gocam/models/jo
 import { DEFAULT_MATCH_RULE, isJoinOption, isMatchRule } from '@/features/gocam/models/joinOptions'
 import type { GraphLayout } from '../graph/camCanvas'
 
+const isGraphLayout = (name: string): name is GraphLayout =>
+  name === 'flow' || name === 'cells' || name === 'models'
+
 /** The join rule and the layout. They are in the page address, so a shared link has them. */
 export const useGraphOptions = () => {
   const [layouts, updateLayouts] = useListParam('layout')
   const [chosen, updateChosen] = useListParam('join')
   const [matches, updateMatches] = useListParam('match')
 
-  const layout: GraphLayout = layouts[0] === 'cells' ? 'cells' : 'flow'
+  const layout = layouts.find(isGraphLayout) ?? 'flow'
   const joinRule = useMemo((): JoinRule => {
     const options = chosen.filter(isJoinOption)
     return {
@@ -26,7 +29,7 @@ export const useGraphOptions = () => {
   return {
     layout,
     joinRule,
-    setLayout: (value: GraphLayout) => updateLayouts(() => (value === 'cells' ? ['cells'] : [])),
+    setLayout: (value: GraphLayout) => updateLayouts(() => (value === 'flow' ? [] : [value])),
     setMatch,
     setJoinRule: ({ match, options }: JoinRule) => {
       setMatch(match)

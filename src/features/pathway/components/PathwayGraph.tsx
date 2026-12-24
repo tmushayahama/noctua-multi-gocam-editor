@@ -1,11 +1,13 @@
 import type React from 'react'
 import type { RefObject } from 'react'
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { useOpenModels } from '@/features/gocam/hooks/useOpenModels'
+import type { GraphModel } from '@/features/gocam/models/cam'
 import type { JoinedGraph } from '@/features/gocam/services/joinServices'
 import { findArrow, findBoxes } from '@/features/gocam/services/joinServices'
 import { CamCanvas } from '../graph/camCanvas'
+import type { DrawnModel } from '../graph/modelBoxes'
 import { useGraphOptions } from '../hooks/useGraphOptions'
 import {
   selectColorBy,
@@ -16,6 +18,8 @@ import {
 
 interface PathwayGraphProps {
   graph: JoinedGraph
+  /** The models in the graph. */
+  models: GraphModel[]
   /** Changes when the graph should be arranged anew. */
   viewKey: string
   isLoading: boolean
@@ -24,7 +28,13 @@ interface PathwayGraphProps {
 }
 
 /** The open models, drawn as one graph. */
-const PathwayGraph: React.FC<PathwayGraphProps> = ({ graph, viewKey, isLoading, canvasRef }) => {
+const PathwayGraph: React.FC<PathwayGraphProps> = ({
+  graph,
+  models,
+  viewKey,
+  isLoading,
+  canvasRef,
+}) => {
   const dispatch = useAppDispatch()
   const { modelIds } = useOpenModels()
   const { layout } = useGraphOptions()
@@ -33,6 +43,16 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({ graph, viewKey, isLoading, 
   const highlightedModelId = useAppSelector(selectHighlightedModelId)
   const containerRef = useRef<HTMLDivElement>(null)
   const drawnViewKey = useRef('')
+  const drawnModels = useMemo(
+    () =>
+      models.map(({ id, title, state }): DrawnModel => ({
+        id,
+        title: title || id,
+        isInProduction: state === 'production',
+        index: modelIds.indexOf(id),
+      })),
+    [models, modelIds]
+  )
 
   useEffect(() => {
     if (!containerRef.current) return
@@ -48,9 +68,9 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({ graph, viewKey, isLoading, 
   // Once, when the last model is in, so the graph doesn't jump with each one.
   useEffect(() => {
     if (isLoading) return
-    canvasRef.current?.draw(graph, layout, viewKey === drawnViewKey.current)
+    canvasRef.current?.draw(graph, layout, drawnModels, viewKey === drawnViewKey.current)
     drawnViewKey.current = viewKey
-  }, [canvasRef, graph, layout, viewKey, isLoading])
+  }, [canvasRef, graph, layout, drawnModels, viewKey, isLoading])
 
   // After every render: a redraw makes new shapes, and unchanged ones cost nothing.
   useEffect(() => {
