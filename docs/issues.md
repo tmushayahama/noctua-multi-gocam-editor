@@ -6,7 +6,7 @@ next to the title here, e.g. `(#3)`, and use it in the OpenSpec proposal.
 
 **Status (2026-12-23):** everything down to "Dependencies" is built. It was merged in #10, except "Open
 together", which waits in the landing page repository. The issues after it come from the GO-CAM Collator
-specs. "Pathogens" waits for examples, "Export" is next, and the others are built.
+specs. All are built except "Pathogens", which waits for examples.
 
 **Words used**
 
@@ -244,9 +244,9 @@ So is leaving out chemicals outside the cell, such as glutamate in the synaptic 
 
 # Export: more than a PNG
 
-- [ ] SVG of the whole graph
-- [ ] A table of the shared boxes with their models (TSV)
-- [ ] The joined graph as a file for reading only, never offered for loading into Noctua
+- [x] SVG of the whole graph
+- [x] A table of the shared boxes with their models (TSV)
+- [x] The joined graph as a file for reading only, never offered for loading into Noctua
 
 ---
 

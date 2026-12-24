@@ -120,7 +120,8 @@ Calcium is not in it, which is right for these models. The list in `gocam-mega-e
   deleted, so they must look different from relations.
 - **Units joined on function can have different processes.** Changing "Process" for such a box replaces all
   of them. The preview shows the old and new term of every unit, and models can be unticked.
-- **The merged file is for reading only** and must not be offered as something to load into Noctua.
+- **The merged file is for reading only** and must not be offered as something to load into Noctua. It is JSON
+  with a form of its own, not the YAML of GO-CAM models the specs suggest, so it can't be taken for a model.
 
 ## Still open
 
