@@ -40,8 +40,8 @@ that is not in it. Clicking again SHALL end it.
 
 ### Requirement: Shared boxes only
 
-The system SHALL offer "Shared only", which leaves out everything that comes from a single model and
-the arrows to it.
+The system SHALL offer "Shared only" under "Show", off by default, which leaves out everything that comes
+from a single model and the arrows to it.
 
 #### Scenario: Turn on
 
@@ -91,17 +91,27 @@ The list SHALL say "Hidden" for it, and the page address MUST keep it.
 - **WHEN** the curator hides one of three open models
 - **THEN** its units are gone, and boxes it shared count one model less
 
-### Requirement: Hide models that share nothing
+### Requirement: Turn links and near-misses off
 
-The system SHALL offer "Hide models that share nothing", off by default. When it is on, models without a
-shared box SHALL be left out of the graph, and the list SHALL say "Hidden, shares nothing" for them.
+The system SHALL offer "Chemical links" and "Near-misses" under "Show", both on by default.
+
+#### Scenario: No chemical links
+
+- **WHEN** the curator turns off "Chemical links"
+- **THEN** their nodes and lines are gone, and nothing else is
+
+### Requirement: Hide unconnected models
+
+The system SHALL offer "Hide unconnected models", off by default. When it is on, models without a shared box
+SHALL be left out of the graph, and the list SHALL say "Hidden, not connected" for them. A model with a
+chemical link SHALL stay, unless chemical links are turned off.
 
 #### Scenario: One model without a link
 
-- **WHEN** four models are open, one of them shares nothing, and the curator turns it on
+- **WHEN** four models are open, one of them is not connected, and the curator turns it on
 - **THEN** three models are drawn
 
 #### Scenario: Stricter rule
 
-- **WHEN** it is on, and a join option leaves nothing shared
+- **WHEN** it is on, chemical links are off, and a join option leaves nothing shared
 - **THEN** no model is drawn, and the list says why
