@@ -9,9 +9,9 @@ they disagree.
 ### Requirement: Details of the selected box
 
 The system SHALL show the details of a box or molecule in a panel when it is clicked: its models by
-title, and for each of enabler, complex components, function, process, location, cell type, anatomy,
-inputs, outputs and other terms, every term with the models that give it. A field no model gives SHALL
-be left out, except cell type, which SHALL say "None given".
+title, and for each of enabler, complex components, function, process, happens during, location, cell type,
+anatomy, inputs, outputs and other terms, every term with the models that give it. A field no model gives
+SHALL be left out, except cell type, which SHALL say "None given".
 
 #### Scenario: Shared box
 
@@ -21,7 +21,7 @@ be left out, except cell type, which SHALL say "None given".
 #### Scenario: Nothing selected
 
 - **WHEN** nothing is selected
-- **THEN** the panel says "Click a box to see the models behind it."
+- **THEN** the panel says "Click a box or an arrow to see the models behind it."
 
 #### Scenario: Several selected
 

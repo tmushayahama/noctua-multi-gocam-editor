@@ -6,7 +6,7 @@ next to the title here, e.g. `(#3)`, and use it in the OpenSpec proposal.
 
 **Status (2026-12-23):** everything down to "Dependencies" is built. It was merged in #10, except "Open
 together", which waits in the landing page repository. The issues after it come from the GO-CAM Collator
-specs. "Species and copies" is built, and the others are not started.
+specs. "Species and copies" and "More to match on" are built, and the others are not started.
 
 **Words used**
 
@@ -195,11 +195,11 @@ Part of this belongs in the `noctua-landing-page` repository.
 
 # More to match on: the rest of the join options
 
-- [ ] Add "Same anatomy", "Same happens during" and "Same downstream units"
-- [ ] Split "Same inputs and outputs" in two
-- [ ] Stop counting "happens during" as one of a unit's processes
-- [ ] Show next to each option how many shared boxes it would leave
-- [ ] Add a "PomBase-like" choice: process, location, happens during, inputs and outputs
+- [x] Add "Same anatomy", "Same happens during" and "Same downstream units"
+- [x] Split "Same inputs and outputs" in two
+- [x] Stop counting "happens during" as one of a unit's processes
+- [x] Show next to each option how many shared boxes it would leave
+- [x] Add a "PomBase-like" choice: process, location, happens during, inputs and outputs
 
 ---
 

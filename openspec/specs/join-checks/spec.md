@@ -10,9 +10,8 @@ different things.
 
 The system SHALL list, under "Checks", every enabler that has more than one box across different
 models, with the reasons: "Species differs" or "Species missing", "Function differs", "Function missing",
-"Process differs" and "Process missing" for the terms that have to match, and for each join option that is
-on, "Cell type differs", "Components differ", "Location differs" or "Inputs or outputs differ". When there
-is no such reason it SHALL say "More than once in a model".
+"Process differs" and "Process missing" for the terms that have to match, and one for each join option that
+is on and keeps them apart. When there is no such reason it SHALL say "More than once in a model".
 
 #### Scenario: Different process
 
@@ -28,6 +27,13 @@ is no such reason it SHALL say "More than once in a model".
 
 - **WHEN** a human and a mouse model have the same complex with the same function
 - **THEN** the complex is listed with "Species differs"
+
+#### Scenario: Reasons of the options
+
+- **WHEN** a join option is on and keeps units apart
+- **THEN** the enabler is listed with "Cell type differs", "Anatomy differs", "Location differs",
+  "Components differ", ""Happens during" differs", "Inputs differ", "Outputs differ" or "Downstream units
+  differ"
 
 ### Requirement: Mixed boxes
 
