@@ -3,14 +3,15 @@ import type { Activity, Edge, GraphModel } from '../models/cam'
 import { ActivityType } from '../models/cam'
 import type { JoinRule, MatchField, MatchRule } from '../models/joinOptions'
 import { JOIN_OPTIONS, MATCH_FIELDS, MATCH_RULES } from '../models/joinOptions'
+import { getModelIds } from './copies'
 import { getFieldKey, getTermKey, getTermLabel, getUnitFields } from './unitFields'
 
-/** A box on the canvas: one unit or molecule, or matching units of different models. */
+/** A box on the canvas: one unit or molecule, or several that match. */
 export interface JoinedActivity {
   /** The uid of the first activity. */
   uid: string
   type: ActivityType
-  /** At most one per model. */
+  /** More than one of a model when it has copies of the unit. */
   activities: Activity[]
 }
 
@@ -45,15 +46,32 @@ export const getMatchKey = (activity: Activity, field: MatchField, match: MatchR
     .join()
 }
 
+/**
+ * The species of a unit whose enabler doesn't tell. Genes have an ID per species, but all species
+ * share the GO term of a complex, and the few general terms for a protein.
+ */
+export const getSpeciesKey = ({ enabledBy, modelId }: Activity, models: GraphModel[]) =>
+  enabledBy && /^(GO|CHEBI|PR):/.test(enabledBy.id)
+    ? (models.find(({ id }) => id === modelId)?.speciesIds.join() ?? '')
+    : ''
+
 /** What has to be equal for two units to join, or null when something is missing. */
-const getUnitKey = (activity: Activity, { match, options }: JoinRule): string | null => {
+const getUnitKey = (
+  activity: Activity,
+  { match, options }: JoinRule,
+  models: GraphModel[]
+): string | null => {
   const base = [
     activity.enabledBy?.id && getTermKey(activity.enabledBy),
     ...MATCH_FIELDS.map(field => getMatchKey(activity, field, match)),
   ]
   if (!base.every(Boolean)) return null
   const fields = options.flatMap(option => JOIN_OPTIONS[option].fields)
-  return [...base, ...fields.map(field => getFieldKey(activity, field))].join('|')
+  return [
+    ...base,
+    getSpeciesKey(activity, models),
+    ...fields.map(field => getFieldKey(activity, field)),
+  ].join('|')
 }
 
 const createBox = (activity: Activity): JoinedActivity => ({
@@ -62,16 +80,19 @@ const createBox = (activity: Activity): JoinedActivity => ({
   activities: [activity],
 })
 
-/** Join boxes with equal keys, never two units of one model. Null joins nothing. */
+/** Two functions of one protein in one model are different steps, also when joining on process. */
+const areSteps = (a: Activity, b: Activity) =>
+  a.modelId === b.modelId && getTermKey(a.rootNode) !== getTermKey(b.rootNode)
+
+/** Join boxes with equal keys, unless a model has them as different steps. Null joins nothing. */
 const joinByKey = (boxes: JoinedActivity[], getKey: (activity: Activity) => string | null) => {
   const joined: JoinedActivity[] = []
   const joinedByKey = new Map<string, JoinedActivity[]>()
   for (const box of boxes) {
     const key = getKey(box.activities[0])
     const candidates = (key && joinedByKey.get(key)) || []
-    const modelIds = box.activities.map(({ modelId }) => modelId)
-    const match = candidates.find(({ activities }) =>
-      activities.every(({ modelId }) => !modelIds.includes(modelId))
+    const match = candidates.find(
+      ({ activities }) => !activities.some(a => box.activities.some(b => areSteps(a, b)))
     )
     if (match) {
       match.activities.push(...box.activities)
@@ -98,13 +119,13 @@ export function joinModels(models: GraphModel[], rule: JoinRule): JoinedGraph {
   const all = models.flatMap(model => model.activities)
   const connections = all.flatMap(activity => activity.connections)
 
-  // Units with the same function and process find each other first. A model can have two units that
-  // match by the rule, and this pairs each with the right one.
+  // Units with the same function and process find each other first. When joining on process, a model
+  // can have two functions that match, and this pairs each with the right one.
   const alike = joinByKey(
     all.filter(({ type }) => type === ActivityType.ACTIVITY).map(createBox),
-    unit => getUnitKey(unit, { ...rule, match: 'both' })
+    unit => getUnitKey(unit, { ...rule, match: 'both' }, models)
   )
-  const units = joinByKey(alike, unit => getUnitKey(unit, rule))
+  const units = joinByKey(alike, unit => getUnitKey(unit, rule, models))
   const boxUids = new Map(
     units.flatMap(box => box.activities.map(({ uid }): [string, string] => [uid, box.uid]))
   )
@@ -145,7 +166,7 @@ export function joinModels(models: GraphModel[], rule: JoinRule): JoinedGraph {
 
 /** Only what comes from two or more models. */
 export function getSharedGraph({ activities, edges }: JoinedGraph): JoinedGraph {
-  const shared = activities.filter(box => box.activities.length > 1)
+  const shared = activities.filter(box => getModelIds(box.activities).length > 1)
   const uids = new Set(shared.map(({ uid }) => uid))
   return {
     activities: shared,

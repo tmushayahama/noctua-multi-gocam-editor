@@ -9,13 +9,14 @@ import { openEditDialog } from '../slices/editSlice'
 
 interface ModelActionsProps {
   modelId: string
-  modelTitle: string
+  /** The model, and the copy if it has several, for a screen reader. */
+  where: string
   uid: string
   item: 'Unit' | 'Relation'
 }
 
 /** "Edit" and "Delete" for a unit or relation in one of the models. */
-export const ModelActions: React.FC<ModelActionsProps> = ({ modelId, modelTitle, uid, item }) => {
+export const ModelActions: React.FC<ModelActionsProps> = ({ modelId, where, uid, item }) => {
   const dispatch = useAppDispatch()
   const { isLoggedIn } = useAuth()
   if (!isLoggedIn) return null
@@ -28,7 +29,7 @@ export const ModelActions: React.FC<ModelActionsProps> = ({ modelId, modelTitle,
             key={action}
             size="compact-xs"
             variant="default"
-            aria-label={`${label} in ${modelTitle}`}
+            aria-label={`${label} in ${where}`}
             onClick={() => dispatch(openEditDialog({ kind: `${action}${item}`, modelId, uid }))}
           >
             {label}
@@ -46,12 +47,13 @@ export const SelectionActions: React.FC<{ boxes: JoinedActivity[] }> = ({ boxes 
   if (!isLoggedIn) return <p className="text-xs text-gray-600">Log in to edit.</p>
 
   const units = boxes.filter(({ type }) => type === ActivityType.ACTIVITY)
-  const [source, target] = boxes
-  const isPair = boxes.length === 2 && getRelationOptions(source.type, target.type).length > 0
+  // A relation can also go from one copy to another in the same box.
+  const [source, target = source] = boxes
+  const isPair = boxes.length <= 2 && getRelationOptions(source.type, target.type).length > 0
   const hasCommonModel =
     isPair &&
-    source.activities.some(({ modelId }) =>
-      target.activities.some(other => other.modelId === modelId)
+    source.activities.some(({ modelId, uid }) =>
+      target.activities.some(other => other.modelId === modelId && other.uid !== uid)
     )
   const getUids = (box: JoinedActivity) => box.activities.map(({ uid }) => uid)
 
@@ -82,10 +84,10 @@ export const SelectionActions: React.FC<{ boxes: JoinedActivity[] }> = ({ boxes 
             )
           }
         >
-          Add relation
+          {boxes.length === 1 ? 'Add relation between copies' : 'Add relation'}
         </Button>
       )}
-      {isPair && !hasCommonModel && (
+      {boxes.length === 2 && isPair && !hasCommonModel && (
         <p className="text-xs text-gray-600">
           These boxes have no model in common. A relation can only join two units of the same model.
         </p>

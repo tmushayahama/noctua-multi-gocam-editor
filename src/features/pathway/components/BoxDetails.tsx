@@ -4,9 +4,10 @@ import { ENVIRONMENT } from '@/@noctua.core/data/constants'
 import { parameterize } from '@/features/auth/authServices'
 import { selectBaristaToken } from '@/features/auth/slices/authSlice'
 import { ModelActions } from '@/features/editing/components/EditActions'
-import type { GraphModel } from '@/features/gocam/models/cam'
+import type { Activity, GraphModel } from '@/features/gocam/models/cam'
 import { ActivityType } from '@/features/gocam/models/cam'
-import { modelsDiffer } from '@/features/gocam/services/joinChecks'
+import { getCopyDifference, getCopyName, getModelIds } from '@/features/gocam/services/copies'
+import { getDisagreement } from '@/features/gocam/services/joinChecks'
 import type { JoinedActivity } from '@/features/gocam/services/joinServices'
 import { getBoxLabel } from '@/features/gocam/services/joinServices'
 import type { FieldValue, UnitField } from '@/features/gocam/services/unitFields'
@@ -18,16 +19,24 @@ import {
 } from '@/features/gocam/services/unitFields'
 import EvidenceList from './EvidenceList'
 
-/** A term of the box, with what each model that gives it says about it. */
+/** What one unit of the box says about a term. */
+interface Statement extends FieldValue {
+  activity: Activity
+}
+
+/** A term of the box, with what each unit that gives it says about it. */
 interface TermGroup {
   key: string
   value: FieldValue
-  statements: FieldValue[]
+  statements: Statement[]
 }
 
 const groupByTerm = (box: JoinedActivity, field: UnitField): TermGroup[] => {
   const groups = new Map<string, TermGroup>()
-  for (const value of box.activities.flatMap(activity => getUnitFields(activity)[field])) {
+  const values = box.activities.flatMap(activity =>
+    getUnitFields(activity)[field].map((value): Statement => ({ ...value, activity }))
+  )
+  for (const value of values) {
     const key = `${field === 'other' ? value.edge?.id : ''} ${getTermKey(value.node)}`
     const group = groups.get(key)
     if (group) group.statements.push(value)
@@ -44,7 +53,8 @@ interface BoxDetailsProps {
 /** The models behind a box, and what each of them says. */
 const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
   const baristaToken = useAppSelector(selectBaristaToken)
-  const modelCount = box.activities.length
+  const modelIds = getModelIds(box.activities)
+  const modelCount = modelIds.length
   const isMolecule = box.type === ActivityType.MOLECULE
   const getTitle = (modelId: string) => models.find(({ id }) => id === modelId)?.title || modelId
   const getEditorUrl = (modelId: string) =>
@@ -52,6 +62,9 @@ const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
       model_id: modelId,
       barista_token: baristaToken,
     })}`
+  /** The model, and which of its copies when it has several. */
+  const getUnitName = ({ modelId, uid }: Activity) =>
+    [getTitle(modelId), getCopyName(box.activities, uid)].filter(Boolean).join(', ')
 
   return (
     <div className="flex flex-col gap-4">
@@ -61,7 +74,7 @@ const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
           {modelCount === 1 ? '1 model' : `${modelCount} models`}
         </h4>
         <ul>
-          {box.activities.map(({ modelId, uid }) => (
+          {modelIds.map(modelId => (
             <li key={modelId} className="border-b border-gray-100 py-1 text-sm">
               {getTitle(modelId)}
               <a
@@ -72,12 +85,27 @@ const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
               >
                 Open in Visual Pathway Editor
               </a>
-              <ModelActions
-                modelId={modelId}
-                modelTitle={getTitle(modelId)}
-                uid={uid}
-                item="Unit"
-              />
+              {box.activities.map(activity => {
+                if (activity.modelId !== modelId) return null
+                const { uid } = activity
+                const copyName = getCopyName(box.activities, uid)
+                return (
+                  <div key={uid} className={copyName && 'mt-1 border-l-2 border-gray-200 pl-2'}>
+                    {copyName && (
+                      <p className="text-xs">
+                        <b className="capitalize">{copyName}</b>{' '}
+                        {getCopyDifference(box.activities, uid)}
+                      </p>
+                    )}
+                    <ModelActions
+                      modelId={modelId}
+                      where={getUnitName(activity)}
+                      uid={uid}
+                      item="Unit"
+                    />
+                  </div>
+                )
+              })}
             </li>
           ))}
         </ul>
@@ -86,15 +114,16 @@ const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
         // The chemical of a molecule is its name, which is the heading.
         if (isMolecule && field === 'function') return null
         const terms = groupByTerm(box, field)
+        const disagreement = getDisagreement(box, field)
         const isMissingCell = field === 'cellType' && !isMolecule && terms.length === 0
         if (terms.length === 0 && !isMissingCell) return null
         return (
           <section key={field}>
             <h4 className="flex items-center gap-2 text-xs font-bold text-gray-600">
               {UNIT_FIELDS[field]}
-              {modelsDiffer(box, field) && (
+              {disagreement && (
                 <span className="rounded border border-amber-300 bg-amber-100 px-1 font-normal text-amber-900">
-                  Models differ
+                  {disagreement}
                 </span>
               )}
             </h4>
@@ -109,15 +138,18 @@ const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
                   {modelCount > 1 && (
                     <span className="text-xs text-gray-600">
                       {' '}
-                      ({statements.length} of {modelCount})
+                      ({getModelIds(statements.map(({ activity }) => activity)).length} of{' '}
+                      {modelCount})
                     </span>
                   )}
                 </summary>
                 <div className="flex flex-col gap-2 border-l-2 border-gray-200 py-1 pl-2">
                   <div className="text-xs text-gray-600">{value.node.id}</div>
-                  {statements.map(({ node, edge }) => (
+                  {statements.map(({ node, edge, activity }) => (
                     <div key={edge?.uid ?? node.uid}>
-                      {modelCount > 1 && <div className="text-xs">{getTitle(node.modelId)}</div>}
+                      {box.activities.length > 1 && (
+                        <div className="text-xs">{getUnitName(activity)}</div>
+                      )}
                       <EvidenceList evidence={edge?.evidence ?? []} />
                     </div>
                   ))}

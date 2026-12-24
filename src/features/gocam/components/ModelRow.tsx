@@ -11,6 +11,7 @@ import {
 } from '@/features/pathway/slices/viewSlice'
 import { getStateColor } from '../data/stateColors'
 import { getModelErrorMessage, useGetModelQuery } from '../slices/modelApiSlice'
+import { useGetSpeciesNamesQuery } from '../slices/speciesApiSlice'
 
 interface ModelRowProps {
   modelId: string
@@ -25,6 +26,7 @@ const ModelRow: React.FC<ModelRowProps> = ({ modelId, index, onRemove }) => {
   const colorBy = useAppSelector(selectColorBy)
   const isHighlighted = useAppSelector(selectHighlightedModelId) === modelId
   const { data: model, error } = useGetModelQuery(modelId)
+  const { data: speciesNames = {} } = useGetSpeciesNamesQuery()
   const name = model?.title || modelId
 
   return (
@@ -42,13 +44,16 @@ const ModelRow: React.FC<ModelRowProps> = ({ modelId, index, onRemove }) => {
         ) : !model ? (
           <div className="text-xs text-gray-600">Loading...</div>
         ) : (
-          model.state && (
-            <span
-              className={`inline-block rounded border px-1.5 text-2xs ${getStateColor(model.state)}`}
-            >
-              {model.state}
+          <div className="flex flex-wrap items-center gap-x-2">
+            {model.state && (
+              <span className={`rounded border px-1.5 text-2xs ${getStateColor(model.state)}`}>
+                {model.state}
+              </span>
+            )}
+            <span className="text-xs text-gray-600">
+              {model.speciesIds.map(id => speciesNames[id] ?? id).join(', ')}
             </span>
-          )
+          </div>
         )}
       </div>
       {model && (

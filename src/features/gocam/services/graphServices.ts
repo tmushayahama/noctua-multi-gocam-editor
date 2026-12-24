@@ -60,6 +60,8 @@ function collect(root: GraphNode, edgesFrom: Map<string, Edge[]>) {
   return { nodes, edges }
 }
 
+const IN_TAXON = 'https://w3id.org/biolink/vocab/in_taxon'
+
 const getAnnotations = (annotations: MinervaAnnotation[] | undefined, key: string) =>
   annotations?.filter(annotation => annotation.key === key).map(({ value }) => value) ?? []
 
@@ -133,6 +135,7 @@ export function transformGraphData(data: MinervaModel): GraphModel {
     title: getAnnotations(data.annotations, 'title')[0],
     state: getAnnotations(data.annotations, 'state')[0],
     groupIds: getAnnotations(data.annotations, 'providedBy'),
+    speciesIds: getAnnotations(data.annotations, IN_TAXON).sort(),
     activities,
   }
 }

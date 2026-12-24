@@ -2,6 +2,7 @@ import type React from 'react'
 import { useState } from 'react'
 import { Button, SegmentedControl, Select } from '@mantine/core'
 import type { Activity, Edge, GraphModel } from '@/features/gocam/models/cam'
+import { getCopyDifference, getCopyName } from '@/features/gocam/services/copies'
 import { getTermLabel } from '@/features/gocam/services/unitFields'
 import { useSave } from '../hooks/useSave'
 import type { EvidenceChoice } from '../models/draft'
@@ -14,6 +15,11 @@ import EditFrame from './EditFrame'
 import EvidenceEditor, { EvidenceChoiceField } from './EvidenceEditor'
 
 const getName = ({ enabledBy, rootNode }: Activity) => getTermLabel(enabledBy ?? rootNode)
+
+const getCopyLabel = (units: Activity[], uid: string) => {
+  const difference = getCopyDifference(units, uid)
+  return `${getCopyName(units, uid)}${difference && ` (${difference})`}`
+}
 
 /** The option that this relation is, and whether it reads from its target to its source. */
 const findOption = (edge: Edge, source: Activity, target: Activity) => {
@@ -44,8 +50,18 @@ const RelationDialog: React.FC<RelationDialogProps> = ({
   const [original] = useState(edge)
   const [chosenId, setChosenId] = useState(models[0].id)
   const model = models.find(({ id }) => id === chosenId) ?? models[0]
-  const find = (uids: string[]) => model.activities.find(({ uid }) => uids.includes(uid))!
-  const ends = [find(sourceUids), find(targetUids)]
+  // The model can have copies of a unit, and then the curator says which.
+  const [chosenUids, setChosenUids] = useState<(string | null)[]>([null, null])
+  const units = [sourceUids, targetUids].map(uids =>
+    uids.flatMap(uid => model.activities.find(activity => activity.uid === uid) ?? [])
+  )
+  const choose = (choices: Activity[], end: number) =>
+    choices.find(({ uid }) => uid === chosenUids[end]) ?? choices[0]
+  const first = choose(units[0], 0)
+  // Not the same copy at both ends, unless it is a relation of a unit to itself.
+  const others = units[1].filter(({ uid }) => uid !== first.uid)
+  const choices = [units[0], others.length > 0 ? others : units[1]]
+  const ends = [first, choose(choices[1], 1)]
 
   const [initial] = useState(() => {
     const { forward, backward } = original ? findOption(original, ends[0], ends[1]) : {}
@@ -123,6 +139,26 @@ const RelationDialog: React.FC<RelationDialogProps> = ({
           Swap direction
         </Button>
       </div>
+      {(isSwapped ? [1, 0] : [0, 1]).map(
+        (end, index) =>
+          units[end].length > 1 && (
+            <Select
+              key={end}
+              size="xs"
+              label={`${index === 0 ? 'From' : 'To'} which ${getName(ends[end])}`}
+              description="This model has it more than once"
+              data={choices[end].map(({ uid }) => ({
+                value: uid,
+                label: getCopyLabel(units[end], uid),
+              }))}
+              value={ends[end].uid}
+              onChange={uid =>
+                setChosenUids(current => current.map((old, i) => (i === end ? uid : old)))
+              }
+              allowDeselect={false}
+            />
+          )
+      )}
       {original && !initial.option && (
         <p className="text-sm">
           The relation is <b>{original.label}</b>, which can be replaced but not chosen again here.

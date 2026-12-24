@@ -1,6 +1,7 @@
 import type React from 'react'
 import { useAppSelector } from '@/app/hooks'
 import type { GraphModel } from '@/features/gocam/models/cam'
+import { getCopyDifference, getCopyName } from '@/features/gocam/services/copies'
 import type { JoinedGraph } from '@/features/gocam/services/joinServices'
 import { findArrow, findBoxes } from '@/features/gocam/services/joinServices'
 import { getTermLabel } from '@/features/gocam/services/unitFields'
@@ -32,11 +33,15 @@ const EditDialogs: React.FC<EditDialogsProps> = ({ graph, models }) => {
   }
   if (dialog.kind === 'addRelation') {
     const { sourceUids, targetUids } = dialog
-    const has = ({ activities }: GraphModel, uids: string[]) =>
-      activities.some(({ uid }) => uids.includes(uid))
+    const hasBoth = ({ activities }: GraphModel) =>
+      activities.some(
+        ({ uid: source }) =>
+          sourceUids.includes(source) &&
+          activities.some(({ uid }) => uid !== source && targetUids.includes(uid))
+      )
     return (
       <RelationDialog
-        models={models.filter(model => has(model, sourceUids) && has(model, targetUids))}
+        models={models.filter(hasBoth)}
         sourceUids={sourceUids}
         targetUids={targetUids}
         edge={null}
@@ -56,9 +61,10 @@ const EditDialogs: React.FC<EditDialogsProps> = ({ graph, models }) => {
       return <UnitDialog type={activity.type} activity={activity} models={models} />
     }
     const { uid, enabledBy, rootNode } = activity
-    const others = findBoxes(graph, [uid]).flatMap(box =>
-      box.activities.filter(other => other.uid !== uid)
-    )
+    const units = findBoxes(graph, [uid]).flatMap(box => box.activities)
+    const others = units.filter(other => other.uid !== uid)
+    const copyName = getCopyName(units, uid)
+    const difference = getCopyDifference(units, uid)
     const count = connections.filter(
       ({ sourceId, targetId }) => sourceId === uid || targetId === uid
     ).length
@@ -73,6 +79,12 @@ const EditDialogs: React.FC<EditDialogsProps> = ({ graph, models }) => {
           Delete <b>{getTermLabel(enabledBy ?? rootNode)}</b>
           {enabledBy && ` (${getTermLabel(rootNode)})`} from this model?
         </p>
+        {copyName && (
+          <p>
+            This model has it more than once. Only <b>{copyName}</b> will be deleted
+            {difference && ` (${difference})`}.
+          </p>
+        )}
         {count > 0 && (
           <p>{count === 1 ? '1 relation' : `${count} relations`} will be deleted with it.</p>
         )}

@@ -84,6 +84,9 @@ const UnitDialog: React.FC<UnitDialogProps> = ({ type, activity, models }) => {
       isSaving={isSaving}
       errorMessage={errorMessage}
     >
+      {effect?.isNewCopy && (
+        <Notice>This model already has this {name}. Both will be drawn as one box.</Notice>
+      )}
       {effect && effect.leftModelIds.length > 0 && (
         <Notice>
           This {name} will no longer be shared with {count(effect.leftModelIds)}:

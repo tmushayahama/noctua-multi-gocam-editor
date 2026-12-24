@@ -83,5 +83,7 @@ export interface GraphModel {
   state?: string
   /** The groups that work on the model, by the address that identifies them. */
   groupIds: string[]
+  /** Nearly always one, e.g. NCBITaxon:9606. Noctua works it out from the genes. */
+  speciesIds: string[]
   activities: Activity[]
 }
