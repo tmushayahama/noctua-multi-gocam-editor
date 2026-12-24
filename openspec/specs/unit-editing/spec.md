@@ -71,7 +71,7 @@ join another box, with the titles of the models.
 
 #### Scenario: Leaving a shared box
 
-- **WHEN** the curator changes the process of a unit in a box shared by 4 models
+- **WHEN** the curator changes the function of a unit in a box shared by 4 models
 - **THEN** the dialog says "This unit will no longer be shared with 3 models:" and lists their titles
 
 ### Requirement: Add a unit or molecule

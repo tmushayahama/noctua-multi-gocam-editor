@@ -4,6 +4,27 @@ The starting idea is to join models on a common activity unit, enabler + MF + BP
 options to add CC, inputs, outputs and cell types. This page tests that default on the 41 models
 built into the curator prototype (fetched 17 December 2026).
 
+## Decided since
+
+Units join on **enabler + MF** by default, from the [Collator specs](collator-specs.md). The suggestion
+further down was not taken: cell type and complex components are options, and are off at first. Measured in
+the app on all 41 models, 165 units, with two units of one model never joined:
+
+| Same enabler and | Boxes | Shared | Mixed cell types | Mixed MF | Mixed BP | Boxes with "Same cell type" |
+| ---------------- | ----- | ------ | ---------------- | -------- | -------- | --------------------------- |
+| **MF**           | 64    | 39     | 21               | 0        | 3        | 90                          |
+| BP               | 66    | 41     | 24               | 1        | 0        | 90                          |
+| MF and BP        | 67    | 41     | 23               | 0        | 0        | 90                          |
+
+- **What MF joins and BP does not:** RGS9BP, the G-protein beta/gamma complex and the SNARE complex, each in
+  two different processes.
+- **What BP joins and MF does not:** GRK1, as "G protein-coupled receptor kinase activity" in three models
+  and "rhodopsin kinase activity" in one.
+- **The choice matters only when cell types may mix.** With "Same cell type" on, all three give 28 shared
+  boxes.
+
+A unit with a "NOT" function never joins one without it, whatever the rule.
+
 ## Results
 
 "Mixed" counts shared units that combine more than one cell type or more than one set of complex

@@ -1,87 +1,138 @@
-# The GO-CAM Collator specs, compared with what is built
+# The GO-CAM Collator specs
 
-The Collator specs (draft, 23 December 2026) describe the same tool as this one: a spec, a task list,
-a mockup, a working prototype and three example models. This page compares them with
-this app as of the `join-rule` branch and lists what would have to change. Nothing here is decided unless it says so.
+The Collator specs (draft, 23 December 2026) describe the same tool as this one, read-only at first.
+**Their decisions are followed here, with one exception: this app keeps editing.** This page records
+what they decide, what their prototype does, and what is left to build. The work itself is listed in
+[../issues.md](../issues.md).
 
-The biggest difference in aim: the Collator is read-only first, with editing "later". **This app keeps
-editing** (decided). Most of the specs can be added without touching it; the exceptions are below.
+The specs are a draft and are not in this repository. They came as:
 
-## Where the two disagree
+| Part           | What it is                                                                             |
+| -------------- | -------------------------------------------------------------------------------------- |
+| Spec and tasks | Decisions, open questions and a to-do list for "the Noctua developer"                  |
+| Prior art      | Notes on the curator prototype, PomBase and `gocam-mega-editor`, all reviewed here too |
+| Mockup         | A picture of the full design. Its insulin and AKT1 models are invented                 |
+| Prototype      | One page with three real models built in. Reviewed by reading and running it           |
+| Example models | Those three models, about rod cells, exported from noctua-dev                          |
 
-| Topic                       | Collator specs                                                        | Here                                                           |
-| --------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------- |
-| What makes units the same   | Enabler + function, always. Process is optional                       | Enabler + process by default; function, or both, can be chosen |
-| Same unit twice in a model  | All copies go in the shared box, marked "×2"                          | Never in one box                                               |
-| Same chemical in two models | One circle when one model makes it and another uses it, same location | Separate, or joined inside the cell only when the arrows match |
-| Synaptic cleft              | Not mentioned, so glutamate would join                                | Molecules outside the cell stay separate                       |
-| Main layout                 | One box per model, shared units between them                          | One flow, or a box per cell type                               |
-| Size                        | Examples of 3 models, no limit given                                  | About 40 models                                                |
-| Words                       | Bridge, merge, near-miss                                              | Shared box, join, check                                        |
+They say _bridge_, _merge_ and _near-miss_ for what is called a _shared box_, _join_ and _check_ here.
 
-### The match
+## Decisions, and where the app stands
 
-On the 41 vision models the choice changes little: 66 boxes for enabler + process, 64 for enabler +
-function. With "Same cell type" on, both give 90. The boxes that do differ:
+| Decision                                                                         | Here                                                              |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| Units are the same when enabler and function are                                 | Done, as the default. Process alone can also be chosen            |
+| Terms must match exactly. Broader and narrower terms come later                  | Done                                                              |
+| Process, location and cell type can be required too                              | Done                                                              |
+| So can anatomy, happens during, inputs, outputs, and the same neighboring units  | Only inputs and outputs, together                                 |
+| All copies of a unit in one model go in the shared box. "May be revisited"       | Not yet: copies stay apart                                        |
+| A chemical links two models: output of one, input of the other, same location    | Not yet                                                           |
+| Common chemicals such as water and ATP make no links                             | Not yet                                                           |
+| One host species per set. Orthologs never join                                   | Not yet: species is not read                                      |
+| A pathogen model links to a host model where its protein is an input             | Not yet: there is no example                                      |
+| Development, review and production models, each with a badge                     | Done                                                              |
+| Everything is shown at first, with options to hide units and models with no link | "Shared only" hides units. Models can't be hidden without closing |
+| A Noctua workbench that reads from the Noctua it runs in                         | Done                                                              |
+| Read-only first, editing later                                                   | **Editing stays.** It needs a login; viewing does not             |
 
-- **Enabler + process joins, enabler + function does not:** GRK1, as "G protein-coupled receptor kinase
-  activity" in three models and "rhodopsin kinase activity" in one.
-- **Enabler + function joins, enabler + process does not:** RGS9BP, the G-protein beta/gamma complex and
-  the SNARE complex, each in two different processes.
+Two questions the specs leave open are already solved here. Several models are opened through the `ids`
+parameter in the address. They are chosen by pasting IDs, with "Find related models", or with "Open
+together" on the landing page, which is built but not merged.
 
-The three example models give the same two shared boxes with either rule, so they can't settle it. A
-metabolic set and a signaling hub could.
+### Species is a mistake waiting to happen
 
-### The same unit twice in one model
+Genes of two species have different IDs and never join. A complex is a GO term that all species share, so
+a human and a mouse complex would be drawn as one box today. All 41 vision models state their species, so
+the information is there.
 
-It happens in 2 of the 41 models, both with GNB5. Putting both copies in one box is where the specs and
-editing collide: **Edit** and **Delete** are offered per model, and "8 models" counts units. If curators
-want the copies together, the details must list each copy with its own buttons. Keeping them apart and
-marking them needs no change to editing.
+### Copies of a unit and editing
 
-## What is missing here
+Two of the 41 vision models have GNB5 twice. Joining the copies gives 63 boxes instead of 64. This is the
+one decision that changes the editing part: **Edit** and **Delete** are offered once per model, and "8
+models" counts units. Each copy will need its own buttons, and the count has to be of models.
 
-In the order I would build them:
+## What the prototype showed
 
-1. **Species.** The app does not read a model's species. Genes of two species have different IDs and
-   never join, but a complex is a GO term that all species share, so a human and a mouse complex would
-   be drawn as one box. The specs allow one host species per set. Every vision model states its species.
-2. **A box per model**, as a third layout. The cell type layout already draws boxes in boxes. It suits a
-   few models; with 40, the shared units have no clear place between them.
-3. **Chemicals passed from one model to another**, leaving out common ones such as water and ATP. The
-   vision models have 4: calcium in the cytosol and outside the cell, cGMP in the cytosol, and glutamate
-   in the synaptic cleft. The specs don't yet say where the list of common chemicals comes from.
-4. **More to match on:** anatomy, happens during, inputs and outputs separately, and the same units
-   downstream. "Happens during" also needs a fix: a phase is a process in GO, so it counts as one of the
-   unit's processes now.
-5. **What each option costs**, as the number of shared boxes before it is ticked, and presets.
-6. **Near-misses on the graph** as dashed lines, and "treat as same (this view only)". The checks already
-   list them.
-7. **Small things:** hiding a model without closing it, hiding models with nothing shared, SVG, and a
-   table of the shared boxes.
-8. **Host and pathogen links.** There is no example set yet.
+Run on 23 December with its three models, 12 units in all:
 
-## What the specs leave open and this app answers
+| Rule                                                                           | Boxes | Shared | Chemical links |
+| ------------------------------------------------------------------------------ | ----- | ------ | -------------- |
+| Enabler + function                                                             | 10    | 2      | 1              |
+| … + location, which is how it opens                                            | 10    | 2      | 1              |
+| … + process, location, happens during, inputs and outputs, called PomBase-like | 11    | 1      | 1              |
 
-- **Several model IDs for one workbench:** the `ids` parameter in the address.
-- **Choosing the models:** pasting IDs, "Find related models", and "Open together" on the landing page.
-- **Logging in to read development models:** the app reads every model without it.
-- **Models from Noctua itself, not the public GO API:** yes, from the server it runs on.
+The shared units are RHO and the CNG channel complex. This app draws the same 10 boxes and 2 shared ones.
 
-## What editing adds to the specs
+**Worth taking**
 
-- **"Treat as same" must not look like a save.** On a page that also edits, it needs wording that says
-  only the drawing changes. Next to it belongs the real fix: **Change a term** for those units.
-- **Links between models are not in any model.** Chemical and host–pathogen links are worked out by the
-  app, so they can't be edited or deleted and should look different from arrows.
-- **The view and edit switch** in the mockup could be real here. Today the edit buttons show to anyone
-  who is logged in.
-- **A merged model file is for reading only.** It must not be offered as something to load into Noctua.
+- **A box per model with the shared units between them.** The clearest view of how a few models connect.
+  Models stand side by side, the most connected one in the middle. It opens on that one at a readable
+  size, not on the whole set.
+- **What each option would do,** as a number next to it before it is ticked.
+- **One column per model in the details,** with a mark on each row that differs: red when it keeps units
+  apart, grey when the rule ignores it.
+- **A near-miss for chemicals:** made in one model and used in another, with the location missing on one
+  side. It finds cGMP, a likely gap in the annotation.
+- **A table of the shared units** to download.
 
-## Questions for the curators
+**To avoid, or to know about**
 
-1. Enabler + function or enabler + process, and is there a set where it clearly matters?
-2. Two copies of a unit in one model: one box, or two that are marked?
-3. Should glutamate in the synaptic cleft join two models?
-4. How many models will a set have: a handful, or up to 40?
-5. Which name and words: Collator, bridge and merge, or Multi GO-CAM Editor, shared box and join?
+- The spec says the default is enabler + function. The prototype opens with location ticked as well. This
+  app follows the spec.
+- The three models can't show whether a rule is good. Six of the eight options leave the 2 shared units
+  as they are.
+- The text is already hard to read with three models in view. About 40 are planned here.
+- Not in the prototype: adding models, share links, host and pathogen links, "treat as same", splitting a
+  shared box, SVG, the merged file, and any editing.
+
+### Chemical links depend on one word
+
+The spec says output to _input_. The prototype also counts a chemical that activates or inhibits a unit,
+and that changes the answer:
+
+| Models        | Inputs only                                 | With activators and inhibitors                                |
+| ------------- | ------------------------------------------- | ------------------------------------------------------------- |
+| Three example | None                                        | Calcium in the cytosol                                        |
+| 41 vision     | Calcium in the cytosol and outside the cell | Also cGMP in the cytosol, and glutamate in the synaptic cleft |
+
+**Best guess for now: they count,** as in the prototype. Curators have not confirmed it.
+
+The last link in the table goes against a rule from the curator prototype: glutamate released at one synapse is not the
+glutamate received at another (rule 4 in [prototype-review.md](prototype-review.md)). The specs don't
+mention it.
+
+The prototype ignores 16 IDs: water, H⁺, ATP, ADP, phosphate, diphosphate, NAD(H), NADP(H), CO₂ and O₂. Its
+code calls the list provisional.
+
+    CHEBI:15377 CHEBI:15378 CHEBI:30616 CHEBI:15422 CHEBI:456216 CHEBI:16761 CHEBI:43474 CHEBI:18367
+    CHEBI:33019 CHEBI:29888 CHEBI:57540 CHEBI:57945 CHEBI:58349 CHEBI:57783 CHEBI:16526 CHEBI:15379
+
+Calcium is not in it, which is right for these models. The list in `gocam-mega-editor` does have calcium.
+
+## What editing adds
+
+- **"Treat as same (this view only)" must not look like a save.** Next to it belongs the real fix, **Change
+  a term** for those units.
+- **Links the app works out are not in any model.** Chemical and pathogen links can't be edited or
+  deleted, so they must look different from relations.
+- **Units joined on function can have different processes.** Changing "Process" for such a box replaces all
+  of them. The preview shows the old and new term of every unit, and models can be unticked.
+- **The merged file is for reading only** and must not be offered as something to load into Noctua.
+
+## Still open
+
+To ask curators. Until they answer, the guess is what gets built.
+
+| Question                                                                                 | Guess                                                                      |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Does a chemical that activates or inhibits a unit count as used by it?                   | Yes                                                                        |
+| Can chemicals outside the cell link models, such as glutamate in the synaptic cleft?     | No, following the earlier curator rule                                     |
+| Must two complexes have the same parts, or only the same complex term?                   | Only the term, with a mark when parts differ                               |
+| Which common chemicals never link models?                                                | The 16 IDs above                                                           |
+| Does a protein active in one model and an input in another link them within one species? | No, only host and pathogen. It would link 20 proteins in the vision models |
+
+## Models to check against
+
+The tasks ask curators for three to five sets with known answers: a signaling hub, a metabolic set, a host
+and a pathogen, and a model with a unit twice. Only the rod cell set exists so far. For the last kind, use
+`6ab067da00008260` or `6aff774700002117`, which have GNB5 twice.

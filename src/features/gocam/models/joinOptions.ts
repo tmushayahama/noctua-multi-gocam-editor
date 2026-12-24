@@ -14,12 +14,12 @@ interface MatchRuleInfo {
 
 /** In the order they are shown. */
 export const MATCH_RULES: Record<MatchRule, MatchRuleInfo> = {
-  process: { label: 'Process', fields: ['process'] },
   function: { label: 'Function', fields: ['function'] },
+  process: { label: 'Process', fields: ['process'] },
   both: { label: 'Function and process', fields: ['function', 'process'] },
 }
 
-export const DEFAULT_MATCH_RULE: MatchRule = 'process'
+export const DEFAULT_MATCH_RULE: MatchRule = 'function'
 
 export const isMatchRule = (name: string): name is MatchRule => Object.hasOwn(MATCH_RULES, name)
 
