@@ -1,47 +1,37 @@
 import type React from 'react'
 import type { RefObject } from 'react'
-import { useState } from 'react'
 import { Button, SegmentedControl } from '@mantine/core'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
-import { showToast } from '@/@noctua.core/components/toast/toastSlice'
 import { AddMenu } from '@/features/editing/components/EditActions'
-import type { JoinedGraph } from '@/features/gocam/services/joinServices'
-import type { CamCanvas, ColorBy, GraphLayout } from '../graph/camCanvas'
+import type { GraphModel } from '@/features/gocam/models/cam'
+import type { CamCanvas, ColorBy, DrawnGraph, GraphLayout } from '../graph/camCanvas'
 import { useGraphOptions } from '../hooks/useGraphOptions'
 import { selectColorBy, setColorBy } from '../slices/viewSlice'
+import ExportMenu from './ExportMenu'
 import GraphSearch from './GraphSearch'
 import JoinOptionsMenu from './JoinOptionsMenu'
 import ShowMenu from './ShowMenu'
 
 interface GraphToolbarProps {
-  graph: JoinedGraph
+  graph: DrawnGraph
+  /** The models in the graph. */
+  models: GraphModel[]
   hasModels: boolean
   canvasRef: RefObject<CamCanvas | null>
   onShow: (uids: string[]) => void
 }
 
-const GraphToolbar: React.FC<GraphToolbarProps> = ({ graph, hasModels, canvasRef, onShow }) => {
+const GraphToolbar: React.FC<GraphToolbarProps> = ({
+  graph,
+  models,
+  hasModels,
+  canvasRef,
+  onShow,
+}) => {
   const dispatch = useAppDispatch()
   const { layout, setLayout } = useGraphOptions()
   const colorBy = useAppSelector(selectColorBy)
-  const [isExporting, setIsExporting] = useState(false)
   const isEmpty = graph.activities.length === 0
-
-  const exportPng = async () => {
-    if (!canvasRef.current) return
-    setIsExporting(true)
-    try {
-      const url = URL.createObjectURL(await canvasRef.current.toPng())
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'gocam-models.png'
-      link.click()
-      URL.revokeObjectURL(url)
-    } catch {
-      dispatch(showToast({ message: "Couldn't export the picture.", severity: 'error' }))
-    }
-    setIsExporting(false)
-  }
 
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-gray-300 bg-white px-3 py-2">
@@ -83,15 +73,7 @@ const GraphToolbar: React.FC<GraphToolbarProps> = ({ graph, hasModels, canvasRef
         >
           Fit to window
         </Button>
-        <Button
-          size="xs"
-          variant="default"
-          disabled={isEmpty}
-          loading={isExporting}
-          onClick={exportPng}
-        >
-          Export PNG
-        </Button>
+        <ExportMenu graph={graph} models={models} canvasRef={canvasRef} />
       </div>
     </div>
   )

@@ -10,7 +10,7 @@ import {
   JOIN_PRESETS,
   MATCH_RULES,
 } from '@/features/gocam/models/joinOptions'
-import { countSharedUnits } from '@/features/gocam/services/joinServices'
+import { countShared, joinModels } from '@/features/gocam/services/joinServices'
 import { useGraphOptions } from '../hooks/useGraphOptions'
 import { useVisibleModels } from '../hooks/useVisibleModels'
 import { clearExceptions } from '../slices/viewSlice'
@@ -35,7 +35,7 @@ const JoinOptionsForm: React.FC = () => {
 
   const counts = useMemo(() => {
     const count = (change: Partial<JoinRule>) =>
-      countSharedUnits(models, { ...joinRule, ...change })
+      countShared(joinModels(models, { ...joinRule, ...change }))
     return {
       now: count({}),
       matches: new Map(MATCHES.map(match => [match, count({ match })])),
