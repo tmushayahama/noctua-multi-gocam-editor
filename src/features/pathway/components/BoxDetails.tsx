@@ -1,5 +1,6 @@
 import type React from 'react'
-import { useAppSelector } from '@/app/hooks'
+import { Button } from '@mantine/core'
+import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { ENVIRONMENT } from '@/@noctua.core/data/constants'
 import { parameterize } from '@/features/auth/authServices'
 import { selectBaristaToken } from '@/features/auth/slices/authSlice'
@@ -17,6 +18,7 @@ import {
   getUnitFields,
   UNIT_FIELDS,
 } from '@/features/gocam/services/unitFields'
+import { splitBox } from '../slices/viewSlice'
 import EvidenceList from './EvidenceList'
 
 /** What one unit of the box says about a term. */
@@ -52,6 +54,7 @@ interface BoxDetailsProps {
 
 /** The models behind a box, and what each of them says. */
 const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
+  const dispatch = useAppDispatch()
   const baristaToken = useAppSelector(selectBaristaToken)
   const modelIds = getModelIds(box.activities)
   const modelCount = modelIds.length
@@ -69,6 +72,16 @@ const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
   return (
     <div className="flex flex-col gap-4">
       <h3 className="text-base font-bold break-words">{getBoxLabel(box)}</h3>
+      {!isMolecule && modelCount > 1 && (
+        <Button
+          size="compact-xs"
+          variant="default"
+          className="self-start"
+          onClick={() => dispatch(splitBox(box.activities.map(({ uid }) => uid)))}
+        >
+          Split this box (this view only)
+        </Button>
+      )}
       <section>
         <h4 className="text-xs font-bold text-gray-600">
           {modelCount === 1 ? '1 model' : `${modelCount} models`}

@@ -2,15 +2,16 @@ import type { GraphModel } from '../models/cam'
 import { ActivityType } from '../models/cam'
 import type { JoinRule } from '../models/joinOptions'
 import { JOIN_OPTIONS, MATCH_FIELDS } from '../models/joinOptions'
+import { getChemicalsWithoutLocation } from './chemicalLinks'
 import { getCopyCount, getModelIds } from './copies'
 import type { JoinedActivity, JoinedGraph } from './joinServices'
 import { getBoxLabel, getMatchKey, getOptionKey, getSpeciesKey } from './joinServices'
 import type { UnitField } from './unitFields'
-import { getFieldKey, getTermKey, UNIT_FIELDS } from './unitFields'
+import { getFieldKey, getTermKey, getTermLabel, getUnitFields, UNIT_FIELDS } from './unitFields'
 
 export interface JoinCheck {
   uid: string
-  /** The enabler. */
+  /** The enabler or the chemical. */
   label: string
   reasons: string[]
   boxUids: string[]
@@ -41,14 +42,15 @@ export const getDisagreement = (box: JoinedActivity, field: UnitField) => {
 }
 
 /** Why boxes with the same enabler are apart. */
-const getApartReasons = (
+export const getApartReasons = (
   boxes: JoinedActivity[],
-  { match, options }: JoinRule,
+  { match, options, exceptions }: JoinRule,
   models: GraphModel[]
 ): string[] => {
   const units = boxes.map(box => box.activities[0])
   const species = new Set(units.map(unit => getSpeciesKey(unit, models)))
   const reasons = [
+    units.some(({ uid }) => exceptions?.split.includes(uid)) && 'Split by hand',
     species.size > 1 && (species.has('') ? 'Species missing' : 'Species differs'),
     ...MATCH_FIELDS.flatMap(field => {
       const keys = units.map(unit => getMatchKey(unit, field, match))
@@ -67,12 +69,21 @@ const getApartReasons = (
   return reasons.length > 0 ? reasons : [COPIES_REASON]
 }
 
-/** Units that share an enabler but did not join, and boxes with copies or a mix of things. */
+/** GO and the other ontologies put this in front of the name of a term that is no longer used. */
+const hasObsoleteTerm = ({ activities }: JoinedActivity) =>
+  activities.some(activity =>
+    Object.values(getUnitFields(activity)).some(values =>
+      values.some(({ node }) => /^obsolete\b/i.test(node.label))
+    )
+  )
+
+/** What a curator may want to look at: units that did not join, mixed boxes, gaps and old terms. */
 export function getJoinChecks(
-  { activities }: JoinedGraph,
+  graph: JoinedGraph,
   rule: JoinRule,
   models: GraphModel[]
 ): JoinCheck[] {
+  const { activities } = graph
   const units = activities.filter(({ type }) => type === ActivityType.ACTIVITY)
 
   const boxesByEnabler = new Map<string, JoinedActivity[]>()
@@ -103,5 +114,21 @@ export function getJoinChecks(
     return { uid: `mixed ${box.uid}`, label: getBoxLabel(box), reasons, boxUids: [box.uid] }
   })
 
-  return [...apart, ...mixed].sort((a, b) => a.label.localeCompare(b.label))
+  const obsolete = activities.filter(hasObsoleteTerm).map(box => ({
+    uid: `obsolete ${box.uid}`,
+    label: getBoxLabel(box),
+    reasons: ['Obsolete term'],
+    boxUids: [box.uid],
+  }))
+
+  const withoutLocation = getChemicalsWithoutLocation(graph).map(({ chemical, boxUids }) => ({
+    uid: `location ${chemical.id}`,
+    label: getTermLabel(chemical),
+    reasons: ['Location missing for a chemical link'],
+    boxUids,
+  }))
+
+  return [...apart, ...mixed, ...obsolete, ...withoutLocation].sort((a, b) =>
+    a.label.localeCompare(b.label)
+  )
 }

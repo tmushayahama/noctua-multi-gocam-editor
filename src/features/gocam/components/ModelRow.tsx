@@ -20,7 +20,7 @@ interface ModelRowProps {
   modelId: string
   /** Its place in the list, which decides its color. */
   index: number
-  /** Not drawn, because it shares nothing. */
+  /** Not drawn, because it is not connected. */
   isLeftOut: boolean
   onRemove: () => void
 }
@@ -63,7 +63,7 @@ const ModelRow: React.FC<ModelRowProps> = ({ modelId, index, isLeftOut, onRemove
             {isHidden ? (
               <span className="text-xs">Hidden</span>
             ) : (
-              isLeftOut && <span className="text-xs">Hidden, shares nothing</span>
+              isLeftOut && <span className="text-xs">Hidden, not connected</span>
             )}
           </div>
         )}

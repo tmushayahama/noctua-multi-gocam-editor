@@ -1,5 +1,6 @@
 import type React from 'react'
 import { useMemo } from 'react'
+import { useAppDispatch } from '@/app/hooks'
 import { Button, Checkbox, Popover, Radio } from '@mantine/core'
 import { IoChevronDown } from 'react-icons/io5'
 import type { JoinOption, JoinRule, MatchRule } from '@/features/gocam/models/joinOptions'
@@ -12,6 +13,7 @@ import {
 import { countSharedUnits } from '@/features/gocam/services/joinServices'
 import { useGraphOptions } from '../hooks/useGraphOptions'
 import { useVisibleModels } from '../hooks/useVisibleModels'
+import { clearExceptions } from '../slices/viewSlice'
 
 const MATCHES = Object.keys(MATCH_RULES) as MatchRule[]
 const OPTIONS = Object.keys(JOIN_OPTIONS) as JoinOption[]
@@ -27,7 +29,9 @@ const Count: React.FC<{ value: number }> = ({ value }) => (
 const JoinOptionsForm: React.FC = () => {
   const { layout, joinRule, setMatch, toggleJoinOption, setJoinRule } = useGraphOptions()
   const { visibleModels: models } = useVisibleModels()
-  const { match, options } = joinRule
+  const dispatch = useAppDispatch()
+  const { match, options, exceptions } = joinRule
+  const hasExceptions = exceptions && exceptions.joined.length + exceptions.split.length > 0
 
   const counts = useMemo(() => {
     const count = (change: Partial<JoinRule>) =>
@@ -67,6 +71,19 @@ const JoinOptionsForm: React.FC = () => {
         <b>{counts.now === 1 ? '1 shared box' : `${counts.now} shared boxes`}</b> now. The numbers
         say how many there would be after a click.
       </p>
+      {hasExceptions && (
+        <div className="flex items-center justify-between gap-2 text-xs">
+          Some units are joined or split by hand, in this view only.
+          <Button
+            size="compact-xs"
+            variant="default"
+            className="shrink-0"
+            onClick={() => dispatch(clearExceptions())}
+          >
+            Undo
+          </Button>
+        </div>
+      )}
       <Radio.Group
         size="xs"
         label="Units join when they have the same enabler and:"

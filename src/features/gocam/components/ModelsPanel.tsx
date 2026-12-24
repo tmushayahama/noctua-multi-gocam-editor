@@ -14,7 +14,7 @@ import RelatedModels from './RelatedModels'
 import SpeciesNotice from './SpeciesNotice'
 
 interface ModelsPanelProps {
-  /** The models that share no box with another. */
+  /** The models without a shared box or chemical link. */
   unlinkedModelIds: string[]
 }
 
@@ -51,7 +51,7 @@ const ModelsPanel: React.FC<ModelsPanelProps> = ({ unlinkedModelIds }) => {
         <Switch
           size="xs"
           className="px-3 pb-2"
-          label="Hide models that share nothing"
+          label="Hide unconnected models"
           checked={hidesUnlinked}
           onChange={event => dispatch(setHidesUnlinked(event.currentTarget.checked))}
         />

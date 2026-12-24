@@ -4,8 +4,8 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { useOpenModels } from '@/features/gocam/hooks/useOpenModels'
 import type { GraphModel } from '@/features/gocam/models/cam'
-import type { JoinedGraph } from '@/features/gocam/services/joinServices'
 import { findArrow, findBoxes } from '@/features/gocam/services/joinServices'
+import type { DrawnGraph } from '../graph/camCanvas'
 import { CamCanvas } from '../graph/camCanvas'
 import type { DrawnModel } from '../graph/modelBoxes'
 import { useGraphOptions } from '../hooks/useGraphOptions'
@@ -17,7 +17,7 @@ import {
 } from '../slices/viewSlice'
 
 interface PathwayGraphProps {
-  graph: JoinedGraph
+  graph: DrawnGraph
   /** The models in the graph. */
   models: GraphModel[]
   /** Changes when the graph should be arranged anew. */
@@ -76,8 +76,11 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
   useEffect(() => {
     const boxUids = findBoxes(graph, selectedUids).map(({ uid }) => uid)
     const arrowUid = findArrow(graph, selectedUids)?.uid ?? []
+    const chemicalUids = graph.chemicalLinks
+      .map(({ uid }) => uid)
+      .filter(uid => selectedUids.includes(uid))
     canvasRef.current?.setStyle({
-      selectedUids: boxUids.concat(arrowUid),
+      selectedUids: boxUids.concat(arrowUid, chemicalUids),
       colorBy,
       highlightedModelId,
       modelIds,

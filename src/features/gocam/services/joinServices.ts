@@ -76,7 +76,7 @@ export const getOptionKey = (activity: Activity, option: JoinOption, models: Gra
 /** What has to be equal for two units to join, or null when something is missing. */
 const getUnitKey = (
   activity: Activity,
-  { match, options }: JoinRule,
+  { match, options, exceptions }: JoinRule,
   models: GraphModel[]
 ): string | null => {
   const base = [
@@ -87,6 +87,7 @@ const getUnitKey = (
   return [
     ...base,
     getSpeciesKey(activity, models),
+    exceptions?.split.includes(activity.uid) ? activity.modelId : '',
     ...options.map(option => getOptionKey(activity, option, models)),
   ].join('|')
 }
@@ -101,6 +102,15 @@ const createBox = (activity: Activity): JoinedActivity => ({
 const areSteps = (a: Activity, b: Activity) =>
   a.modelId === b.modelId && getTermKey(a.rootNode) !== getTermKey(b.rootNode)
 
+const haveSteps = (a: JoinedActivity, b: JoinedActivity) =>
+  a.activities.some(unit => b.activities.some(other => areSteps(unit, other)))
+
+/** Whether two boxes can be joined by hand. */
+export const canShareBox = (a: JoinedActivity, b: JoinedActivity, { isPerCell }: JoinRule) => {
+  const cellTypes = [a, b].map(({ activities }) => getFieldKey(activities[0], 'cellType'))
+  return !haveSteps(a, b) && !(isPerCell && cellTypes[0] !== cellTypes[1])
+}
+
 /** Join boxes with equal keys, unless a model has them as different steps. Null joins nothing. */
 const joinByKey = (boxes: JoinedActivity[], getKey: (activity: Activity) => string | null) => {
   const joined: JoinedActivity[] = []
@@ -108,9 +118,7 @@ const joinByKey = (boxes: JoinedActivity[], getKey: (activity: Activity) => stri
   for (const box of boxes) {
     const key = getKey(box.activities[0])
     const candidates = (key && joinedByKey.get(key)) || []
-    const match = candidates.find(
-      ({ activities }) => !activities.some(a => box.activities.some(b => areSteps(a, b)))
-    )
+    const match = candidates.find(candidate => !haveSteps(candidate, box))
     if (match) {
       match.activities.push(...box.activities)
       continue
@@ -120,6 +128,20 @@ const joinByKey = (boxes: JoinedActivity[], getKey: (activity: Activity) => stri
   }
   return joined
 }
+
+/** Join the boxes that the curator treats as the same. */
+const joinByHand = (boxes: JoinedActivity[], rule: JoinRule) =>
+  (rule.exceptions?.joined ?? []).reduce((current, uids) => {
+    const [first, ...others] = current.filter(({ activities }) =>
+      activities.some(({ uid }) => uids.includes(uid))
+    )
+    const added = others.filter(other => {
+      if (!canShareBox(first, other, rule)) return false
+      first.activities.push(...other.activities)
+      return true
+    })
+    return current.filter(box => !added.includes(box))
+  }, boxes)
 
 const EXTRACELLULAR_IDS = [
   'GO:0005576', // extracellular region
@@ -142,7 +164,10 @@ export function joinModels(models: GraphModel[], rule: JoinRule): JoinedGraph {
     all.filter(({ type }) => type === ActivityType.ACTIVITY).map(createBox),
     unit => getUnitKey(unit, { ...rule, match: 'both' }, models)
   )
-  const units = joinByKey(alike, unit => getUnitKey(unit, rule, models))
+  const units = joinByHand(
+    joinByKey(alike, unit => getUnitKey(unit, rule, models)),
+    rule
+  )
   const boxUids = new Map(
     units.flatMap(box => box.activities.map(({ uid }): [string, string] => [uid, box.uid]))
   )
