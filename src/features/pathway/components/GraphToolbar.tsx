@@ -56,6 +56,7 @@ const GraphToolbar: React.FC<GraphToolbarProps> = ({ graph, hasModels, canvasRef
         data={[
           { value: 'flow', label: 'Flow' },
           { value: 'cells', label: 'Cell types' },
+          { value: 'models', label: 'Models' },
         ]}
       />
       <div className="flex items-center gap-1 text-xs">

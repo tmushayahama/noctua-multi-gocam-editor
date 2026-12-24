@@ -15,7 +15,15 @@ import { setSelection } from '@/features/pathway/slices/viewSlice'
 /** The page. */
 const MultiGocamEditor: React.FC = () => {
   const dispatch = useAppDispatch()
-  const { models, isLoading, drawnGraph, viewKey } = useJoinedGraph()
+  const {
+    openModels,
+    visibleModels,
+    drawnModels,
+    unlinkedModelIds,
+    isLoading,
+    drawnGraph,
+    viewKey,
+  } = useJoinedGraph()
   const canvasRef = useRef<CamCanvas | null>(null)
 
   useOutsideChanges()
@@ -27,24 +35,25 @@ const MultiGocamEditor: React.FC = () => {
 
   return (
     <div className="flex h-full" data-testid="multi-gocam-editor">
-      <ModelsPanel />
+      <ModelsPanel unlinkedModelIds={unlinkedModelIds} />
       <div className="flex min-w-0 flex-1 flex-col">
         <GraphToolbar
           graph={drawnGraph}
-          hasModels={models.length > 0}
+          hasModels={visibleModels.length > 0}
           canvasRef={canvasRef}
           onShow={showBoxes}
         />
-        <ChangesBar models={models} />
+        <ChangesBar models={openModels} />
         <PathwayGraph
           graph={drawnGraph}
+          models={drawnModels}
           viewKey={viewKey}
           isLoading={isLoading}
           canvasRef={canvasRef}
         />
       </div>
-      <SidePanel graph={drawnGraph} models={models} onShow={showBoxes} />
-      <EditDialogs graph={drawnGraph} models={models} />
+      <SidePanel graph={drawnGraph} models={visibleModels} onShow={showBoxes} />
+      <EditDialogs graph={drawnGraph} models={visibleModels} />
     </div>
   )
 }

@@ -6,7 +6,7 @@ next to the title here, e.g. `(#3)`, and use it in the OpenSpec proposal.
 
 **Status (2026-12-23):** everything down to "Dependencies" is built. It was merged in #10, except "Open
 together", which waits in the landing page repository. The issues after it come from the GO-CAM Collator
-specs. "Species and copies" and "More to match on" are built, and the others are not started.
+specs. "Species and copies", "More to match on" and "Model boxes" are built, and the others are not started.
 
 **Words used**
 
@@ -205,12 +205,13 @@ Part of this belongs in the `noctua-landing-page` repository.
 
 # Model boxes: a layout with one box per model
 
-- [ ] A third layout, next to "Flow" and "Cell types", with each model's units in a box with its title
-- [ ] Shared boxes stand between the models they belong to, with a dot in the color of each
-- [ ] A dashed outline for models that are not in production
-- [ ] Open on the most connected model at a readable size
-- [ ] Hide a model without closing it, and hide models that share nothing
-- [ ] Try it with 40 models, and write down from how many it stops being useful
+- [x] A third layout, next to "Flow" and "Cell types", with each model's units in a box with its title
+- [x] Shared boxes stand between the models they belong to, with a dot in the color of each
+- [x] A dashed outline for models that are not in production
+- [x] Open on the most connected model at a readable size
+- [x] Hide a model without closing it, and hide models that share nothing
+- [x] Try it with 40 models, and write down from how many it stops being useful: useful up to about 10. From
+      16 on, many boxes are empty because everything in them is shared
 
 ---
 

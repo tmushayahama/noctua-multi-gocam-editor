@@ -19,21 +19,21 @@ They say _bridge_, _merge_ and _near-miss_ for what is called a _shared box_, _j
 
 ## Decisions, and where the app stands
 
-| Decision                                                                         | Here                                                              |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Units are the same when enabler and function are                                 | Done, as the default. Process alone can also be chosen            |
-| Terms must match exactly. Broader and narrower terms come later                  | Done                                                              |
-| Process, location and cell type can be required too                              | Done                                                              |
-| So can anatomy, happens during, inputs, outputs, and the same neighboring units  | Done. For neighbors, the units downstream                         |
-| All copies of a unit in one model go in the shared box. "May be revisited"       | Done. Each copy can be edited on its own                          |
-| A chemical links two models: output of one, input of the other, same location    | Not yet                                                           |
-| Common chemicals such as water and ATP make no links                             | Not yet                                                           |
-| One host species per set. Orthologs never join                                   | Done. A set of several species is allowed, with a notice          |
-| A pathogen model links to a host model where its protein is an input             | Not yet: there is no example                                      |
-| Development, review and production models, each with a badge                     | Done                                                              |
-| Everything is shown at first, with options to hide units and models with no link | "Shared only" hides units. Models can't be hidden without closing |
-| A Noctua workbench that reads from the Noctua it runs in                         | Done                                                              |
-| Read-only first, editing later                                                   | **Editing stays.** It needs a login; viewing does not             |
+| Decision                                                                         | Here                                                     |
+| -------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Units are the same when enabler and function are                                 | Done, as the default. Process alone can also be chosen   |
+| Terms must match exactly. Broader and narrower terms come later                  | Done                                                     |
+| Process, location and cell type can be required too                              | Done                                                     |
+| So can anatomy, happens during, inputs, outputs, and the same neighboring units  | Done. For neighbors, the units downstream                |
+| All copies of a unit in one model go in the shared box. "May be revisited"       | Done. Each copy can be edited on its own                 |
+| A chemical links two models: output of one, input of the other, same location    | Not yet                                                  |
+| Common chemicals such as water and ATP make no links                             | Not yet                                                  |
+| One host species per set. Orthologs never join                                   | Done. A set of several species is allowed, with a notice |
+| A pathogen model links to a host model where its protein is an input             | Not yet: there is no example                             |
+| Development, review and production models, each with a badge                     | Done                                                     |
+| Everything is shown at first, with options to hide units and models with no link | Done. A model can also be hidden by hand                 |
+| A Noctua workbench that reads from the Noctua it runs in                         | Done                                                     |
+| Read-only first, editing later                                                   | **Editing stays.** It needs a login; viewing does not    |
 
 Two questions the specs leave open are already solved here. Several models are opened through the `ids`
 parameter in the address. They are chosen by pasting IDs, with "Find related models", or with "Open

@@ -2,7 +2,6 @@ import type React from 'react'
 import { useMemo } from 'react'
 import { Button, Checkbox, Popover, Radio } from '@mantine/core'
 import { IoChevronDown } from 'react-icons/io5'
-import { useLoadedModels } from '@/features/gocam/hooks/useLoadedModels'
 import type { JoinOption, JoinRule, MatchRule } from '@/features/gocam/models/joinOptions'
 import {
   DEFAULT_MATCH_RULE,
@@ -12,6 +11,7 @@ import {
 } from '@/features/gocam/models/joinOptions'
 import { countSharedUnits } from '@/features/gocam/services/joinServices'
 import { useGraphOptions } from '../hooks/useGraphOptions'
+import { useVisibleModels } from '../hooks/useVisibleModels'
 
 const MATCHES = Object.keys(MATCH_RULES) as MatchRule[]
 const OPTIONS = Object.keys(JOIN_OPTIONS) as JoinOption[]
@@ -26,7 +26,7 @@ const Count: React.FC<{ value: number }> = ({ value }) => (
 /** Mounted only while the menu is open, since it joins the models again for every choice. */
 const JoinOptionsForm: React.FC = () => {
   const { layout, joinRule, setMatch, toggleJoinOption, setJoinRule } = useGraphOptions()
-  const { models } = useLoadedModels()
+  const { visibleModels: models } = useVisibleModels()
   const { match, options } = joinRule
 
   const counts = useMemo(() => {
