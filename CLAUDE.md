@@ -31,7 +31,7 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
 - `src/app/` — store (`store/store.ts`, `store/apiService.ts`), typed hooks (`hooks.ts`), layout, and the page (`MultiGocamEditor.tsx`).
 - `src/features/` — self-contained feature modules (components, hooks, models, services, slices):
   - `auth/` — Barista token (`?barista_token=`, then localStorage) and user info
-  - `gocam/` — open models (`?ids=`), reading them from Barista, the parser from Minerva JSON to activities, and joining activities across models (`joinServices.ts`). `chemicalLinks.ts` and `nearMisses.ts` work out links that are in no model. `noctuaSocket.ts` hears about changes made elsewhere
+  - `gocam/` — open models (`?ids=`), reading them from Barista, the parser from Minerva JSON to activities, and joining activities across models (`joinServices.ts`). `chemicalLinks.ts`, `proteinLinks.ts` and `nearMisses.ts` work out links that are in no model. `noctuaSocket.ts` hears about changes made elsewhere
   - `editing/` — dialogs that change units and relations. A form edits a draft; `operations.ts` turns the differences into Minerva requests; `saveApiSlice.ts` saves one model and undoes a failed save with `reset`. `bulkPlan.ts` is the same change in many models
   - `pathway/` — the JointJS canvas (`@joint/core` 4, laid out with `dagre`), its toolbar and side panel. Join options and layout live in the page address (`?match=`, `?join=`, `?layout=`), the rest of the view in `viewSlice.ts`
   - `search/` — ontology term search (GOlr, read as JSONP)

@@ -45,7 +45,7 @@ through the synapse._
 ## Rules the curator settled
 
 These took weeks of trial on real models and are the hardest part to recreate. They should go into
-the spec as they are, unless curators change them.
+the spec as they are, unless curators change them. Rule 4 has been changed.
 
 1. **Same BP means the same term and the same parents above it.** A calcium response that is part of
    visual perception does not join one that is part of photoresponse recovery. The same goes for CC.
@@ -54,7 +54,9 @@ the spec as they are, unless curators change them.
    retinal bipolar cell" gets its own box, separate from rod bipolar cells.
 4. **Extracellular molecules do not join across models.** Glutamate released at one synapse is not
    the glutamate received at another. Exception: they join when both models share the unit the
-   molecule acts on and there is exactly one match.
+   molecule acts on and there is exactly one match. **No longer followed:** other curators said on
+   24 December 2026 that they do join, because a GO-CAM describes pools of molecules. This rule was
+   added to the prototype on 26 November 2026 (`ids.html`).
 5. **Isoforms are not folded together.** `Q14028` and `Q14028-1` stay separate and are reported.
 6. **Molecules inside the cell go on the opposite side** of a unit from those outside it.
 7. **Production first,** and development models are labeled.

@@ -27,9 +27,9 @@ They say _bridge_, _merge_ and _near-miss_ for what is called a _shared box_, _j
 | So can anatomy, happens during, inputs, outputs, and the same neighboring units  | Done. For neighbors, the units downstream                |
 | All copies of a unit in one model go in the shared box. "May be revisited"       | Done. Each copy can be edited on its own                 |
 | A chemical links two models: output of one, input of the other, same location    | Done. Used also means activating or inhibiting           |
-| Common chemicals such as water and ATP make no links                             | Done, with the 16 IDs below                              |
+| Common chemicals such as water and ATP make no links                             | Done, with the currency chemicals of the GO wiki         |
 | One host species per set. Orthologs never join                                   | Done. A set of several species is allowed, with a notice |
-| A pathogen model links to a host model where its protein is an input             | Not yet: there is no example                             |
+| A pathogen model links to a host model where its protein is an input             | Not yet: the curators will make rules for it (#20)       |
 | Development, review and production models, each with a badge                     | Done                                                     |
 | Everything is shown at first, with options to hide units and models with no link | Done. A model can also be hidden by hand                 |
 | A Noctua workbench that reads from the Noctua it runs in                         | Done                                                     |
@@ -98,19 +98,19 @@ and that changes the answer:
 | Three example | None                                        | Calcium in the cytosol                                        |
 | 41 vision     | Calcium in the cytosol and outside the cell | Also cGMP in the cytosol, and glutamate in the synaptic cleft |
 
-**Best guess for now: they count,** as in the prototype. Curators have not confirmed it.
+**They count.** The curators confirmed it on 24 December 2026.
 
-The last link in the table goes against a rule from the curator prototype: glutamate released at one synapse is not the
-glutamate received at another (rule 4 in [prototype-review.md](prototype-review.md)). The specs don't
-mention it.
+The last link in the table went against a rule from the first curator prototype: glutamate released at one synapse is
+not the glutamate received at another (rule 4 in [prototype-review.md](prototype-review.md)). The curators don't hold
+to it. A GO-CAM describes pools of molecules, so what floats outside the cell is there for any receptor. Chemicals
+outside the cell link models like others.
 
-The prototype ignores 16 IDs: water, H⁺, ATP, ADP, phosphate, diphosphate, NAD(H), NADP(H), CO₂ and O₂. Its
-code calls the list provisional.
+The prototype ignores 16 IDs: water, H⁺, ATP, ADP, phosphate, diphosphate, NAD(H), NADP(H), CO₂ and O₂. The app
+ignores the [currency chemicals](https://wiki.geneontology.org/Currency_chemicals) of the GO wiki, which are those and
+AMP, GMP, GDP, GTP, FAD, FADH₂ and coenzyme A. The wiki gives the form of each at pH 7.3. Models also use other forms,
+and those are ignored too. All IDs are in `src/features/gocam/data/currencyChemicals.ts`.
 
-    CHEBI:15377 CHEBI:15378 CHEBI:30616 CHEBI:15422 CHEBI:456216 CHEBI:16761 CHEBI:43474 CHEBI:18367
-    CHEBI:33019 CHEBI:29888 CHEBI:57540 CHEBI:57945 CHEBI:58349 CHEBI:57783 CHEBI:16526 CHEBI:15379
-
-Calcium is not in it, which is right for these models. The list in `gocam-mega-editor` does have calcium.
+Calcium is not on it, which is right for these models, and neither is sodium. The list in `gocam-mega-editor` does have calcium.
 
 ## What editing adds
 
@@ -123,21 +123,36 @@ Calcium is not in it, which is right for these models. The list in `gocam-mega-e
 - **The merged file is for reading only** and must not be offered as something to load into Noctua. It is JSON
   with a form of its own, not the YAML of GO-CAM models the specs suggest, so it can't be taken for a model.
 
+## What the curators answered
+
+On 24 December 2026.
+
+| Question                                                                                 | Answer                                                                                        | In the app                                          |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| Does a chemical that activates or inhibits a unit count as used by it?                   | Yes                                                                                           | As it was                                           |
+| Can chemicals outside the cell link models, such as glutamate in the synaptic cleft?     | Yes. A GO-CAM describes pools of molecules, not single ones                                   | Changed (#18)                                       |
+| Must two complexes have the same parts, or only the same complex term?                   | The term is enough, but never across species. A stricter option can come later                | As it was. "Same complex components" is that option |
+| Which common chemicals never link models?                                                | The currency chemicals of the GO wiki, and other forms of them that are in models. Not sodium | Changed (#18)                                       |
+| Does a protein active in one model and an input in another link them within one species? | Yes, for example a kinase and its target                                                      | New (#19)                                           |
+| What links a host to a pathogen?                                                         | Rules come later                                                                              | Nothing yet (#20)                                   |
+
 ## Still open
 
-To ask curators. Until they answer, the guess is what gets built.
-
-| Question                                                                                 | Guess                                                                       |
-| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| Does a chemical that activates or inhibits a unit count as used by it?                   | Yes                                                                         |
-| Can chemicals outside the cell link models, such as glutamate in the synaptic cleft?     | No, following the earlier curator rule                                      |
-| Must two complexes have the same parts, or only the same complex term?                   | Only the term, with a mark when parts differ                                |
-| Which common chemicals never link models?                                                | The 16 IDs above                                                            |
-| With "Same inputs" or "Same outputs", must the chemical also be in the same place?       | No, only the same chemical, since the spec asks for the place only in links |
-| Does a protein active in one model and an input in another link them within one species? | No, only host and pathogen. It would link 20 proteins in the vision models  |
+| Question                                                                                                                                                                                       | Guess, which is what is built                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| With "Same inputs" or "Same outputs", must the chemical also be in the same place?                                                                                                             | No, only the same chemical, since the spec asks for the place only in links |
+| IGF1 is "hormone activity" in two of the signaling models and "growth factor activity" in a third, so it is two boxes. HTR4 is two boxes in the gut models for the same reason. Is that right? | Yes, since the functions differ                                             |
+| Are the shared units below the ones to expect?                                                                                                                                                 | Yes                                                                         |
 
 ## Models to check against
 
-The tasks ask curators for three to five sets with known answers: a signaling hub, a metabolic set, a host
-and a pathogen, and a model with a unit twice. Only the rod cell set exists so far. For the last kind, use
-`6ab067da00008260` or `6aff774700002117`, which have GNB5 twice.
+From the curators, on 24 December 2026. They came without the units to expect, so this is what the app finds.
+
+| Set                       | Models                                                                      | Shared units                                                       | Links                                                                                    |
+| ------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| Metabolism, fission yeast | `665912ed00000015` `6690711d00000331` `67f85f2b00003383` `663d668500000596` | isu1, jac1, sdh8                                                   | 8 proteins, such as the assembly factors of complex II to its subunits. Ubiquinol        |
+| Metabolism, sphingolipids | `685de18700001148` `685de18700004836`                                       | Serine palmitoyltransferase complex, KDSR, DEGS1, UGCG             | None                                                                                     |
+| Signaling                 | `6ab067da00014326` `6ab067da00014325` `66a3e0bb00001076` `66a3e0bb00001036` | IGF1R in all four. IGF1, IGFBP4, IGFBP5, PAPPA, PAPPA2, IRS1, IRS2 | IGFBP4 and IGFBP5 to the other IGF1                                                      |
+| Gut bacteria and human    | `62f58d8800002115` `666b894f00001546` `62f58d8800001738`                    | HTR4                                                               | None. Serotonin would link two, but one gives it no location. It is listed in the checks |
+
+For a model with a unit twice, use `6ab067da00008260` or `6aff774700002117`, which have GNB5 twice.
