@@ -7,6 +7,7 @@ export type UnitField =
   | 'components'
   | 'function'
   | 'process'
+  | 'during'
   | 'location'
   | 'cellType'
   | 'anatomy'
@@ -20,6 +21,7 @@ export const UNIT_FIELDS: Record<UnitField, string> = {
   components: 'Complex components',
   function: 'Function',
   process: 'Process',
+  during: 'Happens during',
   location: 'Location',
   cellType: 'Cell type',
   anatomy: 'Anatomy',
@@ -58,6 +60,8 @@ const getEdgeField = (edge: Edge, { uid, enabledBy }: Activity): UnitField => {
     if (edge.id === Relations.ENABLED_BY) return 'enabler'
     if (edge.id === Relations.HAS_INPUT) return 'inputs'
     if (edge.id === Relations.HAS_OUTPUT) return 'outputs'
+    // Before processes, because a phase is one in GO.
+    if (edge.id === Relations.HAPPENS_DURING) return 'during'
     if (isProcess(edge.target)) return 'process'
     if (isLocation(edge.target)) return 'location'
   }
@@ -78,6 +82,7 @@ export function getUnitFields(activity: Activity): Record<UnitField, FieldValue[
     // Noctua keeps the evidence for the function on the "enabled by" edge.
     function: [{ node: activity.rootNode, edge: enabledByEdge ?? null }],
     process: [],
+    during: [],
     location: [],
     cellType: [],
     anatomy: [],

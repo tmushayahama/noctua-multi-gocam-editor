@@ -24,7 +24,7 @@ They say _bridge_, _merge_ and _near-miss_ for what is called a _shared box_, _j
 | Units are the same when enabler and function are                                 | Done, as the default. Process alone can also be chosen            |
 | Terms must match exactly. Broader and narrower terms come later                  | Done                                                              |
 | Process, location and cell type can be required too                              | Done                                                              |
-| So can anatomy, happens during, inputs, outputs, and the same neighboring units  | Only inputs and outputs, together                                 |
+| So can anatomy, happens during, inputs, outputs, and the same neighboring units  | Done. For neighbors, the units downstream                         |
 | All copies of a unit in one model go in the shared box. "May be revisited"       | Done. Each copy can be edited on its own                          |
 | A chemical links two models: output of one, input of the other, same location    | Not yet                                                           |
 | Common chemicals such as water and ATP make no links                             | Not yet                                                           |
@@ -63,6 +63,8 @@ Run on 23 December with its three models, 12 units in all:
 | … + process, location, happens during, inputs and outputs, called PomBase-like | 11    | 1      | 1              |
 
 The shared units are RHO and the CNG channel complex. This app draws the same 10 boxes and 2 shared ones.
+Only outputs differ: the prototype also compares where a chemical is, and this app does not. That is why
+PomBase-like gives 11 boxes there and 10 here.
 
 **Worth taking**
 
@@ -124,13 +126,14 @@ Calcium is not in it, which is right for these models. The list in `gocam-mega-e
 
 To ask curators. Until they answer, the guess is what gets built.
 
-| Question                                                                                 | Guess                                                                      |
-| ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Does a chemical that activates or inhibits a unit count as used by it?                   | Yes                                                                        |
-| Can chemicals outside the cell link models, such as glutamate in the synaptic cleft?     | No, following the earlier curator rule                                     |
-| Must two complexes have the same parts, or only the same complex term?                   | Only the term, with a mark when parts differ                               |
-| Which common chemicals never link models?                                                | The 16 IDs above                                                           |
-| Does a protein active in one model and an input in another link them within one species? | No, only host and pathogen. It would link 20 proteins in the vision models |
+| Question                                                                                 | Guess                                                                       |
+| ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Does a chemical that activates or inhibits a unit count as used by it?                   | Yes                                                                         |
+| Can chemicals outside the cell link models, such as glutamate in the synaptic cleft?     | No, following the earlier curator rule                                      |
+| Must two complexes have the same parts, or only the same complex term?                   | Only the term, with a mark when parts differ                                |
+| Which common chemicals never link models?                                                | The 16 IDs above                                                            |
+| With "Same inputs" or "Same outputs", must the chemical also be in the same place?       | No, only the same chemical, since the spec asks for the place only in links |
+| Does a protein active in one model and an input in another link them within one species? | No, only host and pathogen. It would link 20 proteins in the vision models  |
 
 ## Models to check against
 

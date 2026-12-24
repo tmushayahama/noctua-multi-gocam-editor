@@ -4,7 +4,7 @@ import type { JoinRule } from '../models/joinOptions'
 import { JOIN_OPTIONS, MATCH_FIELDS } from '../models/joinOptions'
 import { getCopyCount, getModelIds } from './copies'
 import type { JoinedActivity, JoinedGraph } from './joinServices'
-import { getBoxLabel, getMatchKey, getSpeciesKey } from './joinServices'
+import { getBoxLabel, getMatchKey, getOptionKey, getSpeciesKey } from './joinServices'
 import type { UnitField } from './unitFields'
 import { getFieldKey, getTermKey, UNIT_FIELDS } from './unitFields'
 
@@ -57,13 +57,11 @@ const getApartReasons = (
         keys.includes('') && `${UNIT_FIELDS[field]} missing`,
       ]
     }),
-    ...options.map(option => {
-      const { fields, reason } = JOIN_OPTIONS[option]
-      const hasDifference = fields.some(
-        field => new Set(units.map(unit => getFieldKey(unit, field))).size > 1
-      )
-      return hasDifference && reason
-    }),
+    ...options.map(
+      option =>
+        new Set(units.map(unit => getOptionKey(unit, option, models))).size > 1 &&
+        JOIN_OPTIONS[option].reason
+    ),
   ].filter(reason => typeof reason === 'string')
   // Nothing else differs, so a model has it with two functions, which the match leaves out.
   return reasons.length > 0 ? reasons : [COPIES_REASON]
