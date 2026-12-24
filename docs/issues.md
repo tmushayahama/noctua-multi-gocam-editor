@@ -6,7 +6,7 @@ next to the title here, e.g. `(#3)`, and use it in the OpenSpec proposal.
 
 **Status (2026-12-23):** everything down to "Dependencies" is built. It was merged in #10, except "Open
 together", which waits in the landing page repository. The issues after it come from the GO-CAM Collator
-specs. "Species and copies", "More to match on" and "Model boxes" are built, and the others are not started.
+specs. "Pathogens" waits for examples, "Export" is next, and the others are built.
 
 **Words used**
 
@@ -217,12 +217,12 @@ Part of this belongs in the `noctua-landing-page` repository.
 
 # Chemical links: show what one model makes and another uses
 
-- [ ] Link two models when a chemical is an output in one and is used in the other, at the same location.
+- [x] Link two models when a chemical is an output in one and is used in the other, at the same location.
       Used means it is an input, activator or inhibitor
-- [ ] Ignore common chemicals such as water and ATP
-- [ ] Draw the links differently from relations, with no Edit or Delete, since they are in no model
-- [ ] Let the curator turn them off
-- [ ] List a chemical as a check when its location is missing on one side
+- [x] Ignore common chemicals such as water and ATP
+- [x] Draw the links differently from relations, with no Edit or Delete, since they are in no model
+- [x] Let the curator turn them off
+- [x] List a chemical as a check when its location is missing on one side
 
 **To confirm with curators:** counting activators and inhibitors is a best guess. The Collator specs say
 input only, but then the three example models have no link.
@@ -233,12 +233,12 @@ So is leaving out chemicals outside the cell, such as glutamate in the synaptic 
 
 # Near-misses: show on the graph what almost joined
 
-- [ ] A dashed line between boxes with the same enabler and function that an option keeps apart, with
+- [x] A dashed line between boxes with the same enabler and function that an option keeps apart, with
       what differs
-- [ ] "Treat as same" and "Split this box", worded so it is clear that only the drawing changes
-- [ ] Offer "Change a term" next to them, for a difference that is a mistake
-- [ ] In the details, mark whether a difference keeps units apart or is ignored by the rule
-- [ ] List obsolete terms in the checks
+- [x] "Treat as same" and "Split this box", worded so it is clear that only the drawing changes
+- [x] Offer "Change a term" next to them, for a difference that is a mistake
+- [x] In the details, mark whether a difference keeps units apart or is ignored by the rule
+- [x] List obsolete terms in the checks
 
 ---
 
@@ -252,7 +252,9 @@ So is leaving out chemicals outside the cell, such as glutamate in the synaptic 
 
 # Pathogens: link a pathogen model to its host
 
-Waits for an example set from curators.
+Waits for an example set from curators. The copy of the Noctua models used here has five with SARS-CoV-2
+proteins, and all five give human as their only species. So none is a pathogen model, and the species of a
+model may not be enough to recognize one.
 
 - [ ] Link a pathogen's protein, active in its own model, to the unit in the host model it is an input of
 - [ ] Say so when a pathogen model has no link to the open host models

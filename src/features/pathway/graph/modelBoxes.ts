@@ -10,6 +10,9 @@ export interface DrawnModel {
   index: number
 }
 
+/** A box, or something else that models share. */
+type Shareable = Pick<JoinedActivity, 'activities'>
+
 /** The model a box is only in, or null when models share it. */
 export const getHome = ({ activities }: JoinedActivity) => {
   const modelIds = getModelIds(activities)
@@ -25,7 +28,7 @@ export const getHomes = (boxes: Iterable<JoinedActivity>) =>
   )
 
 /** The models from left to right, starting in the middle with the one that shares the most. */
-export function orderModels(modelIds: string[], boxes: JoinedActivity[]): string[] {
+export function orderModels(modelIds: string[], boxes: Shareable[]): string[] {
   const shared = boxes
     .map(({ activities }) => getModelIds(activities))
     .filter(ids => ids.length > 1)
@@ -49,7 +52,7 @@ export function orderModels(modelIds: string[], boxes: JoinedActivity[]): string
 }
 
 /** The model a shared box is drawn to the right of, which is left of at least one other. */
-export const getGapIndex = ({ activities }: JoinedActivity, ordered: string[]) => {
+export const getGapIndex = ({ activities }: Shareable, ordered: string[]) => {
   const indexes = getModelIds(activities)
     .map(id => ordered.indexOf(id))
     .sort((a, b) => a - b)

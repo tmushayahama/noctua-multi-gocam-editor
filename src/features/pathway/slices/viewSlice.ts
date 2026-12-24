@@ -1,18 +1,22 @@
 import type { PayloadAction } from '@reduxjs/toolkit'
 import { createSlice } from '@reduxjs/toolkit'
+import type { JoinExceptions } from '@/features/gocam/models/joinOptions'
 import type { ColorBy } from '../graph/camCanvas'
 
 export type SidePanelTab = 'details' | 'checks'
 
 interface ViewState {
-  /** Boxes, by a unit in them, or an arrow. */
+  /** Boxes, by a unit in them, or an arrow or chemical link. */
   selectedUids: string[]
   colorBy: ColorBy
   highlightedModelId: string | null
   sharedOnly: boolean
+  showsChemicalLinks: boolean
+  showsNearMisses: boolean
+  exceptions: JoinExceptions
   /** Hidden by the curator, one by one. */
   hiddenModelIds: string[]
-  /** Leaves out models that share no box with another. */
+  /** Leaves out models without a shared box or chemical link. */
   hidesUnlinked: boolean
   tab: SidePanelTab
 }
@@ -22,6 +26,9 @@ const initialState: ViewState = {
   colorBy: 'default',
   highlightedModelId: null,
   sharedOnly: false,
+  showsChemicalLinks: true,
+  showsNearMisses: true,
+  exceptions: { joined: [], split: [] },
   hiddenModelIds: [],
   hidesUnlinked: false,
   tab: 'details',
@@ -43,6 +50,26 @@ export const viewSlice = createSlice({
     },
     setSharedOnly: (state, action: PayloadAction<boolean>) => {
       state.sharedOnly = action.payload
+    },
+    setShowsChemicalLinks: (state, action: PayloadAction<boolean>) => {
+      state.showsChemicalLinks = action.payload
+    },
+    setShowsNearMisses: (state, action: PayloadAction<boolean>) => {
+      state.showsNearMisses = action.payload
+    },
+    /** Draw these units as one box. */
+    treatAsSame: (state, action: PayloadAction<string[]>) => {
+      state.exceptions.joined.push(action.payload)
+    },
+    /** Draw the units of a box apart, by model, or as they were before they were joined by hand. */
+    splitBox: (state, action: PayloadAction<string[]>) => {
+      const { joined, split } = state.exceptions
+      const kept = joined.filter(uids => !uids.some(uid => action.payload.includes(uid)))
+      if (kept.length < joined.length) state.exceptions.joined = kept
+      else split.push(...action.payload)
+    },
+    clearExceptions: state => {
+      state.exceptions = initialState.exceptions
     },
     toggleHiddenModel: (state, action: PayloadAction<string>) => {
       const modelId = action.payload
@@ -69,6 +96,9 @@ export const viewSlice = createSlice({
     selectColorBy: state => state.colorBy,
     selectHighlightedModelId: state => state.highlightedModelId,
     selectSharedOnly: state => state.sharedOnly,
+    selectShowsChemicalLinks: state => state.showsChemicalLinks,
+    selectShowsNearMisses: state => state.showsNearMisses,
+    selectExceptions: state => state.exceptions,
     selectHiddenModelIds: state => state.hiddenModelIds,
     selectHidesUnlinked: state => state.hidesUnlinked,
     selectTab: state => state.tab,
@@ -80,6 +110,11 @@ export const {
   setColorBy,
   toggleHighlightedModel,
   setSharedOnly,
+  setShowsChemicalLinks,
+  setShowsNearMisses,
+  treatAsSame,
+  splitBox,
+  clearExceptions,
   toggleHiddenModel,
   setHidesUnlinked,
   forgetModel,
@@ -90,6 +125,9 @@ export const {
   selectColorBy,
   selectHighlightedModelId,
   selectSharedOnly,
+  selectShowsChemicalLinks,
+  selectShowsNearMisses,
+  selectExceptions,
   selectHiddenModelIds,
   selectHidesUnlinked,
   selectTab,

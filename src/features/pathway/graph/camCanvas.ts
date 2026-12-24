@@ -6,13 +6,18 @@ import type {
   JoinedEdge,
   JoinedGraph,
 } from '@/features/gocam/services/joinServices'
+import type { ChemicalLink } from '@/features/gocam/services/chemicalLinks'
+import { getLinkedMolecules } from '@/features/gocam/services/chemicalLinks'
 import { getCountLabel, getModelIds } from '@/features/gocam/services/copies'
 import { findBoxes, getBoxLabel, getBoxRows } from '@/features/gocam/services/joinServices'
+import type { NearMiss } from '@/features/gocam/services/nearMisses'
 import { getCellTypeLabel, getTermLabel, isLocation } from '@/features/gocam/services/unitFields'
 import { getCellPlaces } from './cellGroups'
 import {
+  CHEMICAL_LINK_COLOR,
   getModelColor,
   MOLECULE_COLOR,
+  NEAR_MISS_COLOR,
   NO_CELL_COLOR,
   SELECTED_COLOR,
   SHARED_COLOR,
@@ -27,6 +32,8 @@ import { getGapIndex, getHome, getHomes, orderModels } from './modelBoxes'
 import {
   CellBox,
   cellNamespace,
+  ChemicalNode,
+  DashedLink,
   MODEL_TITLE,
   NodeCellList,
   NodeCellMolecule,
@@ -43,6 +50,12 @@ const FADED = 0.15
 
 export type GraphLayout = 'flow' | 'cells' | 'models'
 export type ColorBy = 'default' | 'shared' | 'model'
+
+/** The joined models, with what the app works out about them. */
+export interface DrawnGraph extends JoinedGraph {
+  chemicalLinks: ChemicalLink[]
+  nearMisses: NearMiss[]
+}
 
 export interface GraphStyle {
   selectedUids: string[]
@@ -79,6 +92,32 @@ const createLink = (edge: JoinedEdge, moleculeUids: Set<string>): NodeLink =>
     ? NodeLink.create(edge, 'input of', edge.targetId, edge.sourceId)
     : NodeLink.create(edge, edge.label, edge.sourceId, edge.targetId)
 
+/** From each circle that has the chemical to the link, or the other way when it is only used there. */
+const createChemicalLines = ({ uid, made, used }: ChemicalLink) => {
+  const madeUids = new Set(made.map(({ boxUid }) => boxUid))
+  const usedUids = new Set(used.map(({ boxUid }) => boxUid))
+  return [...new Set([...madeUids, ...usedUids])].map(boxUid => {
+    const isMade = madeUids.has(boxUid)
+    return DashedLink.create({
+      uid: `${uid} ${boxUid}`,
+      sourceId: isMade ? boxUid : uid,
+      targetId: isMade ? uid : boxUid,
+      color: CHEMICAL_LINK_COLOR,
+      hasSourceArrow: isMade && usedUids.has(boxUid),
+      hasTargetArrow: true,
+    })
+  })
+}
+
+const createNearMissLine = ({ uid, boxUids: [sourceId, targetId], reasons }: NearMiss) =>
+  DashedLink.create({
+    uid,
+    sourceId,
+    targetId,
+    color: NEAR_MISS_COLOR,
+    label: reasons.join(', '),
+  })
+
 /** One color, or a stripe for each. */
 const getFill = (colors: string[]) =>
   colors.length === 1
@@ -93,13 +132,16 @@ const getFill = (colors: string[]) =>
 
 /** The JointJS side of the canvas. Shows a joined graph and handles moving around in it. */
 export class CamCanvas {
-  /** Called with what is selected from now on: boxes, by their first unit, or one arrow. */
+  /** Called with what is selected: boxes, by their first unit, or one arrow or chemical link. */
   onSelect: (uids: string[]) => void = () => {}
 
   private graph = new dia.Graph({}, { cellNamespace })
   private paper: dia.Paper
   private boxes = new Map<string, JoinedActivity>()
   private edges = new Map<string, JoinedEdge>()
+  private chemicalLinks: ChemicalLink[] = []
+  /** The two boxes a line is between, or the chemical link it belongs to, by the ID of the line. */
+  private dashedLines = new Map<dia.Cell.ID, string[]>()
   private selectedUids: string[] = []
   private layout: GraphLayout = 'flow'
   /** How everything is stacked: cell boxes, organelle boxes, arrows, then units and molecules. */
@@ -144,7 +186,7 @@ export class CamCanvas {
 
   /** `isUpdate` is for a change in the models: what is still there stays where it is. */
   draw(
-    { activities, edges }: JoinedGraph,
+    { activities, edges, chemicalLinks, nearMisses }: DrawnGraph,
     layout: GraphLayout,
     models: DrawnModel[],
     isUpdate = false
@@ -156,23 +198,38 @@ export class CamCanvas {
     this.layout = layout
     this.boxes = new Map(activities.map(box => [box.uid, box]))
     this.edges = new Map(edges.map(edge => [edge.uid, edge]))
+    this.chemicalLinks = chemicalLinks
     const moleculeUids = new Set(
       activities.filter(({ type }) => type === ActivityType.MOLECULE).map(({ uid }) => uid)
     )
     const elements = activities.map(box => createElement(box, layout === 'models' ? models : []))
-    const links = edges.map(edge => createLink(edge, moleculeUids))
+    const chemicalNodes = chemicalLinks.map(({ uid, chemical, location }): LayoutNode => ({
+      element: ChemicalNode.create(uid, getTermLabel(chemical), getTermLabel(location)),
+    }))
+    const chemicalLines = chemicalLinks.map(createChemicalLines)
+    const nearMissLines = nearMisses.map(createNearMissLine)
+    this.dashedLines = new Map([
+      ...chemicalLinks.flatMap(({ uid }, index) =>
+        chemicalLines[index].map(({ id }): [dia.Cell.ID, string[]] => [id, [uid]])
+      ),
+      ...nearMisses.map(({ uid, boxUids }): [dia.Cell.ID, string[]] => [uid, boxUids]),
+    ])
+    // Near-misses don't count for the layout, so showing them moves nothing.
+    const links = [...edges.map(edge => createLink(edge, moleculeUids)), ...chemicalLines.flat()]
 
-    const columns = layout === 'models' ? this.groupByModel(elements, activities, models) : null
+    const columns =
+      layout === 'models' ? this.groupByModel(elements, chemicalNodes, activities, models) : null
     const nodes: LayoutNode[] =
       columns?.flat() ??
       (layout === 'cells'
         ? this.groupByCell(elements, activities, edges)
-        : elements.map(element => ({ element })))
+        : elements.map(element => ({ element }))
+      ).concat(chemicalNodes)
     const flatten = (node: LayoutNode): dia.Element[] => [
       node.element,
       ...(node.children ?? []).flatMap(flatten),
     ]
-    this.graph.resetCells([...nodes.flatMap(flatten), ...links])
+    this.graph.resetCells([...nodes.flatMap(flatten), ...links, ...nearMissLines])
     this.stacking = new Map(this.graph.getCells().map(cell => [cell.id, cell.z()]))
     if (columns) arrangeColumns(columns, links)
     else arrange(nodes, links)
@@ -230,6 +287,18 @@ export class CamCanvas {
       link.attr('root/opacity', isFaded(edges) ? FADED : 1)
       link.setSelected(selectedUids.includes(uid))
     }
+    for (const link of this.chemicalLinks) {
+      const node = this.graph.getCell(link.uid) as ChemicalNode
+      node.attr('root/opacity', isFaded(getLinkedMolecules(link)) ? FADED : 1)
+      node.setSelected(selectedUids.includes(link.uid))
+    }
+    for (const line of this.graph.getLinks()) {
+      if (!(line instanceof DashedLink)) continue
+      const ends = [line.source().id, line.target().id].flatMap(
+        id => this.boxes.get(String(id))?.activities ?? []
+      )
+      line.attr('root/opacity', isFaded(ends) ? FADED : 1)
+    }
   }
 
   fit() {
@@ -267,9 +336,12 @@ export class CamCanvas {
     )
     const areas = [...this.boxes.keys()].map(uid => this.graph.getCell(uid).getBBox())
     const positions = new Map<string, dia.Point>()
-    // The box of a model can be empty, and then nothing inside says where it was.
+    // The box of a model can be empty, and then nothing inside says where it was. A chemical link has
+    // no units.
     for (const element of this.graph.getElements()) {
-      if (element instanceof CellBox) positions.set(String(element.id), element.position())
+      if (element instanceof CellBox || element instanceof ChemicalNode) {
+        positions.set(String(element.id), element.position())
+      }
     }
     const takenUids = new Set<string>()
     // A box that keeps its name comes first, because units that leave it are placed next to it.
@@ -340,12 +412,14 @@ export class CamCanvas {
   /** Columns from left to right: a model, then what it shares with models further on, and so on. */
   private groupByModel(
     elements: dia.Element[],
+    chemicalNodes: LayoutNode[],
     activities: JoinedActivity[],
     models: DrawnModel[]
   ): LayoutNode[][] {
+    const chemicals = this.chemicalLinks.map(link => ({ activities: getLinkedMolecules(link) }))
     const ordered = orderModels(
       models.map(({ id }) => id),
-      activities
+      [...activities, ...chemicals]
     )
     const columns = ordered.map((modelId, index): [LayoutNode[], LayoutNode[]] => {
       const own: LayoutNode[] = []
@@ -356,6 +430,11 @@ export class CamCanvas {
         if (!home && getGapIndex(box, ordered) === index)
           shared.push({ element: elements[position] })
       })
+      shared.push(
+        ...chemicalNodes.filter(
+          (_node, position) => getGapIndex(chemicals[position], ordered) === index
+        )
+      )
       const element = CellBox.createForModel(models.find(({ id }) => id === modelId)!)
       return [[{ element, children: own, frame: MODEL_TITLE }], shared]
     })
@@ -441,13 +520,15 @@ export class CamCanvas {
   private listenForSelecting() {
     this.paper.on('element:pointerclick', ({ model }: dia.ElementView, event: dia.Event) => {
       const uid = String(model.id)
+      if (model instanceof ChemicalNode) return this.onSelect([uid])
       if (!this.boxes.has(uid)) return
       if (!event.shiftKey) return this.onSelect([uid])
       const others = this.getSelectedBoxes().filter(other => other !== uid)
       this.onSelect(this.selectedUids.includes(uid) ? others : [...others, uid])
     })
     this.paper.on('link:pointerclick', ({ model }: dia.LinkView) => {
-      this.onSelect([this.edges.get(String(model.id))!.edges[0].uid])
+      const edge = this.edges.get(String(model.id))?.edges[0]
+      this.onSelect(edge ? [edge.uid] : (this.dashedLines.get(model.id) ?? []))
     })
     this.paper.on('blank:pointerclick', (event: dia.Event) => {
       if (!event.shiftKey) this.onSelect([])

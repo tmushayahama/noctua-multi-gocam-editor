@@ -66,10 +66,21 @@ export const JOIN_OPTIONS: Record<JoinOption, JoinOptionInfo> = {
 
 export const isJoinOption = (name: string): name is JoinOption => Object.hasOwn(JOIN_OPTIONS, name)
 
+/** What the curator joined or split by hand, by the uid of the units. It only changes the drawing. */
+export interface JoinExceptions {
+  /** Units that share a box, in groups. */
+  joined: string[][]
+  /** Units that don't join those of other models. */
+  split: string[]
+}
+
 /** When units of different models are drawn as one box. */
 export interface JoinRule {
   match: MatchRule
   options: JoinOption[]
+  exceptions?: JoinExceptions
+  /** Units of different cell types never share a box, also not by hand. */
+  isPerCell?: boolean
 }
 
 /** Rules to choose in one click, in the order they are shown. */

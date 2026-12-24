@@ -1,8 +1,16 @@
 import { useMemo } from 'react'
 import { useAppSelector } from '@/app/hooks'
+import { getChemicalLinks, getLinkedMolecules } from '@/features/gocam/services/chemicalLinks'
 import { getModelIds } from '@/features/gocam/services/copies'
 import { getSharedGraph, joinModels } from '@/features/gocam/services/joinServices'
-import { selectHidesUnlinked, selectSharedOnly } from '../slices/viewSlice'
+import { getNearMisses } from '@/features/gocam/services/nearMisses'
+import type { DrawnGraph } from '../graph/camCanvas'
+import {
+  selectHidesUnlinked,
+  selectSharedOnly,
+  selectShowsChemicalLinks,
+  selectShowsNearMisses,
+} from '../slices/viewSlice'
 import { useGraphOptions } from './useGraphOptions'
 import { useVisibleModels } from './useVisibleModels'
 
@@ -12,12 +20,17 @@ export const useJoinedGraph = () => {
   const { joinRule, layout } = useGraphOptions()
   const sharedOnly = useAppSelector(selectSharedOnly)
   const hidesUnlinked = useAppSelector(selectHidesUnlinked)
+  const showsChemicalLinks = useAppSelector(selectShowsChemicalLinks)
+  const showsNearMisses = useAppSelector(selectShowsNearMisses)
 
   const unlinkedModelIds = useMemo(() => {
-    const shared = getSharedGraph(joinModels(visibleModels, joinRule)).activities
-    const linkedIds = getModelIds(shared.flatMap(box => box.activities))
+    const graph = joinModels(visibleModels, joinRule)
+    const linkedIds = getModelIds([
+      ...getSharedGraph(graph).activities.flatMap(box => box.activities),
+      ...(showsChemicalLinks ? getChemicalLinks(graph).flatMap(getLinkedMolecules) : []),
+    ])
     return visibleModels.map(({ id }) => id).filter(id => !linkedIds.includes(id))
-  }, [visibleModels, joinRule])
+  }, [visibleModels, joinRule, showsChemicalLinks])
   const drawnModels = useMemo(
     () =>
       hidesUnlinked
@@ -25,13 +38,27 @@ export const useJoinedGraph = () => {
         : visibleModels,
     [visibleModels, unlinkedModelIds, hidesUnlinked]
   )
-  const graph = useMemo(() => joinModels(drawnModels, joinRule), [drawnModels, joinRule])
-  const drawnGraph = useMemo(
-    () => (sharedOnly ? getSharedGraph(graph) : graph),
-    [graph, sharedOnly]
-  )
-  /** What the curator chose to see. Equal when only what is in the models changed. */
-  const viewKey = JSON.stringify([joinRule, layout, sharedOnly, drawnModels.map(({ id }) => id)])
+  const drawnGraph = useMemo((): DrawnGraph => {
+    const joined = joinModels(drawnModels, joinRule)
+    const graph = sharedOnly ? getSharedGraph(joined) : joined
+    return {
+      ...graph,
+      chemicalLinks: showsChemicalLinks ? getChemicalLinks(graph) : [],
+      nearMisses: showsNearMisses ? getNearMisses(graph, joinRule, drawnModels) : [],
+    }
+  }, [drawnModels, joinRule, sharedOnly, showsChemicalLinks, showsNearMisses])
+  /**
+   * What the curator chose to see. Equal when only what is in the models changed, or what was joined
+   * or split by hand, so the rest stays where it is.
+   */
+  const viewKey = JSON.stringify([
+    joinRule.match,
+    joinRule.options,
+    layout,
+    sharedOnly,
+    showsChemicalLinks,
+    drawnModels.map(({ id }) => id),
+  ])
   return {
     openModels,
     visibleModels,

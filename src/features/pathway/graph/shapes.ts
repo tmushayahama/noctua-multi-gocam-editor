@@ -1,6 +1,14 @@
 import { connectors, dia, g, shapes } from '@joint/core'
 import type { BoxRow, JoinedEdge } from '@/features/gocam/services/joinServices'
-import { getEdgeColor, getModelColor, MOLECULE_COLOR, UNIT_COLOR } from './colors'
+import type { EdgeColor } from './colors'
+import {
+  CHEMICAL_LINK_COLOR,
+  getEdgeColor,
+  getModelColor,
+  MOLECULE_COLOR,
+  SELECTED_COLOR,
+  UNIT_COLOR,
+} from './colors'
 import type { DrawnModel } from './modelBoxes'
 
 // The look of the unit box and the arrow comes from the Visual Pathway Editor.
@@ -11,6 +19,7 @@ const HEADER_HEIGHT = 32
 const ROW_HEIGHT = 35
 const FOOTER_HEIGHT = 22
 const MOLECULE_SIZE = 120
+const CHEMICAL_NODE_SIZE = { width: 160, height: 60 }
 const ROWS = 'rows'
 const DOTS = 'dots'
 const DOTS_PER_ROW = 12
@@ -223,6 +232,62 @@ export class NodeCellMolecule extends dia.Element {
   }
 }
 
+/** A chemical that links models. Dashed, because no model has it. */
+export class ChemicalNode extends dia.Element {
+  override defaults() {
+    return {
+      ...super.defaults,
+      type: 'noctua.ChemicalNode',
+      size: CHEMICAL_NODE_SIZE,
+      attrs: {
+        root: { cursor: 'move' },
+        body: {
+          width: 'calc(w)',
+          height: 'calc(h)',
+          rx: 30,
+          ry: 30,
+          fill: CHEMICAL_LINK_COLOR.fill,
+          strokeWidth: 2,
+          strokeDasharray: '6 4',
+        },
+        label: {
+          x: 'calc(w/2)',
+          y: 'calc(h/2)',
+          fontFamily: FONT_FAMILY,
+          fontSize: 12,
+          fill: CHEMICAL_LINK_COLOR.text,
+          textAnchor: 'middle',
+          textVerticalAnchor: 'middle',
+          textWrap: { width: '88%', height: '88%', ellipsis: true },
+        },
+        farLabel,
+      },
+    }
+  }
+
+  override preinitialize() {
+    this.markup = [
+      { tagName: 'rect', selector: 'body' },
+      { tagName: 'text', selector: 'label' },
+      { tagName: 'text', selector: 'farLabel' },
+    ]
+  }
+
+  static create(uid: string, chemical: string, location: string) {
+    const node = new ChemicalNode({ id: uid })
+    node.attr('label/text', `${chemical}\nin ${location}`)
+    node.attr('farLabel', getFarLabelAttrs(chemical, CHEMICAL_NODE_SIZE.width))
+    return node
+  }
+
+  setSelected(isSelected: boolean) {
+    this.attr('body', {
+      stroke: isSelected ? SELECTED_COLOR : CHEMICAL_LINK_COLOR.line,
+      strokeWidth: isSelected ? 5 : 2,
+    })
+  }
+}
+
 /** A cell type, an organelle inside one, or a model. Units and molecules are dragged in and out. */
 export class CellBox extends dia.Element {
   override defaults() {
@@ -279,6 +344,36 @@ export class CellBox extends dia.Element {
   }
 }
 
+/** The text on a line, in a small box. */
+const createLineLabel = (label: string, { line, text }: EdgeColor): dia.Link.Label => ({
+  markup: [
+    { tagName: 'rect', selector: 'labelBody' },
+    { tagName: 'text', selector: 'labelText' },
+  ],
+  attrs: {
+    labelText: {
+      text: label,
+      fill: text,
+      fontFamily: FONT_FAMILY,
+      fontSize: 8,
+      textAnchor: 'middle',
+      textVerticalAnchor: 'middle',
+    },
+    labelBody: {
+      ref: 'labelText',
+      x: 'calc(x-5)',
+      y: 'calc(y-5)',
+      width: 'calc(w+10)',
+      height: 'calc(h+10)',
+      fill: 'white',
+      stroke: line,
+      strokeWidth: 1,
+      rx: 5,
+      ry: 5,
+    },
+  },
+})
+
 /** A relation, colored by its effect. */
 export class NodeLink extends shapes.standard.Link {
   override defaults() {
@@ -310,34 +405,7 @@ export class NodeLink extends shapes.standard.Link {
       strokeWidth: 1,
       targetMarker: { type: 'path', stroke: line, fill: line, d: 'M 10 -5 0 0 10 5 Z' },
     })
-    link.appendLabel({
-      markup: [
-        { tagName: 'rect', selector: 'labelBody' },
-        { tagName: 'text', selector: 'labelText' },
-      ],
-      attrs: {
-        labelText: {
-          text: label,
-          fill: text,
-          fontFamily: FONT_FAMILY,
-          fontSize: 8,
-          textAnchor: 'middle',
-          textVerticalAnchor: 'middle',
-        },
-        labelBody: {
-          ref: 'labelText',
-          x: 'calc(x-5)',
-          y: 'calc(y-5)',
-          width: 'calc(w+10)',
-          height: 'calc(h+10)',
-          fill: 'white',
-          stroke: line,
-          strokeWidth: 1,
-          rx: 5,
-          ry: 5,
-        },
-      },
-    })
+    link.appendLabel(createLineLabel(label, { line, text }))
     return link
   }
 
@@ -348,8 +416,49 @@ export class NodeLink extends shapes.standard.Link {
   }
 }
 
+interface DashedLinkOptions {
+  uid: string
+  sourceId: string
+  targetId: string
+  color: EdgeColor
+  label?: string
+  hasSourceArrow?: boolean
+  hasTargetArrow?: boolean
+}
+
+/** A line for something that is not a relation in a model: a chemical link or a near-miss. */
+export class DashedLink extends shapes.standard.Link {
+  override defaults() {
+    return { ...super.defaults, type: 'noctua.DashedLink' }
+  }
+
+  static create({ uid, sourceId, targetId, color, label, ...arrows }: DashedLinkOptions) {
+    const link = new DashedLink({
+      id: uid,
+      source: { id: sourceId },
+      target: { id: targetId },
+      z: -1,
+    })
+    const getMarker = (isShown = false) => ({
+      type: 'path',
+      stroke: isShown ? color.line : 'none',
+      fill: isShown ? color.line : 'none',
+      d: 'M 10 -5 0 0 10 5 Z',
+    })
+    link.attr('line', {
+      stroke: color.line,
+      strokeWidth: 1.5,
+      strokeDasharray: '6 4',
+      sourceMarker: getMarker(arrows.hasSourceArrow),
+      targetMarker: getMarker(arrows.hasTargetArrow),
+    })
+    if (label) link.appendLabel(createLineLabel(label, color))
+    return link
+  }
+}
+
 /** Shapes by type name, for the graph and the paper. */
 export const cellNamespace = {
   ...shapes,
-  noctua: { NodeCellList, NodeCellMolecule, CellBox, NodeLink },
+  noctua: { NodeCellList, NodeCellMolecule, ChemicalNode, CellBox, NodeLink, DashedLink },
 }

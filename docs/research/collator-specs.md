@@ -26,8 +26,8 @@ They say _bridge_, _merge_ and _near-miss_ for what is called a _shared box_, _j
 | Process, location and cell type can be required too                              | Done                                                     |
 | So can anatomy, happens during, inputs, outputs, and the same neighboring units  | Done. For neighbors, the units downstream                |
 | All copies of a unit in one model go in the shared box. "May be revisited"       | Done. Each copy can be edited on its own                 |
-| A chemical links two models: output of one, input of the other, same location    | Not yet                                                  |
-| Common chemicals such as water and ATP make no links                             | Not yet                                                  |
+| A chemical links two models: output of one, input of the other, same location    | Done. Used also means activating or inhibiting           |
+| Common chemicals such as water and ATP make no links                             | Done, with the 16 IDs below                              |
 | One host species per set. Orthologs never join                                   | Done. A set of several species is allowed, with a notice |
 | A pathogen model links to a host model where its protein is an input             | Not yet: there is no example                             |
 | Development, review and production models, each with a badge                     | Done                                                     |

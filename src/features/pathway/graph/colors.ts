@@ -7,6 +7,10 @@ export const MOLECULE_COLOR = { fill: '#b2dfdb', stroke: '#80cbc4' }
 export const SHARED_COLOR = '#ffe082'
 export const SINGLE_COLOR = '#eeeeee'
 
+/** For what the app works out itself, and is not in a model. */
+export const CHEMICAL_LINK_COLOR = { line: '#7e57c2', text: '#4527a0', fill: '#ede7f6' }
+export const NEAR_MISS_COLOR = { line: '#f9a825', text: '#8d5a00' }
+
 export const SELECTED_COLOR = '#1e88e5'
 /** The outline of a unit without a cell type. */
 export const NO_CELL_COLOR = '#ef6c00'
@@ -15,7 +19,7 @@ export const NO_CELL_COLOR = '#ef6c00'
 export const getModelColor = (index: number, lightness = 78) =>
   `hsl(${Math.round(index * 137.5) % 360} 65% ${lightness}%)`
 
-interface EdgeColor {
+export interface EdgeColor {
   line: string
   text: string
 }

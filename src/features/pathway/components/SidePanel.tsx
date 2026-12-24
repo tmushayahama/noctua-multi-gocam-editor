@@ -5,17 +5,20 @@ import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { SelectionActions } from '@/features/editing/components/EditActions'
 import type { GraphModel } from '@/features/gocam/models/cam'
 import { getJoinChecks } from '@/features/gocam/services/joinChecks'
-import type { JoinedGraph } from '@/features/gocam/services/joinServices'
 import { findArrow, findBoxes, getBoxLabel } from '@/features/gocam/services/joinServices'
+import { getNearMiss } from '@/features/gocam/services/nearMisses'
+import type { DrawnGraph } from '../graph/camCanvas'
 import { useGraphOptions } from '../hooks/useGraphOptions'
 import type { SidePanelTab } from '../slices/viewSlice'
 import { selectSelectedUids, selectTab, setSelection, setTab } from '../slices/viewSlice'
 import ArrowDetails from './ArrowDetails'
 import BoxDetails from './BoxDetails'
 import ChecksPanel from './ChecksPanel'
+import ChemicalLinkDetails from './ChemicalLinkDetails'
+import NearMissDetails from './NearMissDetails'
 
 interface SidePanelProps {
-  graph: JoinedGraph
+  graph: DrawnGraph
   models: GraphModel[]
   onShow: (uids: string[]) => void
 }
@@ -28,6 +31,9 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
   // In the order they were selected, which is the direction of a new relation.
   const selected = [...new Set(selectedUids.flatMap(uid => findBoxes(graph, [uid])))]
   const arrow = findArrow(graph, selectedUids)
+  const chemicalLink = graph.chemicalLinks.find(({ uid }) => selectedUids.includes(uid))
+  const [first, second] = selected
+  const nearMiss = selected.length === 2 && getNearMiss(first, second, joinRule, models)
   const checks = useMemo(() => getJoinChecks(graph, joinRule, models), [graph, joinRule, models])
 
   return (
@@ -47,6 +53,8 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
           <ChecksPanel checks={checks} onShow={onShow} />
         ) : arrow && selected.length === 0 ? (
           <ArrowDetails arrow={arrow} graph={graph} models={models} />
+        ) : chemicalLink && selected.length === 0 ? (
+          <ChemicalLinkDetails link={chemicalLink} models={models} />
         ) : selected.length === 0 ? (
           <p className="text-sm text-gray-600">
             Click a box or an arrow to see the models behind it.
@@ -55,7 +63,14 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
           <div className="flex flex-col gap-3">
             <SelectionActions boxes={selected} />
             {selected.length === 1 ? (
-              <BoxDetails key={selected[0].uid} box={selected[0]} models={models} />
+              <BoxDetails key={first.uid} box={first} models={models} />
+            ) : nearMiss ? (
+              <NearMissDetails
+                boxes={[first, second]}
+                nearMiss={nearMiss}
+                rule={joinRule}
+                models={models}
+              />
             ) : (
               <section>
                 <h3 className="mb-1 text-sm font-bold">{selected.length} selected</h3>
