@@ -1,5 +1,5 @@
 import { Relations } from '@/@noctua.core/models/relations'
-import type { Activity, Edge, GraphModel } from '../models/cam'
+import type { Activity, Edge, GraphModel, Term } from '../models/cam'
 import { ActivityType } from '../models/cam'
 import type { JoinOption, JoinRule, MatchField, MatchRule } from '../models/joinOptions'
 import { JOIN_OPTIONS, MATCH_FIELDS, MATCH_RULES } from '../models/joinOptions'
@@ -47,13 +47,23 @@ export const getMatchKey = (activity: Activity, field: MatchField, match: MatchR
 }
 
 /**
- * The species of a unit whose enabler doesn't tell. Genes have an ID per species, but all species
- * share the GO term of a complex, and the few general terms for a protein.
+ * Genes have an ID per species, but all species share the GO term of a complex, and the few general
+ * terms for a protein.
  */
+export const isForAllSpecies = ({ id }: Term) => /^(GO|CHEBI|PR):/.test(id)
+
+export const getSpeciesIds = (modelId: string, models: GraphModel[]) =>
+  models.find(({ id }) => id === modelId)?.speciesIds ?? []
+
+/** The species of a unit whose enabler doesn't tell. */
 export const getSpeciesKey = ({ enabledBy, modelId }: Activity, models: GraphModel[]) =>
-  enabledBy && /^(GO|CHEBI|PR):/.test(enabledBy.id)
-    ? (models.find(({ id }) => id === modelId)?.speciesIds.join() ?? '')
-    : ''
+  enabledBy && isForAllSpecies(enabledBy) ? getSpeciesIds(modelId, models).join() : ''
+
+/** Whether two models have a species in common, or both give none. */
+export const shareSpecies = (a: string, b: string, models: GraphModel[]) => {
+  const [ids, otherIds] = [a, b].map(modelId => getSpeciesIds(modelId, models))
+  return ids.length + otherIds.length === 0 || ids.some(id => otherIds.includes(id))
+}
 
 /** The units it has a relation to, each by that relation, its enabler and its function. */
 const getDownstreamKey = ({ connections, modelId }: Activity, models: GraphModel[]) => {
@@ -187,7 +197,7 @@ export function joinModels(models: GraphModel[], rule: JoinRule): JoinedGraph {
       const locations = molecule.nodes.slice(1).map(getTermKey)
       const arrows = arrowsByMolecule.get(molecule.uid) ?? []
       if (!rule.options.includes('molecules') || locations.length === 0) return null
-      if (isOutsideCell(molecule) || arrows.length === 0) return null
+      if (arrows.length === 0) return null
       return [getTermKey(molecule.rootNode), ...locations, ...arrows.sort()].join('|')
     }
   )

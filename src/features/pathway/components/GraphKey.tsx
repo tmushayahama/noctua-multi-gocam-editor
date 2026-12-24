@@ -14,6 +14,7 @@ import {
   NEUTRAL_COLOR,
   NO_CELL_COLOR,
   POSITIVE_COLOR,
+  PROTEIN_LINK_COLOR,
   SHARED_COLOR,
   SINGLE_COLOR,
 } from '../graph/colors'
@@ -22,10 +23,12 @@ import {
   selectSharedOnly,
   selectShowsChemicalLinks,
   selectShowsNearMisses,
+  selectShowsProteinLinks,
   setColorBy,
   setSharedOnly,
   setShowsChemicalLinks,
   setShowsNearMisses,
+  setShowsProteinLinks,
 } from '../slices/viewSlice'
 
 /** Lower than this, the open key would leave too little room for the list of models. */
@@ -99,6 +102,7 @@ const GraphKey: React.FC = () => {
   const colorBy = useAppSelector(selectColorBy)
   const sharedOnly = useAppSelector(selectSharedOnly)
   const showsChemicalLinks = useAppSelector(selectShowsChemicalLinks)
+  const showsProteinLinks = useAppSelector(selectShowsProteinLinks)
   const showsNearMisses = useAppSelector(selectShowsNearMisses)
   const [isOpen, setIsOpen] = useState(() => window.innerHeight >= HIGH_PAGE)
 
@@ -161,6 +165,13 @@ const GraphKey: React.FC = () => {
               sample={<LineSample color={CHEMICAL_LINK_COLOR.line} isDashed end="arrow" />}
               isOn={showsChemicalLinks}
               onChange={isOn => dispatch(setShowsChemicalLinks(isOn))}
+            />
+            <Toggle
+              label="Protein links"
+              title="An input in one model and active in another"
+              sample={<LineSample color={PROTEIN_LINK_COLOR.line} isDashed end="arrow" />}
+              isOn={showsProteinLinks}
+              onChange={isOn => dispatch(setShowsProteinLinks(isOn))}
             />
             <Toggle
               label="Near-misses"

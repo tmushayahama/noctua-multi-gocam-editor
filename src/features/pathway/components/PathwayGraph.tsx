@@ -89,11 +89,11 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
   useEffect(() => {
     const boxUids = findBoxes(graph, selectedUids).map(({ uid }) => uid)
     const arrowUid = findArrow(graph, selectedUids)?.uid ?? []
-    const chemicalUids = graph.chemicalLinks
+    const linkUids = [...graph.chemicalLinks, ...graph.proteinLinks]
       .map(({ uid }) => uid)
       .filter(uid => selectedUids.includes(uid))
     canvasRef.current?.setStyle({
-      selectedUids: boxUids.concat(arrowUid, chemicalUids),
+      selectedUids: boxUids.concat(arrowUid, linkUids),
       colorBy,
       highlightedModelId,
       modelIds,

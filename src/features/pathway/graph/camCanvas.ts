@@ -8,6 +8,8 @@ import type {
 } from '@/features/gocam/services/joinServices'
 import type { ChemicalLink } from '@/features/gocam/services/chemicalLinks'
 import { getLinkedMolecules } from '@/features/gocam/services/chemicalLinks'
+import type { ProteinLink } from '@/features/gocam/services/proteinLinks'
+import { getLinkedUnits } from '@/features/gocam/services/proteinLinks'
 import { getCountLabel, getModelIds } from '@/features/gocam/services/copies'
 import { findBoxes, getBoxLabel, getBoxRows } from '@/features/gocam/services/joinServices'
 import type { NearMiss } from '@/features/gocam/services/nearMisses'
@@ -19,6 +21,7 @@ import {
   getModelBead,
   MOLECULE_COLOR,
   NEAR_MISS_COLOR,
+  PROTEIN_LINK_COLOR,
   NO_CELL_COLOR,
   SELECTED_COLOR,
   SHARED_COLOR,
@@ -57,6 +60,7 @@ export type ColorBy = 'default' | 'shared' | 'model'
 /** The joined models, with what the app works out about them. */
 export interface DrawnGraph extends JoinedGraph {
   chemicalLinks: ChemicalLink[]
+  proteinLinks: ProteinLink[]
   nearMisses: NearMiss[]
 }
 
@@ -108,6 +112,16 @@ const createChemicalLines = ({ uid, made, used }: ChemicalLink) => {
   })
 }
 
+const createProteinLine = ({ uid, boxUids: [sourceId, targetId] }: ProteinLink) =>
+  DashedLink.create({
+    uid,
+    sourceId,
+    targetId,
+    color: PROTEIN_LINK_COLOR,
+    label: 'has input',
+    hasTargetArrow: true,
+  })
+
 const createNearMissLine = ({ uid, boxUids: [sourceId, targetId], reasons }: NearMiss) =>
   DashedLink.create({
     uid,
@@ -131,7 +145,7 @@ const getFill = (colors: string[]) =>
 
 /** The JointJS side of the canvas. Shows a joined graph and handles moving around in it. */
 export class CamCanvas {
-  /** Called with what is selected: boxes, by their first unit, or one arrow or chemical link. */
+  /** Called with what is selected: boxes, by their first unit, or one arrow, chemical link or protein link. */
   onSelect: (uids: string[]) => void = () => {}
   /** Called with the zoom, where 1 is life-size. */
   onZoom: (scale: number) => void = () => {}
@@ -141,7 +155,7 @@ export class CamCanvas {
   private boxes = new Map<string, JoinedActivity>()
   private edges = new Map<string, JoinedEdge>()
   private chemicalLinks: ChemicalLink[] = []
-  /** The two boxes a line is between, or the chemical link it belongs to, by the ID of the line. */
+  /** The two boxes a line is between, or the link it stands for, by the ID of the line. */
   private dashedLines = new Map<dia.Cell.ID, string[]>()
   private selectedUids: string[] = []
   private layout: GraphLayout = 'flow'
@@ -199,7 +213,7 @@ export class CamCanvas {
 
   /** `isUpdate` is for a change in the models: what is still there stays where it is. */
   draw(
-    { activities, edges, chemicalLinks, nearMisses }: DrawnGraph,
+    { activities, edges, chemicalLinks, proteinLinks, nearMisses }: DrawnGraph,
     layout: GraphLayout,
     models: DrawnModel[],
     isUpdate = false
@@ -208,6 +222,10 @@ export class CamCanvas {
     // A unit that is shared from now on, or no longer, has to leave its place in this layout.
     const isKept = isUpdate && (layout !== 'models' || !this.hasNewHomes(activities))
     const oldPositions = isKept ? this.getPositions(activities) : new Map<string, dia.Point>()
+    const selectedUnitUids = findBoxes(
+      { activities: [...this.boxes.values()], edges: [] },
+      this.selectedUids
+    ).flatMap(box => box.activities.map(({ uid }) => uid))
     this.layout = layout
     this.boxes = new Map(activities.map(box => [box.uid, box]))
     this.edges = new Map(edges.map(edge => [edge.uid, edge]))
@@ -225,13 +243,20 @@ export class CamCanvas {
       ...chemicalLinks.flatMap(({ uid }, index) =>
         chemicalLines[index].map(({ id }): [dia.Cell.ID, string[]] => [id, [uid]])
       ),
+      ...proteinLinks.map(({ uid }): [dia.Cell.ID, string[]] => [uid, [uid]]),
       ...nearMisses.map(({ uid, boxUids }): [dia.Cell.ID, string[]] => [uid, boxUids]),
     ])
     // Near-misses don't count for the layout, so showing them moves nothing.
-    const links = [...edges.map(edge => createLink(edge, moleculeUids)), ...chemicalLines.flat()]
+    const links = [
+      ...edges.map(edge => createLink(edge, moleculeUids)),
+      ...chemicalLines.flat(),
+      ...proteinLinks.map(createProteinLine),
+    ]
 
     const columns =
-      layout === 'models' ? this.groupByModel(elements, chemicalNodes, activities, models) : null
+      layout === 'models'
+        ? this.groupByModel(elements, chemicalNodes, activities, proteinLinks, models)
+        : null
     const nodes: LayoutNode[] =
       columns?.flat() ??
       (layout === 'cells'
@@ -254,7 +279,11 @@ export class CamCanvas {
     nodes.forEach(embed)
     if (!isUpdate || isFirst) return this.open(models)
     if (!isKept) {
-      this.reveal(findBoxes({ activities, edges }, this.selectedUids).map(({ uid }) => uid))
+      // The unit a box is named after can be the one that was deleted.
+      const [boxes, boxesOfRest] = [this.selectedUids, selectedUnitUids].map(uids =>
+        findBoxes({ activities, edges }, uids).map(({ uid }) => uid)
+      )
+      this.reveal(boxes.length > 0 ? boxes : boxesOfRest, true)
     }
   }
 
@@ -315,6 +344,7 @@ export class CamCanvas {
         id => this.boxes.get(String(id))?.activities ?? []
       )
       line.attr('root/opacity', isFaded(ends) ? FADED : 1)
+      line.setSelected(selectedUids.includes(String(line.id)))
     }
   }
 
@@ -332,11 +362,11 @@ export class CamCanvas {
     this.showArea(this.graph.getCellsBBox(uids.flatMap(uid => this.graph.getCell(uid) ?? [])))
   }
 
-  /** Move these boxes into view if none of them is, without zooming. */
-  reveal(uids: string[]) {
+  /** Move these boxes into view if none of them is, or not all of them whole, without zooming. */
+  reveal(uids: string[], isWhole = false) {
     const area = this.graph.getCellsBBox(uids.flatMap(uid => this.graph.getCell(uid) ?? []))
     const visible = this.getVisibleArea()
-    if (!area || area.intersect(visible)) return
+    if (!area || (isWhole ? visible.containsRect(area) : area.intersect(visible))) return
     const { sx } = this.paper.scale()
     const { x, y } = visible.center().difference(area.center())
     this.pan(x * sx, y * sx)
@@ -458,12 +488,14 @@ export class CamCanvas {
     elements: dia.Element[],
     chemicalNodes: LayoutNode[],
     activities: JoinedActivity[],
+    proteinLinks: ProteinLink[],
     models: DrawnModel[]
   ): LayoutNode[][] {
     const chemicals = this.chemicalLinks.map(link => ({ activities: getLinkedMolecules(link) }))
+    const proteins = proteinLinks.map(link => ({ activities: getLinkedUnits(link) }))
     const ordered = orderModels(
       models.map(({ id }) => id),
-      [...activities, ...chemicals]
+      [...activities, ...chemicals, ...proteins]
     )
     const columns = ordered.map((modelId, index): [LayoutNode[], LayoutNode[]] => {
       const own: LayoutNode[] = []

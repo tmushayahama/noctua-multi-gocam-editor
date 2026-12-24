@@ -1,8 +1,9 @@
 import { Relations } from '@/@noctua.core/models/relations'
-import type { Activity, GraphNode } from '../models/cam'
+import { CURRENCY_CHEMICAL_IDS } from '../data/currencyChemicals'
+import type { Activity, GraphModel, GraphNode } from '../models/cam'
 import { ActivityType } from '../models/cam'
 import type { JoinedGraph } from './joinServices'
-import { isOutsideCell } from './joinServices'
+import { getSpeciesIds, shareSpecies } from './joinServices'
 import { getFieldKey, getUnitFields } from './unitFields'
 
 /** A molecule in one model, and the unit that makes or uses it there. */
@@ -22,26 +23,6 @@ export interface ChemicalLink {
   made: ChemicalEnd[]
   used: ChemicalEnd[]
 }
-
-/** Chemicals so common that they would link nearly every model. From the GO-CAM Collator prototype. */
-const COMMON_CHEMICAL_IDS = [
-  'CHEBI:15377', // water
-  'CHEBI:15378', // H+
-  'CHEBI:30616', // ATP
-  'CHEBI:15422', // ATP
-  'CHEBI:456216', // ADP
-  'CHEBI:16761', // ADP
-  'CHEBI:43474', // phosphate
-  'CHEBI:18367', // phosphate
-  'CHEBI:33019', // diphosphate
-  'CHEBI:29888', // diphosphate
-  'CHEBI:57540', // NAD+
-  'CHEBI:57945', // NADH
-  'CHEBI:58349', // NADP+
-  'CHEBI:57783', // NADPH
-  'CHEBI:16526', // carbon dioxide
-  'CHEBI:15379', // dioxygen
-]
 
 const ROLES: Partial<Record<string, ChemicalEnd['role']>> = {
   [Relations.HAS_OUTPUT]: 'made',
@@ -66,8 +47,7 @@ function getEnds({ activities, edges }: JoinedGraph) {
     if (!role || !molecule || !unit) continue
     const { activity, boxUid } = molecule
     const chemicalId = activity.rootNode.id
-    // What is released outside one cell is not what another cell takes up there.
-    if (COMMON_CHEMICAL_IDS.includes(chemicalId) || isOutsideCell(activity)) continue
+    if (CURRENCY_CHEMICAL_IDS.includes(chemicalId)) continue
     const end = { molecule: activity, boxUid, unit: unit.activity, role }
     endsByChemical.set(chemicalId, [...(endsByChemical.get(chemicalId) ?? []), end])
   }
@@ -76,37 +56,51 @@ function getEnds({ activities, edges }: JoinedGraph) {
 
 const getPlace = ({ molecule }: ChemicalEnd) => getFieldKey(molecule, 'location')
 
-/** The ends that have a counterpart in another model. */
-const pairUp = (ends: ChemicalEnd[], isPair: (made: ChemicalEnd, used: ChemicalEnd) => boolean) => {
-  const isLinked = (made: ChemicalEnd, used: ChemicalEnd) =>
-    made.molecule.modelId !== used.molecule.modelId && isPair(made, used)
-  const allMade = ends.filter(({ role }) => role === 'made')
-  const allUsed = ends.filter(({ role }) => role !== 'made')
-  return {
-    made: allMade.filter(made => allUsed.some(used => isLinked(made, used))),
-    used: allUsed.filter(used => allMade.some(made => isLinked(made, used))),
+/**
+ * The ends that have a counterpart in another model of the same species, by the species of the model
+ * that makes the chemical.
+ */
+function pairUp(
+  ends: ChemicalEnd[],
+  models: GraphModel[],
+  isPair: (made: ChemicalEnd, used: ChemicalEnd) => boolean
+) {
+  const isLinked = (made: ChemicalEnd, used: ChemicalEnd) => {
+    const [a, b] = [made.molecule.modelId, used.molecule.modelId]
+    return a !== b && shareSpecies(a, b, models) && isPair(made, used)
   }
+  const getSpecies = ({ molecule }: ChemicalEnd) => getSpeciesIds(molecule.modelId, models).join()
+  const allUsed = ends.filter(({ role }) => role !== 'made')
+  const allMade = ends.filter(
+    end => end.role === 'made' && allUsed.some(used => isLinked(end, used))
+  )
+  return [...new Set(allMade.map(getSpecies))].map(species => {
+    const made = allMade.filter(end => getSpecies(end) === species)
+    return { species, made, used: allUsed.filter(used => made.some(end => isLinked(end, used))) }
+  })
 }
 
 /** Chemicals that one model makes and another uses, at the same location. */
-export const getChemicalLinks = (graph: JoinedGraph): ChemicalLink[] =>
+export const getChemicalLinks = (graph: JoinedGraph, models: GraphModel[]): ChemicalLink[] =>
   [...getEnds(graph)].flatMap(([chemicalId, ends]) =>
-    [...new Set(ends.map(getPlace))].filter(Boolean).flatMap(place => {
-      const { made, used } = pairUp(
+    [...new Set(ends.map(getPlace))].filter(Boolean).flatMap(place =>
+      pairUp(
         ends.filter(end => getPlace(end) === place),
+        models,
         () => true
-      )
-      // Drawn as one circle already, when molecules are joined.
-      if (new Set([...made, ...used].map(({ boxUid }) => boxUid)).size < 2) return []
-      const { molecule } = made[0]
-      return {
-        uid: `chemical ${chemicalId} ${place}`,
-        chemical: molecule.rootNode,
-        location: getUnitFields(molecule).location[0].node,
-        made,
-        used,
-      }
-    })
+      ).flatMap(({ species, made, used }) => {
+        // Drawn as one circle already, when molecules are joined.
+        if (new Set([...made, ...used].map(({ boxUid }) => boxUid)).size < 2) return []
+        const { molecule } = made[0]
+        return {
+          uid: `chemical ${chemicalId} ${place} ${species}`,
+          chemical: molecule.rootNode,
+          location: getUnitFields(molecule).location[0].node,
+          made,
+          used,
+        }
+      })
+    )
   )
 
 /** The molecules a link connects. */
@@ -114,10 +108,10 @@ export const getLinkedMolecules = ({ made, used }: ChemicalLink) =>
   [...made, ...used].map(({ molecule }) => molecule)
 
 /** Chemicals that would be such a link if the location were not missing on one side. */
-export const getChemicalsWithoutLocation = (graph: JoinedGraph) =>
+export const getChemicalsWithoutLocation = (graph: JoinedGraph, models: GraphModel[]) =>
   [...getEnds(graph).values()].flatMap(ends => {
-    const { made, used } = pairUp(ends, (a, b) => !getPlace(a) !== !getPlace(b))
-    if (made.length === 0) return []
-    const boxUids = [...new Set([...made, ...used].map(({ boxUid }) => boxUid))]
-    return { chemical: made[0].molecule.rootNode, boxUids }
+    const groups = pairUp(ends, models, (a, b) => !getPlace(a) !== !getPlace(b))
+    if (groups.length === 0) return []
+    const boxUids = groups.flatMap(({ made, used }) => [...made, ...used]).map(end => end.boxUid)
+    return { chemical: ends[0].molecule.rootNode, boxUids: [...new Set(boxUids)] }
   })

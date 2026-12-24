@@ -643,7 +643,7 @@ interface DashedLinkOptions {
   hasTargetArrow?: boolean
 }
 
-/** A line for something that is not a relation in a model: a chemical link or a near-miss. */
+/** A line for something that is not a relation in a model: a chemical or protein link, or a near-miss. */
 export class DashedLink extends shapes.standard.Link {
   override defaults() {
     return { ...super.defaults, type: 'noctua.DashedLink' }
@@ -671,6 +671,10 @@ export class DashedLink extends shapes.standard.Link {
     })
     if (label) link.appendLabel(createLineLabel(label, color))
     return link
+  }
+
+  setSelected(isSelected: boolean) {
+    this.attr('line/strokeWidth', isSelected ? SELECTED_LINE_WIDTH : LINE_WIDTH)
   }
 }
 

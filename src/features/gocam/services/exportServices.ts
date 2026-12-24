@@ -2,6 +2,7 @@ import type { GraphModel, GraphNode } from '../models/cam'
 import { ActivityType } from '../models/cam'
 import type { JoinRule } from '../models/joinOptions'
 import type { ChemicalEnd, ChemicalLink } from './chemicalLinks'
+import type { ProteinLink } from './proteinLinks'
 import { getModelIds } from './copies'
 import type { JoinedActivity, JoinedGraph } from './joinServices'
 import { getBoxLabel, getSharedGraph } from './joinServices'
@@ -60,12 +61,14 @@ const toEnds = (ends: ChemicalEnd[]) =>
     role,
   }))
 
+type LinkedGraph = JoinedGraph & { chemicalLinks: ChemicalLink[]; proteinLinks: ProteinLink[] }
+
 /**
  * What is drawn, as JSON. It has a form of its own, because a GO-CAM model has no place for several
  * models behind one unit, and so nobody takes it for a model that can be loaded.
  */
 export function getGraphFile(
-  { activities, edges, chemicalLinks }: JoinedGraph & { chemicalLinks: ChemicalLink[] },
+  { activities, edges, chemicalLinks, proteinLinks }: LinkedGraph,
   models: GraphModel[],
   { match, options, exceptions }: JoinRule
 ): string {
@@ -112,6 +115,11 @@ export function getGraphFile(
       location: toTerm(location),
       made: toEnds(made),
       used: toEnds(used),
+    })),
+    proteinLinks: proteinLinks.map(({ protein, boxUids, users, active }) => ({
+      protein: toTerm(protein),
+      inputOf: { box: boxUids[0], models: getModelIds(users) },
+      activeIn: { box: boxUids[1], models: getModelIds(active) },
     })),
   }
   return JSON.stringify(file, null, 2)
