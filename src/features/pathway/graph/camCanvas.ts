@@ -16,6 +16,7 @@ import { getCellPlaces } from './cellGroups'
 import {
   CHEMICAL_LINK_COLOR,
   getModelColor,
+  getModelBead,
   MOLECULE_COLOR,
   NEAR_MISS_COLOR,
   NO_CELL_COLOR,
@@ -23,6 +24,7 @@ import {
   SHARED_COLOR,
   SINGLE_COLOR,
   UNIT_COLOR,
+  UNIT_EDGE_COLOR,
 } from './colors'
 import { exportPng, exportSvg } from './exportPicture'
 import type { LayoutNode } from './layout'
@@ -34,7 +36,8 @@ import {
   cellNamespace,
   ChemicalNode,
   DashedLink,
-  MODEL_TITLE,
+  getCellFrame,
+  MODEL_FRAME,
   NodeCellList,
   NodeCellMolecule,
   NodeLink,
@@ -65,25 +68,21 @@ export interface GraphStyle {
   modelIds: string[]
 }
 
-/** `models` is given when it should show which of them share a box. */
 const createElement = (box: JoinedActivity, models: DrawnModel[]): dia.Element => {
   const { uid, type, activities } = box
   if (type === ActivityType.MOLECULE) {
     const location = activities[0].nodes.find(isLocation)
-    const details = location ? [`located in: ${getTermLabel(location)}`] : []
-    return NodeCellMolecule.create(uid, getBoxLabel(box), details, getCountLabel(activities))
+    const place = location ? getTermLabel(location) : ''
+    return NodeCellMolecule.create(uid, getBoxLabel(box), place, getCountLabel(activities))
   }
-  const modelIds = getHome(box) ? [] : getModelIds(activities)
-  const dotColors = models
-    .filter(({ id }) => modelIds.includes(id))
-    .map(({ index }) => getModelColor(index))
-  return NodeCellList.create(
+  const modelIds = getModelIds(activities)
+  return NodeCellList.create({
     uid,
-    getBoxLabel(box),
-    getBoxRows(box),
-    getCountLabel(activities),
-    dotColors
-  )
+    label: getBoxLabel(box),
+    rows: getBoxRows(box),
+    count: getCountLabel(activities),
+    beads: models.filter(({ id }) => modelIds.includes(id)).map(({ index }) => getModelBead(index)),
+  })
 }
 
 const createLink = (edge: JoinedEdge, moleculeUids: Set<string>): NodeLink =>
@@ -118,7 +117,7 @@ const createNearMissLine = ({ uid, boxUids: [sourceId, targetId], reasons }: Nea
     label: reasons.join(', '),
   })
 
-/** One color, or a stripe for each. */
+/** One color, or a part for each. */
 const getFill = (colors: string[]) =>
   colors.length === 1
     ? colors[0]
@@ -134,6 +133,8 @@ const getFill = (colors: string[]) =>
 export class CamCanvas {
   /** Called with what is selected: boxes, by their first unit, or one arrow or chemical link. */
   onSelect: (uids: string[]) => void = () => {}
+  /** Called with the zoom, where 1 is life-size. */
+  onZoom: (scale: number) => void = () => {}
 
   private graph = new dia.Graph({}, { cellNamespace })
   private paper: dia.Paper
@@ -148,7 +149,11 @@ export class CamCanvas {
   private stacking = new Map<dia.Cell.ID, number | undefined>()
   private stopListening = new AbortController()
 
-  constructor(private container: HTMLElement) {
+  /** `frame` is the part of the container that no panel covers. */
+  constructor(
+    private container: HTMLElement,
+    private frame: HTMLElement
+  ) {
     // JointJS removes its element when destroyed, so it gets one of its own.
     const el = document.createElement('div')
     container.appendChild(el)
@@ -179,7 +184,15 @@ export class CamCanvas {
         !(child.model instanceof CellBox) &&
         (this.layout !== 'models' || this.getModelBoxId(child.model.id) === parent.model.id),
     })
-    this.paper.on('scale', () => this.updateFar())
+    this.paper.on('scale', () => {
+      this.updateFar()
+      this.onZoom(this.paper.scale().sx)
+    })
+    // The cytoplasm moves along with what is in it.
+    this.paper.on('translate', (x: number, y: number) => {
+      this.container.style.backgroundPosition = `${x}px ${y}px`
+    })
+    this.updateFar()
     this.listenForMoving()
     this.listenForSelecting()
   }
@@ -202,7 +215,7 @@ export class CamCanvas {
     const moleculeUids = new Set(
       activities.filter(({ type }) => type === ActivityType.MOLECULE).map(({ uid }) => uid)
     )
-    const elements = activities.map(box => createElement(box, layout === 'models' ? models : []))
+    const elements = activities.map(box => createElement(box, models))
     const chemicalNodes = chemicalLinks.map(({ uid, chemical, location }): LayoutNode => ({
       element: ChemicalNode.create(uid, getTermLabel(chemical), getTermLabel(location)),
     }))
@@ -262,20 +275,24 @@ export class CamCanvas {
       }[colorBy]
       const hasCell = !isUnit || getCellTypeLabel(activities[0]) !== ''
       const isSelected = selectedUids.includes(uid)
+      const paint = {
+        fill: getFill(colors),
+        stroke: isSelected
+          ? SELECTED_COLOR
+          : hasCell
+            ? isUnit
+              ? UNIT_EDGE_COLOR
+              : MOLECULE_COLOR.stroke
+            : NO_CELL_COLOR,
+        strokeWidth: isSelected ? 4 : hasCell ? 1.75 : 3,
+        strokeDasharray: hasCell || isSelected ? 'none' : '8 5',
+        // As easy to see from far away.
+        vectorEffect: isSelected ? 'non-scaling-stroke' : 'none',
+      }
       element.attr({
         root: { opacity: isFaded(activities) ? FADED : 1 },
-        body: {
-          fill: getFill(colors),
-          stroke: isSelected
-            ? SELECTED_COLOR
-            : hasCell
-              ? isUnit
-                ? 'none'
-                : MOLECULE_COLOR.stroke
-              : NO_CELL_COLOR,
-          strokeWidth: isSelected ? 5 : 2,
-          strokeDasharray: hasCell ? 'none' : '8 5',
-        },
+        body: paint,
+        ...(isUnit && { farBody: paint }),
       })
     }
     for (const modelId of modelIds) {
@@ -301,6 +318,11 @@ export class CamCanvas {
     }
   }
 
+  /** Zoom in or out around the middle of the view. */
+  zoomBy(factor: number) {
+    this.zoomAt(factor, this.getVisibleArea().center())
+  }
+
   fit() {
     this.showArea(this.graph.getBBox())
   }
@@ -313,7 +335,7 @@ export class CamCanvas {
   /** Move these boxes into view if none of them is, without zooming. */
   reveal(uids: string[]) {
     const area = this.graph.getCellsBBox(uids.flatMap(uid => this.graph.getCell(uid) ?? []))
-    const visible = this.paper.getArea()
+    const visible = this.getVisibleArea()
     if (!area || area.intersect(visible)) return
     const { sx } = this.paper.scale()
     const { x, y } = visible.center().difference(area.center())
@@ -401,7 +423,7 @@ export class CamCanvas {
     if (!area) return
     this.paper.transformToFitContent({
       contentArea: area,
-      padding: 20,
+      padding: this.getPadding(),
       minScale,
       maxScale: 1,
       horizontalAlign: 'middle',
@@ -409,8 +431,26 @@ export class CamCanvas {
     })
   }
 
+  private getPadding() {
+    const outer = this.container.getBoundingClientRect()
+    const inner = this.frame.getBoundingClientRect()
+    return {
+      left: inner.left - outer.left + 20,
+      top: inner.top - outer.top + 20,
+      right: outer.right - inner.right + 20,
+      bottom: outer.bottom - inner.bottom + 20,
+    }
+  }
+
+  private getVisibleArea() {
+    return this.paper.clientToLocalRect(this.frame.getBoundingClientRect())
+  }
+
   private updateFar() {
-    this.container.classList.toggle('is-far', this.paper.scale().sx < FAR_SCALE)
+    const { sx } = this.paper.scale()
+    const isFar = sx < FAR_SCALE
+    this.container.classList.toggle('is-far', isFar)
+    this.container.style.setProperty('--line-width', `${0.6 + 2 * sx}px`)
   }
 
   /** Columns from left to right: a model, then what it shares with models further on, and so on. */
@@ -440,7 +480,7 @@ export class CamCanvas {
         )
       )
       const element = CellBox.createForModel(models.find(({ id }) => id === modelId)!)
-      return [[{ element, children: own, frame: MODEL_TITLE }], shared]
+      return [[{ element, children: own, frame: MODEL_FRAME }], shared]
     })
     return columns.flat()
   }
@@ -459,11 +499,16 @@ export class CamCanvas {
       groups: Map<string, LayoutNode>,
       key: string,
       siblings: LayoutNode[],
-      create: () => CellBox
+      label: string,
+      kind: 'cell' | 'organelle'
     ) => {
       const existing = groups.get(key)
       if (existing) return existing.children!
-      const group = { element: create(), children: [] }
+      const group = {
+        element: CellBox.create(label, kind),
+        children: [],
+        frame: getCellFrame(label, kind),
+      }
       groups.set(key, group)
       siblings.push(group)
       return group.children as LayoutNode[]
@@ -471,11 +516,9 @@ export class CamCanvas {
     for (const element of elements) {
       const { cell, organelle } = places.get(String(element.id))!
       let siblings = outside
-      if (cell) siblings = getGroup(cells, cell, outside, () => CellBox.create(cell, 'cell'))
+      if (cell) siblings = getGroup(cells, cell, outside, cell, 'cell')
       if (organelle) {
-        siblings = getGroup(organelles, `${cell}|${organelle}`, siblings, () =>
-          CellBox.create(organelle, 'organelle')
-        )
+        siblings = getGroup(organelles, `${cell}|${organelle}`, siblings, organelle, 'organelle')
       }
       siblings.push({ element })
     }
@@ -490,8 +533,7 @@ export class CamCanvas {
     // Ctrl and the wheel, or pinching on a touchpad.
     this.paper.on('paper:pinch', (event: dia.Event, x: number, y: number, factor: number) => {
       event.preventDefault()
-      const scale = this.paper.scale().sx * factor
-      this.paper.scaleUniformAtPoint(Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale)), { x, y })
+      this.zoomAt(factor, { x, y })
     })
 
     this.paper.on('blank:pointerdown', event => {
@@ -586,6 +628,11 @@ export class CamCanvas {
       },
       options
     )
+  }
+
+  private zoomAt(factor: number, point: dia.Point) {
+    const scale = this.paper.scale().sx * factor
+    this.paper.scaleUniformAtPoint(Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale)), point)
   }
 
   private pan(deltaX: number, deltaY: number) {

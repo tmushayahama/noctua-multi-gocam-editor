@@ -47,7 +47,7 @@ const TermRow: React.FC<TermRowProps> = ({ term, ...form }) => {
 
   return (
     <>
-      <section className="flex flex-col gap-1 rounded border border-gray-200 p-2">
+      <section className="flex flex-col gap-1.5 rounded-lg border border-line p-3">
         <div className="flex items-end gap-2">
           {rootTypeIds.length > 0 ? (
             <TermSearch
@@ -62,7 +62,7 @@ const TermRow: React.FC<TermRowProps> = ({ term, ...form }) => {
             />
           ) : (
             <p className="flex-1 text-sm">
-              <span className="text-gray-600">{relation?.label}</span> {term.term?.label}
+              <span className="text-ink-soft">{relation?.label}</span> {term.term?.label}
             </p>
           )}
           {!isRoot && slot !== 'enabler' && (
@@ -77,7 +77,7 @@ const TermRow: React.FC<TermRowProps> = ({ term, ...form }) => {
           )}
         </div>
         {isShared && (
-          <p className="text-xs text-gray-600">
+          <p className="text-xs text-ink-soft">
             Another unit of this model uses the same term, so it can only be removed here.
           </p>
         )}

@@ -44,7 +44,7 @@ export const ModelActions: React.FC<ModelActionsProps> = ({ modelId, where, uid,
 export const SelectionActions: React.FC<{ boxes: JoinedActivity[] }> = ({ boxes }) => {
   const dispatch = useAppDispatch()
   const { isLoggedIn } = useAuth()
-  if (!isLoggedIn) return <p className="text-xs text-gray-600">Log in to edit.</p>
+  if (!isLoggedIn) return <p className="text-xs text-ink-soft">Log in to edit.</p>
 
   const units = boxes.filter(({ type }) => type === ActivityType.ACTIVITY)
   // A relation can also go from one copy to another in the same box.
@@ -88,7 +88,7 @@ export const SelectionActions: React.FC<{ boxes: JoinedActivity[] }> = ({ boxes 
         </Button>
       )}
       {boxes.length === 2 && isPair && !hasCommonModel && (
-        <p className="text-xs text-gray-600">
+        <p className="text-xs text-ink-soft">
           These boxes have no model in common. A relation can only join two units of the same model.
         </p>
       )}

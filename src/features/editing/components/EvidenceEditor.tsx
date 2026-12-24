@@ -18,7 +18,7 @@ export const EvidenceChoiceField: React.FC<EvidenceChoiceFieldProps> = ({ value,
     label="The evidence was given for the old term. Keep it?"
     value={value}
     onChange={choice => onChange(choice as EvidenceChoice)}
-    className="rounded border border-amber-300 bg-amber-50 px-2 py-1"
+    className="rounded-lg bg-accent-100 px-3 py-2"
   >
     <div className="flex gap-4 py-1">
       <Radio size="xs" value="keep" label="Keep evidence" />

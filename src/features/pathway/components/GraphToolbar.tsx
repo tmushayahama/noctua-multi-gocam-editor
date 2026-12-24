@@ -1,16 +1,20 @@
 import type React from 'react'
 import type { RefObject } from 'react'
-import { Button, SegmentedControl } from '@mantine/core'
-import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { SegmentedControl } from '@mantine/core'
+import { TbCell, TbHierarchy2, TbStack2 } from 'react-icons/tb'
 import { AddMenu } from '@/features/editing/components/EditActions'
 import type { GraphModel } from '@/features/gocam/models/cam'
-import type { CamCanvas, ColorBy, DrawnGraph, GraphLayout } from '../graph/camCanvas'
+import type { CamCanvas, DrawnGraph, GraphLayout } from '../graph/camCanvas'
 import { useGraphOptions } from '../hooks/useGraphOptions'
-import { selectColorBy, setColorBy } from '../slices/viewSlice'
 import ExportMenu from './ExportMenu'
 import GraphSearch from './GraphSearch'
 import JoinOptionsMenu from './JoinOptionsMenu'
-import ShowMenu from './ShowMenu'
+
+const LAYOUTS = [
+  { value: 'flow', label: 'Flow', Icon: TbHierarchy2 },
+  { value: 'cells', label: 'Cell types', Icon: TbCell },
+  { value: 'models', label: 'Models', Icon: TbStack2 },
+]
 
 interface GraphToolbarProps {
   graph: DrawnGraph
@@ -28,51 +32,29 @@ const GraphToolbar: React.FC<GraphToolbarProps> = ({
   canvasRef,
   onShow,
 }) => {
-  const dispatch = useAppDispatch()
   const { layout, setLayout } = useGraphOptions()
-  const colorBy = useAppSelector(selectColorBy)
-  const isEmpty = graph.activities.length === 0
 
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-gray-300 bg-white px-3 py-2">
-      <AddMenu isDisabled={!hasModels} />
+    <div className="relative z-10 flex shrink-0 flex-wrap items-center gap-2 rounded-[26px] bg-white p-2.5 shadow-panel">
       <GraphSearch graph={graph} onShow={onShow} />
-      <JoinOptionsMenu />
       <SegmentedControl
         size="xs"
         aria-label="Layout"
         value={layout}
         onChange={value => setLayout(value as GraphLayout)}
-        data={[
-          { value: 'flow', label: 'Flow' },
-          { value: 'cells', label: 'Cell types' },
-          { value: 'models', label: 'Models' },
-        ]}
+        data={LAYOUTS.map(({ value, label, Icon }) => ({
+          value,
+          label: (
+            <span className="flex items-center gap-1.5">
+              <Icon size={15} aria-hidden="true" />
+              <span>{label}</span>
+            </span>
+          ),
+        }))}
       />
-      <div className="flex items-center gap-1 text-xs">
-        Color
-        <SegmentedControl
-          size="xs"
-          aria-label="Color"
-          value={colorBy}
-          onChange={value => dispatch(setColorBy(value as ColorBy))}
-          data={[
-            { value: 'default', label: 'Default' },
-            { value: 'shared', label: 'Shared' },
-            { value: 'model', label: 'Model' },
-          ]}
-        />
-      </div>
-      <ShowMenu />
+      <JoinOptionsMenu />
       <div className="ml-auto flex gap-2">
-        <Button
-          size="xs"
-          variant="default"
-          disabled={isEmpty}
-          onClick={() => canvasRef.current?.fit()}
-        >
-          Fit to window
-        </Button>
+        <AddMenu isDisabled={!hasModels} />
         <ExportMenu graph={graph} models={models} canvasRef={canvasRef} />
       </div>
     </div>

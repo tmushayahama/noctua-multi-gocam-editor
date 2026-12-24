@@ -206,7 +206,7 @@ Part of this belongs in the `noctua-landing-page` repository.
 # Model boxes: a layout with one box per model
 
 - [x] A third layout, next to "Flow" and "Cell types", with each model's units in a box with its title
-- [x] Shared boxes stand between the models they belong to, with a dot in the color of each
+- [x] Shared boxes stand between the models they belong to, with a bead in the color of each
 - [x] A dashed outline for models that are not in production
 - [x] Open on the most connected model at a readable size
 - [x] Hide a model without closing it, and hide models that share nothing

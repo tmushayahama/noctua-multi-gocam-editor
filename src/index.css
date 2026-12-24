@@ -7,16 +7,16 @@
 @import 'tailwindcss' important source('.');
 
 @theme {
-  --color-primary-50: #e4e7ec;
-  --color-primary-100: #bbc3d0;
-  --color-primary-200: #8e9bb0;
-  --color-primary-300: #627491;
-  --color-primary-400: #3f567b;
-  --color-primary-500: #173672;
-  --color-primary-600: #132f64;
-  --color-primary-700: #102653;
-  --color-primary-800: #0c1d42;
-  --color-primary-900: #08142f;
+  --color-primary-50: #e3f1ee;
+  --color-primary-100: #bfdfda;
+  --color-primary-200: #8fc4bd;
+  --color-primary-300: #569c96;
+  --color-primary-400: #2a7d79;
+  --color-primary-500: #0f6463;
+  --color-primary-600: #0c5554;
+  --color-primary-700: #0a4646;
+  --color-primary-800: #083737;
+  --color-primary-900: #062829;
 
   --color-accent-50: #fef9f0;
   --color-accent-100: #fef2dd;
@@ -31,6 +31,16 @@
 
   /* Dropdown panels (term search, inline editors), the Angular app's #fbf9de. */
   --color-cream: #fbf9de;
+
+  /* Text, what is said more quietly, hairlines, and what the panels and the graph lie on. */
+  --color-ink: #12302f;
+  --color-ink-soft: #4d6967;
+  --color-line: #d5e5e1;
+  --color-canvas: #e7f3f0;
+  --shadow-panel: 0 2px 3px rgb(11 59 60 / 10%), 0 10px 28px rgb(11 59 60 / 14%);
+
+  /* For headings. The rest is in a font that tells 1, l and I apart, as in OPN1LW. */
+  --font-display: 'Bricolage Grotesque', 'Atkinson Hyperlegible Next', sans-serif;
 
   --text-2xs: 0.625rem;
   --text-2xs--line-height: 0.875rem;
@@ -71,10 +81,46 @@ html {
   font-size: 16px;
 }
 
+/* The same hairlines and tints in Mantine's controls. */
+:root[data-mantine-color-scheme='light'] {
+  --mantine-color-default-border: var(--color-line);
+  --mantine-color-default-hover: var(--color-canvas);
+  --mantine-color-text: var(--color-ink);
+  --mantine-color-placeholder: #67807e;
+}
+
+.mantine-SegmentedControl-root {
+  background: var(--color-canvas);
+}
+
+.mantine-SegmentedControl-label {
+  color: var(--color-ink-soft);
+}
+
+.mantine-SegmentedControl-label[data-active] {
+  color: var(--color-ink);
+}
+
+.mantine-Tabs-tab {
+  padding-block: 0.9rem;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+/* Shapes of a cell seen from the side, for the color of a model. */
+.model-cell {
+  border-radius: 56% 44% 52% 48% / 48% 57% 43% 52%;
+}
+
+:is(h1, h2) {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
 body {
   margin: 0;
   font-family:
-    'Roboto',
+    'Atkinson Hyperlegible Next',
     -apple-system,
     BlinkMacSystemFont,
     'Segoe UI',
@@ -95,7 +141,7 @@ code {
 
 @layer base {
   a {
-    @apply text-blue-800 hover:text-primary-800;
+    @apply text-primary-500 hover:text-primary-800;
   }
 
   thead tr {

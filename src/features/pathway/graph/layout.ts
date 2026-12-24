@@ -1,16 +1,15 @@
 import type { dia, g } from '@joint/core'
 import * as dagre from 'dagre'
-import { BOX_PADDING, BOX_TITLE_HEIGHT } from './shapes'
+import type { Frame } from './shapes'
 
-/** Something to place: a unit or molecule, or a box with things inside. */
+/** Something to place: a unit or molecule, or a box with things inside and a frame around them. */
 export interface LayoutNode {
   element: dia.Element
   children?: LayoutNode[]
-  /** The title above what is inside, and how wide a box is at least. */
-  frame?: { titleHeight: number; minWidth: number }
+  frame?: Frame
 }
 
-const DEFAULT_FRAME = { titleHeight: BOX_TITLE_HEIGHT, minWidth: 0 }
+const NO_FRAME: Frame = { titleHeight: 0, padding: 0, minWidth: 0 }
 const COLUMN_GAP = 100
 const ROW_GAP = 120
 const MAX_ROW_WIDTH = 6000
@@ -42,11 +41,11 @@ function arrangeLevel(nodes: LayoutNode[], links: dia.Link[], loosePerRow = Infi
   layout.setDefaultEdgeLabel(() => ({}))
   const contents = nodes.map(node => {
     const content = node.children && arrangeLevel(node.children, links, loosePerRow)
-    const { titleHeight, minWidth } = node.frame ?? DEFAULT_FRAME
+    const { titleHeight, padding, minWidth } = node.frame ?? NO_FRAME
     const size = content
       ? {
-          width: Math.max(content.width, minWidth) + 2 * BOX_PADDING,
-          height: content.height + titleHeight + BOX_PADDING,
+          width: Math.max(content.width, minWidth) + 2 * padding,
+          height: content.height + titleHeight + padding,
         }
       : { ...node.element.size() }
     const id = String(node.element.id)
@@ -70,7 +69,7 @@ function arrangeLevel(nodes: LayoutNode[], links: dia.Link[], loosePerRow = Infi
     width: layout.graph().width ?? 0,
     height: layout.graph().height ?? 0,
     place: (left, top) =>
-      nodes.forEach(({ element, frame = DEFAULT_FRAME }, index) => {
+      nodes.forEach(({ element, frame = NO_FRAME }, index) => {
         const { x, y, width, height } = layout.node(String(element.id))
         const position = { x: left + x - width / 2, y: top + y - height / 2 }
         element.position(position.x, position.y)
@@ -131,15 +130,15 @@ export function keepPositions(nodes: LayoutNode[], positions: Map<string, dia.Po
   const added: LayoutNode[] = []
   let area: g.Rect | null = null
   for (const node of nodes) {
-    const { element, children, frame = DEFAULT_FRAME } = node
+    const { element, children, frame = NO_FRAME } = node
     const position = positions.get(String(element.id))
     if (children && keepPositions(children, positions)) {
       const inner = children
         .map(child => child.element.getBBox())
         .reduce((all, box) => all.union(box))
-      const width = Math.max(inner.width, frame.minWidth) + 2 * BOX_PADDING
+      const width = Math.max(inner.width, frame.minWidth) + 2 * frame.padding
       element.position(inner.x - (width - inner.width) / 2, inner.y - frame.titleHeight)
-      element.resize(width, inner.height + frame.titleHeight + BOX_PADDING)
+      element.resize(width, inner.height + frame.titleHeight + frame.padding)
     } else if (position) {
       moveTo(node, position.x, position.y)
     } else {

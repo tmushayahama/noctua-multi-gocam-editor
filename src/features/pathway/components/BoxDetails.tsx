@@ -1,10 +1,12 @@
 import type React from 'react'
 import { Button } from '@mantine/core'
+import { TbExternalLink } from 'react-icons/tb'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { ENVIRONMENT } from '@/@noctua.core/data/constants'
 import { parameterize } from '@/features/auth/authServices'
 import { selectBaristaToken } from '@/features/auth/slices/authSlice'
-import { ModelActions } from '@/features/editing/components/EditActions'
+import { ModelActions, SelectionActions } from '@/features/editing/components/EditActions'
+import { ModelLine, ModelBeads, UnitName } from '@/features/gocam/components/ModelColors'
 import type { Activity, GraphModel } from '@/features/gocam/models/cam'
 import { ActivityType } from '@/features/gocam/models/cam'
 import { getCopyDifference, getCopyName, getModelIds } from '@/features/gocam/services/copies'
@@ -18,8 +20,14 @@ import {
   getUnitFields,
   UNIT_FIELDS,
 } from '@/features/gocam/services/unitFields'
+import { getCrowdImage } from '../graph/blobs'
+import { INSIDE_COLOR } from '../graph/colors'
 import { splitBox } from '../slices/viewSlice'
+import { Molecule, Protein } from './CellShapes'
+import { Badge, DetailRow, Disclosure } from './DetailParts'
 import EvidenceList from './EvidenceList'
+
+const INSIDE = getCrowdImage(INSIDE_COLOR.crowd)
 
 /** What one unit of the box says about a term. */
 interface Statement extends FieldValue {
@@ -71,107 +79,134 @@ const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
 
   return (
     <div className="flex flex-col gap-4">
-      <h3 className="text-base font-bold break-words">{getBoxLabel(box)}</h3>
+      <header
+        className="-mx-5 -mt-5 flex items-center gap-4 px-5 py-5"
+        style={{ backgroundColor: INSIDE_COLOR.base, backgroundImage: INSIDE }}
+      >
+        {isMolecule ? (
+          <Molecule className="h-18 w-18" />
+        ) : (
+          <Protein label={getBoxLabel(box)} className="h-18 w-18" />
+        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <h3
+            className={`font-display leading-tight font-bold break-words ${getBoxLabel(box).length > 24 ? 'text-lg' : 'text-3xl'}`}
+          >
+            <UnitName label={getBoxLabel(box)} />
+          </h3>
+          <p className="flex flex-wrap items-center gap-2 text-[13px]">
+            <ModelBeads modelIds={modelIds} />
+            <span>{modelCount === 1 ? '1 model' : `${modelCount} models`}</span>
+          </p>
+        </div>
+      </header>
+      <SelectionActions boxes={[box]} />
+      <div>
+        {(Object.keys(UNIT_FIELDS) as UnitField[]).map(field => {
+          // The chemical of a molecule is its name, which is the heading.
+          if (isMolecule && field === 'function') return null
+          const terms = groupByTerm(box, field)
+          const disagreement = getDisagreement(box, field)
+          const isMissingCell = field === 'cellType' && !isMolecule && terms.length === 0
+          if (terms.length === 0 && !isMissingCell) return null
+          return (
+            <DetailRow
+              key={field}
+              label={
+                <>
+                  {UNIT_FIELDS[field]}
+                  {disagreement && <Badge tone="warning">{disagreement}</Badge>}
+                </>
+              }
+            >
+              {isMissingCell && <p className="text-ink-soft">None given</p>}
+              {terms.map(({ key, value, statements }) => {
+                const statedBy = getModelIds(statements.map(({ activity }) => activity))
+                return (
+                  <Disclosure
+                    key={key}
+                    summary={
+                      <>
+                        {field === 'other' && (
+                          <span className="text-xs text-ink-soft">{value.edge?.label} </span>
+                        )}
+                        {getTermLabel(value.node)}
+                        {statedBy.length < modelCount && (
+                          <span className="flex items-center gap-1.5 text-xs text-ink-soft">
+                            <ModelBeads modelIds={statedBy} among={modelIds} />({statedBy.length} of{' '}
+                            {modelCount})
+                          </span>
+                        )}
+                      </>
+                    }
+                  >
+                    <div>{value.node.id}</div>
+                    {statements.map(({ node, edge, activity }) => (
+                      <div key={edge?.uid ?? node.uid}>
+                        {box.activities.length > 1 && (
+                          <div className="text-ink">{getUnitName(activity)}</div>
+                        )}
+                        <EvidenceList evidence={edge?.evidence ?? []} />
+                      </div>
+                    ))}
+                  </Disclosure>
+                )
+              })}
+            </DetailRow>
+          )
+        })}
+      </div>
+      <section>
+        <h3 className="mb-3 font-display text-lg font-bold">
+          {modelCount === 1 ? 'In this model' : 'In these models'}
+        </h3>
+        <ul className="flex flex-col gap-3">
+          {modelIds.map(modelId => (
+            <li key={modelId}>
+              <ModelLine modelId={modelId} models={models}>
+                {box.activities.map(activity => {
+                  if (activity.modelId !== modelId) return null
+                  const { uid } = activity
+                  const copyName = getCopyName(box.activities, uid)
+                  return (
+                    <div key={uid} className="mt-1">
+                      {copyName && (
+                        <p className="mb-1 text-xs">
+                          <b className="capitalize">{copyName}</b>{' '}
+                          {getCopyDifference(box.activities, uid)}
+                        </p>
+                      )}
+                      <ModelActions
+                        modelId={modelId}
+                        where={getUnitName(activity)}
+                        uid={uid}
+                        item="Unit"
+                      />
+                    </div>
+                  )
+                })}
+                <a
+                  className="mt-1 inline-flex items-center gap-1 text-xs"
+                  href={getEditorUrl(modelId)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open in Visual Pathway Editor
+                  <TbExternalLink aria-hidden="true" />
+                </a>
+              </ModelLine>
+            </li>
+          ))}
+        </ul>
+      </section>
       {!isMolecule && modelCount > 1 && (
         <Button
-          size="compact-xs"
           variant="default"
-          className="self-start"
           onClick={() => dispatch(splitBox(box.activities.map(({ uid }) => uid)))}
         >
           Split this box (this view only)
         </Button>
       )}
-      <section>
-        <h4 className="text-xs font-bold text-gray-600">
-          {modelCount === 1 ? '1 model' : `${modelCount} models`}
-        </h4>
-        <ul>
-          {modelIds.map(modelId => (
-            <li key={modelId} className="border-b border-gray-100 py-1 text-sm">
-              {getTitle(modelId)}
-              <a
-                className="block text-xs underline"
-                href={getEditorUrl(modelId)}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open in Visual Pathway Editor
-              </a>
-              {box.activities.map(activity => {
-                if (activity.modelId !== modelId) return null
-                const { uid } = activity
-                const copyName = getCopyName(box.activities, uid)
-                return (
-                  <div key={uid} className={copyName && 'mt-1 border-l-2 border-gray-200 pl-2'}>
-                    {copyName && (
-                      <p className="text-xs">
-                        <b className="capitalize">{copyName}</b>{' '}
-                        {getCopyDifference(box.activities, uid)}
-                      </p>
-                    )}
-                    <ModelActions
-                      modelId={modelId}
-                      where={getUnitName(activity)}
-                      uid={uid}
-                      item="Unit"
-                    />
-                  </div>
-                )
-              })}
-            </li>
-          ))}
-        </ul>
-      </section>
-      {(Object.keys(UNIT_FIELDS) as UnitField[]).map(field => {
-        // The chemical of a molecule is its name, which is the heading.
-        if (isMolecule && field === 'function') return null
-        const terms = groupByTerm(box, field)
-        const disagreement = getDisagreement(box, field)
-        const isMissingCell = field === 'cellType' && !isMolecule && terms.length === 0
-        if (terms.length === 0 && !isMissingCell) return null
-        return (
-          <section key={field}>
-            <h4 className="flex items-center gap-2 text-xs font-bold text-gray-600">
-              {UNIT_FIELDS[field]}
-              {disagreement && (
-                <span className="rounded border border-amber-300 bg-amber-100 px-1 font-normal text-amber-900">
-                  {disagreement}
-                </span>
-              )}
-            </h4>
-            {isMissingCell && <p className="text-sm">None given</p>}
-            {terms.map(({ key, value, statements }) => (
-              <details key={key} className="py-0.5 text-sm">
-                <summary className="cursor-pointer">
-                  {field === 'other' && (
-                    <span className="text-xs text-gray-600">{value.edge?.label} </span>
-                  )}
-                  {getTermLabel(value.node)}
-                  {modelCount > 1 && (
-                    <span className="text-xs text-gray-600">
-                      {' '}
-                      ({getModelIds(statements.map(({ activity }) => activity)).length} of{' '}
-                      {modelCount})
-                    </span>
-                  )}
-                </summary>
-                <div className="flex flex-col gap-2 border-l-2 border-gray-200 py-1 pl-2">
-                  <div className="text-xs text-gray-600">{value.node.id}</div>
-                  {statements.map(({ node, edge, activity }) => (
-                    <div key={edge?.uid ?? node.uid}>
-                      {box.activities.length > 1 && (
-                        <div className="text-xs">{getUnitName(activity)}</div>
-                      )}
-                      <EvidenceList evidence={edge?.evidence ?? []} />
-                    </div>
-                  ))}
-                </div>
-              </details>
-            ))}
-          </section>
-        )
-      })}
     </div>
   )
 }

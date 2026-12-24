@@ -2,7 +2,7 @@ import type React from 'react'
 import type { RefObject } from 'react'
 import { useState } from 'react'
 import { Button, Menu } from '@mantine/core'
-import { IoChevronDown } from 'react-icons/io5'
+import { TbChevronDown } from 'react-icons/tb'
 import { useAppDispatch } from '@/app/hooks'
 import { showToast } from '@/@noctua.core/components/toast/toastSlice'
 import type { GraphModel } from '@/features/gocam/models/cam'
@@ -54,7 +54,7 @@ const ExportMenu: React.FC<ExportMenuProps> = ({ graph, models, canvasRef }) => 
           variant="default"
           disabled={graph.activities.length === 0}
           loading={isExporting}
-          rightSection={<IoChevronDown />}
+          rightSection={<TbChevronDown />}
         >
           Export
         </Button>

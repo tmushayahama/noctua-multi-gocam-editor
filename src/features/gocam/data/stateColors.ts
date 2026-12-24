@@ -1,11 +1,11 @@
 const STATE_COLORS: Record<string, string> = {
-  development: 'bg-orange-100 text-amber-900 border-orange-300',
-  production: 'bg-green-500/10 text-green-900 border-green-300',
-  review: 'bg-lime-100 text-yellow-900 border-lime-300',
-  delete: 'bg-red-100 text-red-800 border-red-300',
+  development: 'bg-amber-500',
+  production: 'bg-emerald-600',
+  review: 'bg-sky-500',
+  delete: 'bg-red-600',
 }
 
-const DEFAULT_STATE_COLOR = 'bg-gray-100 text-gray-800 border-gray-300'
+const DEFAULT_STATE_COLOR = 'bg-gray-400'
 
-/** Tailwind classes for a model state's badge. */
+/** The Tailwind class for the dot of a model's state. */
 export const getStateColor = (state: string): string => STATE_COLORS[state] ?? DEFAULT_STATE_COLOR

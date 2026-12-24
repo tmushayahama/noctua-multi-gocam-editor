@@ -8,8 +8,8 @@ interface DialogHeaderProps {
 }
 
 const DialogHeader = ({ title, onClose }: DialogHeaderProps) => (
-  <div className="flex h-16 shrink-0 items-center justify-between border-b-2 border-b-primary-500 bg-white px-4">
-    <span className="text-xl font-semibold tracking-tight text-gray-900">{title}</span>
+  <div className="flex h-16 shrink-0 items-center justify-between border-b border-line bg-white px-6">
+    <span className="font-display text-2xl font-bold text-ink">{title}</span>
     <Tooltip label="Close" withArrow position="left">
       <ActionIcon
         onClick={onClose}
@@ -18,7 +18,7 @@ const DialogHeader = ({ title, onClose }: DialogHeaderProps) => (
         color="gray"
         size="lg"
         radius="xl"
-        className="!text-gray-500 hover:!bg-gray-100 hover:!text-gray-900"
+        className="!text-ink-soft hover:!bg-gray-100 hover:!text-ink"
       >
         <CloseIcon size={20} />
       </ActionIcon>

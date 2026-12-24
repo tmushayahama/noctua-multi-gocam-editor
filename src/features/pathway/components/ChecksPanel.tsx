@@ -1,5 +1,6 @@
 import type React from 'react'
 import { useState } from 'react'
+import { UnitName } from '@/features/gocam/components/ModelColors'
 import type { JoinCheck } from '@/features/gocam/services/joinChecks'
 
 interface ChecksPanelProps {
@@ -18,19 +19,17 @@ const ChecksPanel: React.FC<ChecksPanelProps> = ({ checks, onShow }) => {
   const filter = chosenReason && counts.has(chosenReason) ? chosenReason : null
   const shown = checks.filter(({ reasons }) => !filter || reasons.includes(filter))
 
-  if (checks.length === 0) return <p className="text-sm text-gray-600">Nothing to check.</p>
+  if (checks.length === 0) return <p className="text-[13px] text-ink-soft">Nothing to check.</p>
   return (
     <>
-      <div className="mb-3 flex flex-wrap gap-1">
+      <div className="mb-3 flex flex-wrap gap-1.5">
         {[...counts].map(([reason, count]) => (
           <button
             key={reason}
             type="button"
             aria-pressed={reason === filter}
-            className={`rounded border px-2 py-0.5 text-xs ${
-              reason === filter
-                ? 'border-primary-500 bg-primary-500 text-white'
-                : 'border-gray-300 hover:bg-gray-100'
+            className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+              reason === filter ? 'bg-primary-500 text-white' : 'bg-canvas hover:bg-line'
             }`}
             onClick={() => setChosenReason(reason === filter ? null : reason)}
           >
@@ -38,16 +37,18 @@ const ChecksPanel: React.FC<ChecksPanelProps> = ({ checks, onShow }) => {
           </button>
         ))}
       </div>
-      <ul>
+      <ul className="-mx-2">
         {shown.map(({ uid, label, reasons, boxUids }) => (
-          <li key={uid} className="border-b border-gray-100">
+          <li key={uid}>
             <button
               type="button"
-              className="w-full py-1.5 text-left hover:bg-gray-100"
+              className="w-full rounded-lg px-2 py-2 text-left hover:bg-canvas"
               onClick={() => onShow(boxUids)}
             >
-              <span className="block text-sm break-words">{label}</span>
-              <span className="block text-xs text-gray-600">
+              <span className="block text-[13px] font-medium break-words">
+                <UnitName label={label} />
+              </span>
+              <span className="block text-xs text-ink-soft">
                 {boxUids.length > 1 && `${boxUids.length} boxes. `}
                 {reasons.join(', ')}
               </span>

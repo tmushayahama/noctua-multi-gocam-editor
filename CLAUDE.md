@@ -42,6 +42,10 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
 A box can hold several units of one model (`copies.ts`), so a box and a model don't name one unit: pass
 its `uid`, and count models with `getModelIds`.
 
+The page is drawn as a cell: units are proteins, models are colored beads on them, cell types have a membrane. Shapes
+come from `blobs.ts`, colors from `graph/colors.ts` (`getModelBead` for a model) and `index.css`. The graph lies behind
+the panels, so fit and center it in the free part (`frame` in `camCanvas.ts`).
+
 A save changes one model, and every request needs an ID from `createPacketId()`, or the page reports its own change as someone else's.
 
 RTK Query endpoints are injected into the one `apiService` and pass absolute URLs. New slices are registered in `store.ts`.

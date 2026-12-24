@@ -1,9 +1,11 @@
 import type React from 'react'
 import { ModelActions } from '@/features/editing/components/EditActions'
+import { ModelLine, ModelBeads, UnitName } from '@/features/gocam/components/ModelColors'
 import type { GraphModel } from '@/features/gocam/models/cam'
 import { getCopyDifference, getCopyName, getModelIds } from '@/features/gocam/services/copies'
 import type { JoinedEdge, JoinedGraph } from '@/features/gocam/services/joinServices'
 import { findBoxes, getBoxLabel } from '@/features/gocam/services/joinServices'
+import { getEdgeColor } from '../graph/colors'
 import EvidenceList from './EvidenceList'
 
 interface ArrowDetailsProps {
@@ -15,8 +17,8 @@ interface ArrowDetailsProps {
 /** The models behind an arrow, and the evidence each of them gives. */
 const ArrowDetails: React.FC<ArrowDetailsProps> = ({ arrow, graph, models }) => {
   const { label, sourceId, targetId, edges } = arrow
-  const getName = (uid: string) => findBoxes(graph, [uid]).map(getBoxLabel)[0]
-  const modelCount = getModelIds(edges).length
+  const getName = (uid: string) => findBoxes(graph, [uid]).map(getBoxLabel)[0] ?? ''
+  const modelIds = getModelIds(edges)
   /** "GNB5 Hsap copy 2 (Inputs: RGS7 Hsap)", or nothing when its model has only one. */
   const getCopy = (uid: string) => {
     const [box] = findBoxes(graph, [uid])
@@ -28,15 +30,30 @@ const ArrowDetails: React.FC<ArrowDetailsProps> = ({ arrow, graph, models }) => 
 
   return (
     <div className="flex flex-col gap-4">
-      <h3 className="text-base font-bold break-words">{label}</h3>
-      <p className="text-sm">
-        From <b>{getName(sourceId)}</b> to <b>{getName(targetId)}</b>
-      </p>
+      <header className="flex flex-col gap-2">
+        <h3
+          className="border-l-4 pl-3 font-display text-xl leading-tight font-bold break-words"
+          style={{ borderColor: getEdgeColor(arrow.id).line }}
+        >
+          {label}
+        </h3>
+        <p className="text-[13px]">
+          From{' '}
+          <b>
+            <UnitName label={getName(sourceId)} />
+          </b>{' '}
+          to{' '}
+          <b>
+            <UnitName label={getName(targetId)} />
+          </b>
+        </p>
+        <p className="flex items-center gap-2 text-xs text-ink-soft">
+          <ModelBeads modelIds={modelIds} />
+          <span>{modelIds.length === 1 ? '1 model' : `${modelIds.length} models`}</span>
+        </p>
+      </header>
       <section>
-        <h4 className="text-xs font-bold text-gray-600">
-          {modelCount === 1 ? '1 model' : `${modelCount} models`}
-        </h4>
-        <ul>
+        <ul className="flex flex-col gap-3">
           {edges.map(edge => {
             const { uid, modelId, evidence } = edge
             const title = models.find(({ id }) => id === modelId)?.title || modelId
@@ -44,19 +61,19 @@ const ArrowDetails: React.FC<ArrowDetailsProps> = ({ arrow, graph, models }) => 
             const to = getCopy(edge.targetId)
             const copies = [from && `from ${from}`, to && `to ${to}`].filter(Boolean).join(' ')
             return (
-              <li
-                key={uid}
-                className="flex flex-col gap-1 border-b border-gray-100 py-1 text-sm break-words"
-              >
-                {title}
-                {copies && <p className="text-xs first-letter:uppercase">{copies}</p>}
-                <EvidenceList evidence={evidence} />
-                <ModelActions
-                  modelId={modelId}
-                  where={[title, copies].filter(Boolean).join(', ')}
-                  uid={uid}
-                  item="Relation"
-                />
+              <li key={uid}>
+                <ModelLine modelId={modelId} models={models}>
+                  <div className="mt-1 flex flex-col gap-1.5">
+                    {copies && <p className="text-xs first-letter:uppercase">{copies}</p>}
+                    <EvidenceList evidence={evidence} />
+                    <ModelActions
+                      modelId={modelId}
+                      where={[title, copies].filter(Boolean).join(', ')}
+                      uid={uid}
+                      item="Relation"
+                    />
+                  </div>
+                </ModelLine>
               </li>
             )
           })}

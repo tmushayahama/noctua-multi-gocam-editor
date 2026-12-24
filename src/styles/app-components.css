@@ -6,21 +6,66 @@
 
 /* Graph canvas: when zoomed out, boxes show their name in large letters instead of all their text.
    Hidden with `visibility`, because JointJS measures the text of arrow labels. */
-.graph-canvas [joint-selector='farLabel'],
-.graph-canvas.is-far :is([joint-selector='label'], [joint-selector='count']),
+.graph-canvas [joint-selector^='far'],
+.graph-canvas.is-far
+  :is([joint-selector='label'], [joint-selector='count'], [joint-selector='place']),
+.graph-canvas.is-far
+  [data-type='noctua.NodeCellList']
+  :is([joint-selector='body'], [joint-selector='shadow'], [joint-selector='sheet']),
 .graph-canvas.is-far .joint-port,
 .graph-canvas.is-far .joint-link .labels {
   visibility: hidden;
 }
 
-.graph-canvas.is-far :is([joint-selector='farLabel'], [joint-selector='dot']),
+.graph-canvas.is-far [joint-selector^='far'],
 .graph-canvas.is-far [data-type='noctua.CellBox'] [joint-selector='label'] {
   visibility: visible;
 }
 
+/* From far away, thin things are drawn thicker, or they would disappear. */
+.graph-canvas.is-far .joint-link [joint-selector='line'] {
+  stroke-width: var(--line-width);
+  vector-effect: non-scaling-stroke;
+}
+
+.graph-canvas.is-far .joint-link [joint-selector='line'][stroke-width='5'] {
+  stroke-width: 3px;
+}
+
+.graph-canvas.is-far marker path {
+  scale: 2;
+}
+
+/* Letters take the same room at every zoom, so text measured from far away fits up close. */
+.graph-canvas text {
+  text-rendering: geometricPrecision;
+}
+
 .graph-rectangle {
   position: absolute;
-  border: 1px dashed #1e88e5;
-  background: rgb(30 136 229 / 12%);
+  border: 2px dashed var(--color-primary-500);
+  border-radius: 18px;
+  background: rgb(15 100 99 / 12%);
   pointer-events: none;
+}
+
+/* Proteins drift sideways in a membrane. */
+.membrane-protein {
+  animation: drift 26s ease-in-out infinite alternate;
+}
+
+@keyframes drift {
+  from {
+    transform: translateX(-36px) rotate(-5deg);
+  }
+
+  to {
+    transform: translateX(36px) rotate(6deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .membrane-protein {
+    animation: none;
+  }
 }

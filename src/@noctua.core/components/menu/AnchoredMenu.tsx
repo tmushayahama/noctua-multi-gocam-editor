@@ -136,7 +136,7 @@ const AnchoredMenu = ({
     <Portal>
       <div
         ref={setEl}
-        className={`z-[1300] min-w-[160px] rounded-md border border-gray-200 bg-primary-100 py-1 text-gray-900 shadow-lg ${className ?? ''}`}
+        className={`z-[1300] min-w-[160px] rounded-lg border border-line bg-white p-1 text-ink shadow-lg ${className ?? ''}`}
         style={{ position: 'fixed', visibility: 'hidden' }}
       >
         {children}
@@ -156,7 +156,7 @@ interface MenuItemProps {
 }
 
 const MENU_ITEM_CLASS =
-  'block w-full px-3 py-1.5 text-left text-sm text-gray-900 hover:bg-primary-200 disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:bg-transparent'
+  'block w-full rounded-md px-3 py-1.5 text-left text-[13px] text-ink hover:bg-canvas disabled:cursor-not-allowed disabled:text-gray-400 disabled:hover:bg-transparent'
 
 export const MenuItem = ({
   onClick,

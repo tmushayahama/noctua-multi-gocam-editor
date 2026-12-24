@@ -83,7 +83,7 @@ const SimpleDialog = ({
         {children}
       </div>
       {showActions && (
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-gray-200 bg-gray-50 px-4 py-3">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-line bg-white px-4 py-3">
           <Button onClick={onClose} variant="outline">
             {cancelLabel}
           </Button>

@@ -12,7 +12,7 @@ const getReferenceUrl = (reference: string): string | null => {
 const EvidenceItem: React.FC<{ evidence: Evidence }> = ({ evidence }) => {
   const url = getReferenceUrl(evidence.reference)
   return (
-    <div className="text-xs text-gray-600">
+    <div className="text-xs text-ink-soft">
       {evidence.label}{' '}
       {url ? (
         <a className="underline" href={url} target="_blank" rel="noreferrer">
@@ -31,7 +31,7 @@ const EvidenceList: React.FC<{ evidence: Evidence[] }> = ({ evidence }) =>
   evidence.length > 0 ? (
     evidence.map(item => <EvidenceItem key={item.uid} evidence={item} />)
   ) : (
-    <div className="text-xs text-gray-600">No evidence</div>
+    <div className="text-xs text-ink-soft">No evidence</div>
   )
 
 export default EvidenceList

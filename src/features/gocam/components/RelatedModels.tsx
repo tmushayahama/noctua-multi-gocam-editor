@@ -46,7 +46,7 @@ const RelatedModelList: React.FC = () => {
   return (
     <>
       {geneProducts.length > MAX_GENE_PRODUCTS && (
-        <p className="mb-2 text-xs text-gray-600">
+        <p className="mb-2 text-xs text-ink-soft">
           Searched for the {MAX_GENE_PRODUCTS} gene products that the most open models have.
         </p>
       )}
@@ -55,10 +55,10 @@ const RelatedModelList: React.FC = () => {
       ) : (
         <ul>
           {related.map(({ id, title, state, geneProducts }) => (
-            <li key={id} className="flex items-start gap-3 border-b border-gray-200 py-2">
+            <li key={id} className="flex items-start gap-3 border-b border-line py-2">
               <div className="min-w-0 flex-1 break-words">
-                {title || id} <span className="text-xs text-gray-600">{state}</span>
-                <div className="text-xs text-gray-600">Also has {geneProducts.join(', ')}</div>
+                {title || id} <span className="text-xs text-ink-soft">{state}</span>
+                <div className="text-xs text-ink-soft">Also has {geneProducts.join(', ')}</div>
               </div>
               <Button size="compact-xs" variant="default" onClick={() => addModels([id])}>
                 Open
@@ -81,6 +81,7 @@ const RelatedModels: React.FC = () => {
       <Button
         size="xs"
         variant="default"
+        fullWidth
         disabled={models.length === 0 || isLoading}
         onClick={() => setIsOpen(true)}
       >

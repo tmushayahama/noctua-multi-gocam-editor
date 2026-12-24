@@ -1,6 +1,8 @@
 import type React from 'react'
 import { Button } from '@mantine/core'
 import { useAppDispatch } from '@/app/hooks'
+import { SelectionActions } from '@/features/editing/components/EditActions'
+import { ModelLine } from '@/features/gocam/components/ModelColors'
 import type { GraphModel } from '@/features/gocam/models/cam'
 import type { JoinRule } from '@/features/gocam/models/joinOptions'
 import { getModelIds } from '@/features/gocam/services/copies'
@@ -9,7 +11,9 @@ import { getBoxLabel } from '@/features/gocam/services/joinServices'
 import type { NearMiss } from '@/features/gocam/services/nearMisses'
 import { getDifferences } from '@/features/gocam/services/nearMisses'
 import { UNIT_FIELDS } from '@/features/gocam/services/unitFields'
+import { NEAR_MISS_COLOR } from '../graph/colors'
 import { treatAsSame } from '../slices/viewSlice'
+import { Badge, DetailRow } from './DetailParts'
 
 interface NearMissDetailsProps {
   boxes: [JoinedActivity, JoinedActivity]
@@ -22,21 +26,22 @@ interface NearMissDetailsProps {
 const NearMissDetails: React.FC<NearMissDetailsProps> = ({ boxes, nearMiss, rule, models }) => {
   const dispatch = useAppDispatch()
   const [a, b] = boxes
-  const getTitles = ({ activities }: JoinedActivity) =>
-    getModelIds(activities).map(
-      modelId => models.find(({ id }) => id === modelId)?.title || modelId
-    )
 
   return (
-    <div className="flex flex-col gap-4">
-      <h3 className="text-base font-bold break-words">{getBoxLabel(a)}: nearly the same</h3>
-      <p className="text-sm">
+    <>
+      <h3
+        className="border-l-4 pl-3 font-display text-xl leading-tight font-bold break-words"
+        style={{ borderColor: NEAR_MISS_COLOR.line }}
+      >
+        {getBoxLabel(a)}: nearly the same
+      </h3>
+      <p className="text-[13px] leading-snug">
         These two boxes have the same enabler and function. They are apart because:{' '}
         <b>{nearMiss.reasons.join(', ')}</b>.
       </p>
-      <div className="flex flex-col items-start gap-1">
+      <SelectionActions boxes={boxes} />
+      <div className="flex flex-col gap-1.5">
         <Button
-          size="compact-xs"
           variant="default"
           onClick={() =>
             dispatch(treatAsSame([...a.activities, ...b.activities].map(({ uid }) => uid)))
@@ -44,45 +49,41 @@ const NearMissDetails: React.FC<NearMissDetailsProps> = ({ boxes, nearMiss, rule
         >
           Treat as same (this view only)
         </Button>
-        <p className="text-xs text-gray-600">
+        <p className="text-xs text-ink-soft">
           This changes the drawing, not the models. If a term is wrong, use "Change a term".
         </p>
       </div>
-      {boxes.map((box, index) => (
-        <section key={box.uid}>
-          <h4 className="text-xs font-bold text-gray-600">Box {index + 1}</h4>
-          <ul className="text-sm">
-            {getTitles(box).map(title => (
-              <li key={title} className="border-b border-gray-100 py-1 break-words">
-                {title}
-              </li>
+      <div>
+        {getDifferences(a, b, rule).map(({ field, terms, keepsApart }) => (
+          <DetailRow
+            key={field}
+            label={
+              <>
+                {UNIT_FIELDS[field]}
+                <Badge tone={keepsApart ? 'danger' : 'quiet'}>
+                  {keepsApart ? 'Keeps them apart' : 'Ignored'}
+                </Badge>
+              </>
+            }
+          >
+            {terms.map((labels, index) => (
+              <p key={index} className="py-0.5 break-words">
+                <span className="text-xs text-ink-soft">Box {index + 1}: </span>
+                {labels.join(', ') || 'None given'}
+              </p>
             ))}
-          </ul>
-        </section>
-      ))}
-      {getDifferences(a, b, rule).map(({ field, terms, keepsApart }) => (
-        <section key={field}>
-          <h4 className="flex items-center gap-2 text-xs font-bold text-gray-600">
-            {UNIT_FIELDS[field]}
-            <span
-              className={`rounded border px-1 font-normal ${
-                keepsApart
-                  ? 'border-red-300 bg-red-100 text-red-900'
-                  : 'border-gray-300 bg-gray-100 text-gray-700'
-              }`}
-            >
-              {keepsApart ? 'Keeps them apart' : 'Ignored'}
-            </span>
-          </h4>
-          {terms.map((labels, index) => (
-            <p key={index} className="text-sm break-words">
-              <span className="text-xs text-gray-600">Box {index + 1}: </span>
-              {labels.join(', ') || 'None given'}
-            </p>
+          </DetailRow>
+        ))}
+      </div>
+      {boxes.map((box, index) => (
+        <section key={box.uid} className="flex flex-col gap-2.5">
+          <h4 className="text-[13px] font-bold">Box {index + 1}</h4>
+          {getModelIds(box.activities).map(modelId => (
+            <ModelLine key={modelId} modelId={modelId} models={models} />
           ))}
         </section>
       ))}
-    </div>
+    </>
   )
 }
 

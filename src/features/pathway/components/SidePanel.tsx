@@ -1,9 +1,11 @@
 import type React from 'react'
 import { useMemo } from 'react'
-import { SegmentedControl } from '@mantine/core'
+import { Tabs } from '@mantine/core'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { SelectionActions } from '@/features/editing/components/EditActions'
+import { UnitName } from '@/features/gocam/components/ModelColors'
 import type { GraphModel } from '@/features/gocam/models/cam'
+import { ActivityType } from '@/features/gocam/models/cam'
 import { getJoinChecks } from '@/features/gocam/services/joinChecks'
 import { findArrow, findBoxes, getBoxLabel } from '@/features/gocam/services/joinServices'
 import { getNearMiss } from '@/features/gocam/services/nearMisses'
@@ -13,9 +15,11 @@ import type { SidePanelTab } from '../slices/viewSlice'
 import { selectSelectedUids, selectTab, setSelection, setTab } from '../slices/viewSlice'
 import ArrowDetails from './ArrowDetails'
 import BoxDetails from './BoxDetails'
+import { Molecule, Protein } from './CellShapes'
 import ChecksPanel from './ChecksPanel'
 import ChemicalLinkDetails from './ChemicalLinkDetails'
 import NearMissDetails from './NearMissDetails'
+import Overview from './Overview'
 
 interface SidePanelProps {
   graph: DrawnGraph
@@ -37,18 +41,18 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
   const checks = useMemo(() => getJoinChecks(graph, joinRule, models), [graph, joinRule, models])
 
   return (
-    <aside className="flex h-full w-80 shrink-0 flex-col border-l border-gray-300 bg-white">
-      <SegmentedControl
-        className="m-3 shrink-0"
-        size="xs"
+    <aside className="relative z-10 flex h-full w-72 shrink-0 flex-col overflow-hidden rounded-[26px] bg-white shadow-panel min-[1400px]:w-[22rem]">
+      <Tabs
+        className="shrink-0"
         value={tab}
         onChange={value => dispatch(setTab(value as SidePanelTab))}
-        data={[
-          { value: 'details', label: 'Details' },
-          { value: 'checks', label: `Checks (${checks.length})` },
-        ]}
-      />
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+      >
+        <Tabs.List grow>
+          <Tabs.Tab value="details">Details</Tabs.Tab>
+          <Tabs.Tab value="checks">Checks ({checks.length})</Tabs.Tab>
+        </Tabs.List>
+      </Tabs>
+      <div className="min-h-0 flex-1 overflow-y-auto p-5">
         {tab === 'checks' ? (
           <ChecksPanel checks={checks} onShow={onShow} />
         ) : arrow && selected.length === 0 ? (
@@ -56,12 +60,9 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
         ) : chemicalLink && selected.length === 0 ? (
           <ChemicalLinkDetails link={chemicalLink} models={models} />
         ) : selected.length === 0 ? (
-          <p className="text-sm text-gray-600">
-            Click a box or an arrow to see the models behind it.
-          </p>
+          <Overview graph={graph} onShow={onShow} />
         ) : (
-          <div className="flex flex-col gap-3">
-            <SelectionActions boxes={selected} />
+          <div className="flex flex-col gap-4">
             {selected.length === 1 ? (
               <BoxDetails key={first.uid} box={first} models={models} />
             ) : nearMiss ? (
@@ -72,22 +73,32 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
                 models={models}
               />
             ) : (
-              <section>
-                <h3 className="mb-1 text-sm font-bold">{selected.length} selected</h3>
-                <ul>
+              <>
+                <h3 className="font-display text-2xl leading-tight font-bold">
+                  {selected.length} selected
+                </h3>
+                <SelectionActions boxes={selected} />
+                <ul className="-mx-2">
                   {selected.map(box => (
-                    <li key={box.uid} className="border-b border-gray-100">
+                    <li key={box.uid}>
                       <button
                         type="button"
-                        className="w-full py-1.5 text-left text-sm break-words hover:bg-gray-100"
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-sm font-medium hover:bg-canvas"
                         onClick={() => dispatch(setSelection([box.uid]))}
                       >
-                        {getBoxLabel(box)}
+                        {box.type === ActivityType.MOLECULE ? (
+                          <Molecule />
+                        ) : (
+                          <Protein label={getBoxLabel(box)} />
+                        )}
+                        <span className="min-w-0 break-words">
+                          <UnitName label={getBoxLabel(box)} />
+                        </span>
                       </button>
                     </li>
                   ))}
                 </ul>
-              </section>
+              </>
             )}
           </div>
         )}
