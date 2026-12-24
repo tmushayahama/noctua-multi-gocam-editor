@@ -23,6 +23,7 @@ export const SINGLE_COLOR = '#f1f5f4'
 
 /** For what the app works out itself, and is not in a model. */
 export const CHEMICAL_LINK_COLOR = { line: '#b27700', text: '#754d00', fill: '#fff2c9' }
+export const PROTEIN_LINK_COLOR = { line: '#5c43c4', text: '#43309a' }
 export const NEAR_MISS_COLOR = { line: '#c22f8b', text: '#961f69' }
 
 export const SELECTED_COLOR = '#1746d8'

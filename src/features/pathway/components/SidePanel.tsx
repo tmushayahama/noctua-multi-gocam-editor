@@ -20,6 +20,7 @@ import ChecksPanel from './ChecksPanel'
 import ChemicalLinkDetails from './ChemicalLinkDetails'
 import NearMissDetails from './NearMissDetails'
 import Overview from './Overview'
+import ProteinLinkDetails from './ProteinLinkDetails'
 
 interface SidePanelProps {
   graph: DrawnGraph
@@ -36,6 +37,7 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
   const selected = [...new Set(selectedUids.flatMap(uid => findBoxes(graph, [uid])))]
   const arrow = findArrow(graph, selectedUids)
   const chemicalLink = graph.chemicalLinks.find(({ uid }) => selectedUids.includes(uid))
+  const proteinLink = graph.proteinLinks.find(({ uid }) => selectedUids.includes(uid))
   const [first, second] = selected
   const nearMiss = selected.length === 2 && getNearMiss(first, second, joinRule, models)
   const checks = useMemo(() => getJoinChecks(graph, joinRule, models), [graph, joinRule, models])
@@ -59,6 +61,8 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
           <ArrowDetails arrow={arrow} graph={graph} models={models} />
         ) : chemicalLink && selected.length === 0 ? (
           <ChemicalLinkDetails link={chemicalLink} models={models} />
+        ) : proteinLink && selected.length === 0 ? (
+          <ProteinLinkDetails link={proteinLink} models={models} />
         ) : selected.length === 0 ? (
           <Overview graph={graph} onShow={onShow} />
         ) : (

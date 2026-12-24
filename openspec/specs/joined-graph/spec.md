@@ -107,7 +107,7 @@ a bar, and every other one in an arrowhead.
 
 ### Requirement: Molecules are separate
 
-The system SHALL draw each molecule of each model as its own circle, unless "Join molecules inside the cell" is on, showing its name and, when the model gives one, its location.
+The system SHALL draw each molecule of each model as its own circle, unless "Join molecules" is on, showing its name and, when the model gives one, its location.
 
 #### Scenario: Same molecule in two models
 

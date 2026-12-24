@@ -14,7 +14,7 @@ import RelatedModels from './RelatedModels'
 import SpeciesNotice from './SpeciesNotice'
 
 interface ModelsPanelProps {
-  /** The models without a shared box or chemical link. */
+  /** The models without a shared box or a link. */
   unlinkedModelIds: string[]
 }
 

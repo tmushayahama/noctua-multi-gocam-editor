@@ -105,8 +105,8 @@ makes too many links unless limited to output of one and input of another, at a 
 Common chemicals need to be excluded. Draw these as links between units, in a different line style,
 and keep them off by default.
 
-Molecules in the synaptic cleft are the known exception where even the same chemical at the same
-location should stay separate (rule 4 in [prototype-review.md](prototype-review.md)).
+Molecules in the synaptic cleft were thought to be an exception that should stay separate (rule 4 in
+[prototype-review.md](prototype-review.md)). The curators have since said that they are not.
 
 ## Limits of this test
 

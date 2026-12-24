@@ -4,12 +4,14 @@ import { getChemicalLinks, getLinkedMolecules } from '@/features/gocam/services/
 import { getModelIds } from '@/features/gocam/services/copies'
 import { getSharedGraph, joinModels } from '@/features/gocam/services/joinServices'
 import { getNearMisses } from '@/features/gocam/services/nearMisses'
+import { getLinkedUnits, getProteinLinks } from '@/features/gocam/services/proteinLinks'
 import type { DrawnGraph } from '../graph/camCanvas'
 import {
   selectHidesUnlinked,
   selectSharedOnly,
   selectShowsChemicalLinks,
   selectShowsNearMisses,
+  selectShowsProteinLinks,
 } from '../slices/viewSlice'
 import { useGraphOptions } from './useGraphOptions'
 import { useVisibleModels } from './useVisibleModels'
@@ -21,16 +23,20 @@ export const useJoinedGraph = () => {
   const sharedOnly = useAppSelector(selectSharedOnly)
   const hidesUnlinked = useAppSelector(selectHidesUnlinked)
   const showsChemicalLinks = useAppSelector(selectShowsChemicalLinks)
+  const showsProteinLinks = useAppSelector(selectShowsProteinLinks)
   const showsNearMisses = useAppSelector(selectShowsNearMisses)
 
   const unlinkedModelIds = useMemo(() => {
     const graph = joinModels(visibleModels, joinRule)
     const linkedIds = getModelIds([
       ...getSharedGraph(graph).activities.flatMap(box => box.activities),
-      ...(showsChemicalLinks ? getChemicalLinks(graph).flatMap(getLinkedMolecules) : []),
+      ...(showsChemicalLinks
+        ? getChemicalLinks(graph, visibleModels).flatMap(getLinkedMolecules)
+        : []),
+      ...(showsProteinLinks ? getProteinLinks(graph, visibleModels).flatMap(getLinkedUnits) : []),
     ])
     return visibleModels.map(({ id }) => id).filter(id => !linkedIds.includes(id))
-  }, [visibleModels, joinRule, showsChemicalLinks])
+  }, [visibleModels, joinRule, showsChemicalLinks, showsProteinLinks])
   const drawnModels = useMemo(
     () =>
       hidesUnlinked
@@ -43,10 +49,11 @@ export const useJoinedGraph = () => {
     const graph = sharedOnly ? getSharedGraph(joined) : joined
     return {
       ...graph,
-      chemicalLinks: showsChemicalLinks ? getChemicalLinks(graph) : [],
+      chemicalLinks: showsChemicalLinks ? getChemicalLinks(graph, drawnModels) : [],
+      proteinLinks: showsProteinLinks ? getProteinLinks(graph, drawnModels) : [],
       nearMisses: showsNearMisses ? getNearMisses(graph, joinRule, drawnModels) : [],
     }
-  }, [drawnModels, joinRule, sharedOnly, showsChemicalLinks, showsNearMisses])
+  }, [drawnModels, joinRule, sharedOnly, showsChemicalLinks, showsProteinLinks, showsNearMisses])
   /**
    * What the curator chose to see. Equal when only what is in the models changed, or what was joined
    * or split by hand, so the rest stays where it is.
@@ -57,6 +64,7 @@ export const useJoinedGraph = () => {
     layout,
     sharedOnly,
     showsChemicalLinks,
+    showsProteinLinks,
     drawnModels.map(({ id }) => id),
   ])
   return {

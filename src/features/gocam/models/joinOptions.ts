@@ -61,7 +61,7 @@ export const JOIN_OPTIONS: Record<JoinOption, JoinOptionInfo> = {
   inputs: { label: 'Same inputs', field: 'inputs', reason: 'Inputs differ' },
   outputs: { label: 'Same outputs', field: 'outputs', reason: 'Outputs differ' },
   downstream: { label: 'Same downstream units', reason: 'Downstream units differ' },
-  molecules: { label: 'Join molecules inside the cell' },
+  molecules: { label: 'Join molecules' },
 }
 
 export const isJoinOption = (name: string): name is JoinOption => Object.hasOwn(JOIN_OPTIONS, name)

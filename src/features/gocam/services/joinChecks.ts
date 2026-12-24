@@ -121,12 +121,14 @@ export function getJoinChecks(
     boxUids: [box.uid],
   }))
 
-  const withoutLocation = getChemicalsWithoutLocation(graph).map(({ chemical, boxUids }) => ({
-    uid: `location ${chemical.id}`,
-    label: getTermLabel(chemical),
-    reasons: ['Location missing for a chemical link'],
-    boxUids,
-  }))
+  const withoutLocation = getChemicalsWithoutLocation(graph, models).map(
+    ({ chemical, boxUids }) => ({
+      uid: `location ${chemical.id}`,
+      label: getTermLabel(chemical),
+      reasons: ['Location missing for a chemical link'],
+      boxUids,
+    })
+  )
 
   return [...apart, ...mixed, ...obsolete, ...withoutLocation].sort((a, b) =>
     a.label.localeCompare(b.label)

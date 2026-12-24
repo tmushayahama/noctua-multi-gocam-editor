@@ -6,17 +6,18 @@ import type { ColorBy } from '../graph/camCanvas'
 export type SidePanelTab = 'details' | 'checks'
 
 interface ViewState {
-  /** Boxes, by a unit in them, or an arrow or chemical link. */
+  /** Boxes, by a unit in them, or an arrow, chemical link or protein link. */
   selectedUids: string[]
   colorBy: ColorBy
   highlightedModelId: string | null
   sharedOnly: boolean
   showsChemicalLinks: boolean
+  showsProteinLinks: boolean
   showsNearMisses: boolean
   exceptions: JoinExceptions
   /** Hidden by the curator, one by one. */
   hiddenModelIds: string[]
-  /** Leaves out models without a shared box or chemical link. */
+  /** Leaves out models without a shared box or a link. */
   hidesUnlinked: boolean
   tab: SidePanelTab
 }
@@ -27,6 +28,7 @@ const initialState: ViewState = {
   highlightedModelId: null,
   sharedOnly: false,
   showsChemicalLinks: true,
+  showsProteinLinks: true,
   showsNearMisses: true,
   exceptions: { joined: [], split: [] },
   hiddenModelIds: [],
@@ -53,6 +55,9 @@ export const viewSlice = createSlice({
     },
     setShowsChemicalLinks: (state, action: PayloadAction<boolean>) => {
       state.showsChemicalLinks = action.payload
+    },
+    setShowsProteinLinks: (state, action: PayloadAction<boolean>) => {
+      state.showsProteinLinks = action.payload
     },
     setShowsNearMisses: (state, action: PayloadAction<boolean>) => {
       state.showsNearMisses = action.payload
@@ -97,6 +102,7 @@ export const viewSlice = createSlice({
     selectHighlightedModelId: state => state.highlightedModelId,
     selectSharedOnly: state => state.sharedOnly,
     selectShowsChemicalLinks: state => state.showsChemicalLinks,
+    selectShowsProteinLinks: state => state.showsProteinLinks,
     selectShowsNearMisses: state => state.showsNearMisses,
     selectExceptions: state => state.exceptions,
     selectHiddenModelIds: state => state.hiddenModelIds,
@@ -111,6 +117,7 @@ export const {
   toggleHighlightedModel,
   setSharedOnly,
   setShowsChemicalLinks,
+  setShowsProteinLinks,
   setShowsNearMisses,
   treatAsSame,
   splitBox,
@@ -126,6 +133,7 @@ export const {
   selectHighlightedModelId,
   selectSharedOnly,
   selectShowsChemicalLinks,
+  selectShowsProteinLinks,
   selectShowsNearMisses,
   selectExceptions,
   selectHiddenModelIds,

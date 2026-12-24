@@ -6,7 +6,8 @@ next to the title here, e.g. `(#3)`, and use it in the OpenSpec proposal.
 
 **Status (2026-12-23):** everything down to "Dependencies" is built. It was merged in #10, except "Open
 together", which waits in the landing page repository. The issues after it come from the GO-CAM Collator
-specs. All are built except "Pathogens", which waits for examples.
+specs. All are built except "Host and microbe", which waits for rules from the curators. Their answers of
+2026-12-24 are built too (#18, #19).
 
 **Words used**
 
@@ -22,6 +23,8 @@ specs. All are built except "Pathogens", which waits for examples.
   (2026-12-23). See [research/collator-specs.md](research/collator-specs.md).
 - Units join when enabler and MF match, as the Collator specs decide (changed 2026-12-23; it was enabler,
   MF and BP). BP, or both, can be chosen instead. Rod and cone versions of a unit therefore become one box.
+- A chemical links models wherever it is, also outside the cell, unless it is a currency chemical. A protein that is
+  an input in one model and active in another links them too (answers from the curators, 2026-12-24).
 - When a shared box is edited, the curator ticks which models change.
 - When a term changes, the curator is asked every time what happens to its evidence.
 - Tens of models at once (about 40), drawn with JointJS.
@@ -224,10 +227,24 @@ Part of this belongs in the `noctua-landing-page` repository.
 - [x] Let the curator turn them off
 - [x] List a chemical as a check when its location is missing on one side
 
-**To confirm with curators:** counting activators and inhibitors is a best guess. The Collator specs say
-input only, but then the three example models have no link.
+---
 
-So is leaving out chemicals outside the cell, such as glutamate in the synaptic cleft.
+# Chemical links: follow the curators' answers (#18)
+
+- [x] A chemical that activates or inhibits a unit counts as used by it, as before
+- [x] Chemicals outside the cell link models too, such as glutamate in the synaptic cleft
+- [x] No links for the currency chemicals of the GO wiki, in every form that models use. Sodium does link
+- [x] Never link models that give different species
+- [x] "Join molecules" also joins those outside the cell
+
+---
+
+# Protein links: active in one model, input in another (#19)
+
+- [x] A dashed line from the unit that has the protein as input to the box where it is active
+- [x] Only where no relation connects the two boxes already
+- [x] Details that name the models on both sides, and no Edit or Delete
+- [x] A switch in the key, and in the exported graph
 
 ---
 
@@ -250,11 +267,12 @@ So is leaving out chemicals outside the cell, such as glutamate in the synaptic 
 
 ---
 
-# Pathogens: link a pathogen model to its host
+# Host and microbe: decide what links them (#20)
 
-Waits for an example set from curators. The copy of the Noctua models used here has five with SARS-CoV-2
-proteins, and all five give human as their only species. So none is a pathogen model, and the species of a
-model may not be enough to recognize one.
+Waits for rules from the curators. Their example set is about gut bacteria: `62f58d8800002115`, `666b894f00001546`
+and `62f58d8800001738`. Two of the three give two species each, and in those the bacterium and its host are in the same
+model, connected by chemicals such as tryptamine, not by proteins. The Collator specs expect a protein of the pathogen
+that is an input in the host model.
 
-- [ ] Link a pathogen's protein, active in its own model, to the unit in the host model it is an input of
-- [ ] Say so when a pathogen model has no link to the open host models
+- [ ] Decide what links a host model to one with a microbe: chemicals, proteins or both
+- [ ] Decide how to tell which species a unit belongs to in a model that gives two
