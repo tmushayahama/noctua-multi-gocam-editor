@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Noctua Multi GO-CAM Editor — a React 19 + TypeScript SPA, embedded in Noctua as a workbench, for viewing and editing many GO-CAM models together. It follows the Noctua Visual Pathway Editor's stack: Vite, Tailwind CSS v4, Redux Toolkit + RTK Query, Mantine v9.
 
-So far it opens models from a list of IDs, draws them as one graph with matching units joined, and has tools to read that graph (join options, details, search, colors, cell type layout, checks) and dialogs to change it: single units and relations, or one term in many models.
+So far it opens models from a list of IDs, draws them as one graph with matching units joined, and has tools to read that graph (join options, details, search, colors, layouts by cell type or model, checks) and dialogs to change it: single units and relations, or one term in many models.
 
 ### Directories to Ignore
 

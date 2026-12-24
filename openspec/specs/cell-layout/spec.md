@@ -7,7 +7,7 @@ Show where the steps of a pathway happen by arranging them in boxes for cell typ
 
 ### Requirement: A box per cell type
 
-The system SHALL offer the layouts "Flow" and "Cell types". In "Cell types", units SHALL be drawn
+The system SHALL offer the layouts "Flow", "Cell types" and "Models". In "Cell types", units SHALL be drawn
 inside a box for their cell type, and inside that in a box for their location. A cell type that is part
 of another SHALL have its own box, named for example "ON-bipolar cell, part of cone retinal bipolar
 cell". The layout SHALL be part of the page address.
