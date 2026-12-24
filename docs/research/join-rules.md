@@ -8,13 +8,13 @@ built into the curator prototype (fetched 17 December 2026).
 
 Units join on **enabler + MF** by default, from the [Collator specs](collator-specs.md). The suggestion
 further down was not taken: cell type and complex components are options, and are off at first. Measured in
-the app on all 41 models, 165 units, with two units of one model never joined:
+the app on all 41 models, 165 units, with the copies of a unit in one model in the same box:
 
 | Same enabler and | Boxes | Shared | Mixed cell types | Mixed MF | Mixed BP | Boxes with "Same cell type" |
 | ---------------- | ----- | ------ | ---------------- | -------- | -------- | --------------------------- |
-| **MF**           | 64    | 39     | 21               | 0        | 3        | 90                          |
-| BP               | 66    | 41     | 24               | 1        | 0        | 90                          |
-| MF and BP        | 67    | 41     | 23               | 0        | 0        | 90                          |
+| **MF**           | 63    | 38     | 20               | 0        | 3        | 88                          |
+| BP               | 65    | 40     | 23               | 1        | 0        | 88                          |
+| MF and BP        | 66    | 40     | 22               | 0        | 0        | 88                          |
 
 - **What MF joins and BP does not:** RGS9BP, the G-protein beta/gamma complex and the SNARE complex, each in
   two different processes.

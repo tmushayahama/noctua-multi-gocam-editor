@@ -25,10 +25,10 @@ They say _bridge_, _merge_ and _near-miss_ for what is called a _shared box_, _j
 | Terms must match exactly. Broader and narrower terms come later                  | Done                                                              |
 | Process, location and cell type can be required too                              | Done                                                              |
 | So can anatomy, happens during, inputs, outputs, and the same neighboring units  | Only inputs and outputs, together                                 |
-| All copies of a unit in one model go in the shared box. "May be revisited"       | Not yet: copies stay apart                                        |
+| All copies of a unit in one model go in the shared box. "May be revisited"       | Done. Each copy can be edited on its own                          |
 | A chemical links two models: output of one, input of the other, same location    | Not yet                                                           |
 | Common chemicals such as water and ATP make no links                             | Not yet                                                           |
-| One host species per set. Orthologs never join                                   | Not yet: species is not read                                      |
+| One host species per set. Orthologs never join                                   | Done. A set of several species is allowed, with a notice          |
 | A pathogen model links to a host model where its protein is an input             | Not yet: there is no example                                      |
 | Development, review and production models, each with a badge                     | Done                                                              |
 | Everything is shown at first, with options to hide units and models with no link | "Shared only" hides units. Models can't be hidden without closing |
@@ -39,17 +39,18 @@ Two questions the specs leave open are already solved here. Several models are o
 parameter in the address. They are chosen by pasting IDs, with "Find related models", or with "Open
 together" on the landing page, which is built but not merged.
 
-### Species is a mistake waiting to happen
+### Species
 
 Genes of two species have different IDs and never join. A complex is a GO term that all species share, so
-a human and a mouse complex would be drawn as one box today. All 41 vision models state their species, so
-the information is there.
+for those the species of the model is compared. Nearly every model states it: of 1,500 models from Noctua,
+1,483 have one species, 13 none and 4 two.
 
 ### Copies of a unit and editing
 
-Two of the 41 vision models have GNB5 twice. Joining the copies gives 63 boxes instead of 64. This is the
-one decision that changes the editing part: **Edit** and **Delete** are offered once per model, and "8
-models" counts units. Each copy will need its own buttons, and the count has to be of models.
+Two of the 41 vision models have GNB5 twice, and it is common elsewhere: 324 of 2,500 models from Noctua
+have the same enabler and function more than once, some of them 11 times. This decision changes editing,
+because a model and a box no longer name one unit. Each copy has its own buttons, and the dialogs say or
+ask which copy is meant.
 
 ## What the prototype showed
 

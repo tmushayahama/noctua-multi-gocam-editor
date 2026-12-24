@@ -39,6 +39,9 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
 - `tests/` — Vitest specs mirroring `src/`; `e2e/` — Playwright specs.
 - `workbenches/` — the Noctua workbench definitions (`config.yaml`) and their build output.
 
+A box can hold several units of one model (`copies.ts`), so a box and a model don't name one unit: pass
+its `uid`, and count models with `getModelIds`.
+
 A save changes one model, and every request needs an ID from `createPacketId()`, or the page reports its own change as someone else's.
 
 RTK Query endpoints are injected into the one `apiService` and pass absolute URLs. New slices are registered in `store.ts`.
