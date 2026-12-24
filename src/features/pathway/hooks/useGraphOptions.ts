@@ -20,12 +20,18 @@ export const useGraphOptions = () => {
     }
   }, [chosen, matches, layout])
 
+  const setMatch = (match: MatchRule) =>
+    updateMatches(() => (match === DEFAULT_MATCH_RULE ? [] : [match]))
+
   return {
     layout,
     joinRule,
     setLayout: (value: GraphLayout) => updateLayouts(() => (value === 'cells' ? ['cells'] : [])),
-    setMatch: (match: MatchRule) =>
-      updateMatches(() => (match === DEFAULT_MATCH_RULE ? [] : [match])),
+    setMatch,
+    setJoinRule: ({ match, options }: JoinRule) => {
+      setMatch(match)
+      updateChosen(() => options)
+    },
     toggleJoinOption: (option: JoinOption) =>
       updateChosen(current =>
         current.includes(option) ? current.filter(name => name !== option) : [...current, option]

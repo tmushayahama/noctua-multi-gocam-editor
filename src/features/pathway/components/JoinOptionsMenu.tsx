@@ -1,14 +1,115 @@
 import type React from 'react'
+import { useMemo } from 'react'
 import { Button, Checkbox, Popover, Radio } from '@mantine/core'
 import { IoChevronDown } from 'react-icons/io5'
-import type { JoinOption, MatchRule } from '@/features/gocam/models/joinOptions'
-import { DEFAULT_MATCH_RULE, JOIN_OPTIONS, MATCH_RULES } from '@/features/gocam/models/joinOptions'
+import { useLoadedModels } from '@/features/gocam/hooks/useLoadedModels'
+import type { JoinOption, JoinRule, MatchRule } from '@/features/gocam/models/joinOptions'
+import {
+  DEFAULT_MATCH_RULE,
+  JOIN_OPTIONS,
+  JOIN_PRESETS,
+  MATCH_RULES,
+} from '@/features/gocam/models/joinOptions'
+import { countSharedUnits } from '@/features/gocam/services/joinServices'
 import { useGraphOptions } from '../hooks/useGraphOptions'
 
-const JoinOptionsMenu: React.FC = () => {
-  const { layout, joinRule, setMatch, toggleJoinOption } = useGraphOptions()
+const MATCHES = Object.keys(MATCH_RULES) as MatchRule[]
+const OPTIONS = Object.keys(JOIN_OPTIONS) as JoinOption[]
+
+const toggle = (options: JoinOption[], option: JoinOption) =>
+  options.includes(option) ? options.filter(name => name !== option) : [...options, option]
+
+const Count: React.FC<{ value: number }> = ({ value }) => (
+  <span className="text-xs text-gray-600 tabular-nums">{value}</span>
+)
+
+/** Mounted only while the menu is open, since it joins the models again for every choice. */
+const JoinOptionsForm: React.FC = () => {
+  const { layout, joinRule, setMatch, toggleJoinOption, setJoinRule } = useGraphOptions()
+  const { models } = useLoadedModels()
   const { match, options } = joinRule
-  const changeCount = options.length + (match === DEFAULT_MATCH_RULE ? 0 : 1)
+
+  const counts = useMemo(() => {
+    const count = (change: Partial<JoinRule>) =>
+      countSharedUnits(models, { ...joinRule, ...change })
+    return {
+      now: count({}),
+      matches: new Map(MATCHES.map(match => [match, count({ match })])),
+      options: new Map(
+        OPTIONS.map(option => [option, count({ options: toggle(joinRule.options, option) })])
+      ),
+    }
+  }, [models, joinRule])
+
+  const isForced = (option: JoinOption) => option === 'cell' && layout === 'cells'
+  const chosen = options.filter(option => !isForced(option))
+  const isChosen = ({ rule }: { rule: JoinRule }) =>
+    rule.match === match &&
+    rule.options.length === chosen.length &&
+    rule.options.every(option => chosen.includes(option))
+
+  return (
+    <div className="flex w-64 flex-col gap-3">
+      <div className="flex gap-1">
+        {JOIN_PRESETS.map(preset => (
+          <Button
+            key={preset.label}
+            size="compact-xs"
+            variant={isChosen(preset) ? 'filled' : 'default'}
+            aria-pressed={isChosen(preset)}
+            onClick={() => setJoinRule(preset.rule)}
+          >
+            {preset.label}
+          </Button>
+        ))}
+      </div>
+      <p className="text-xs text-gray-600">
+        <b>{counts.now === 1 ? '1 shared box' : `${counts.now} shared boxes`}</b> now. The numbers
+        say how many there would be after a click.
+      </p>
+      <Radio.Group
+        size="xs"
+        label="Units join when they have the same enabler and:"
+        value={match}
+        onChange={value => setMatch(value as MatchRule)}
+      >
+        <div className="mt-2 flex flex-col gap-2">
+          {MATCHES.map(rule => (
+            <div key={rule} className="flex justify-between">
+              <Radio size="xs" value={rule} label={MATCH_RULES[rule].label} />
+              <Count value={counts.matches.get(rule)!} />
+            </div>
+          ))}
+        </div>
+      </Radio.Group>
+      <div className="flex flex-col gap-2">
+        <p className="text-xs font-medium">Also require:</p>
+        {OPTIONS.map(option => (
+          <div
+            key={option}
+            className={`flex justify-between ${option === 'molecules' ? 'border-t border-gray-200 pt-2' : ''}`}
+          >
+            <Checkbox
+              size="xs"
+              label={JOIN_OPTIONS[option].label}
+              checked={options.includes(option)}
+              onChange={() => toggleJoinOption(option)}
+              disabled={isForced(option)}
+            />
+            {/* Molecules are not units, so that choice changes no shared box. */}
+            {!isForced(option) && option !== 'molecules' && (
+              <Count value={counts.options.get(option)!} />
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const JoinOptionsMenu: React.FC = () => {
+  const { joinRule } = useGraphOptions()
+  const changeCount = joinRule.options.length + (joinRule.match === DEFAULT_MATCH_RULE ? 0 : 1)
 
   return (
     <Popover position="bottom-start">
@@ -18,33 +119,7 @@ const JoinOptionsMenu: React.FC = () => {
         </Button>
       </Popover.Target>
       <Popover.Dropdown>
-        <Radio.Group
-          size="xs"
-          className="mb-3"
-          label="Units join when they have the same enabler and:"
-          value={match}
-          onChange={value => setMatch(value as MatchRule)}
-        >
-          <div className="mt-2 flex flex-col gap-2">
-            {(Object.keys(MATCH_RULES) as MatchRule[]).map(rule => (
-              <Radio key={rule} size="xs" value={rule} label={MATCH_RULES[rule].label} />
-            ))}
-          </div>
-        </Radio.Group>
-        <p className="mb-2 text-xs font-medium">Also require:</p>
-        <div className="flex flex-col gap-2">
-          {(Object.keys(JOIN_OPTIONS) as JoinOption[]).map(option => (
-            <Checkbox
-              key={option}
-              size="xs"
-              label={JOIN_OPTIONS[option].label}
-              checked={options.includes(option)}
-              onChange={() => toggleJoinOption(option)}
-              disabled={option === 'cell' && layout === 'cells'}
-              className={option === 'molecules' ? 'border-t border-gray-200 pt-2' : ''}
-            />
-          ))}
-        </div>
+        <JoinOptionsForm />
       </Popover.Dropdown>
     </Popover>
   )

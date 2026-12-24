@@ -24,37 +24,59 @@ export const DEFAULT_MATCH_RULE: MatchRule = 'function'
 export const isMatchRule = (name: string): name is MatchRule => Object.hasOwn(MATCH_RULES, name)
 
 /** What the curator can add to the join rule. The names are part of shared links. */
-export type JoinOption = 'cell' | 'components' | 'location' | 'io' | 'molecules'
+export type JoinOption =
+  | 'cell'
+  | 'anatomy'
+  | 'location'
+  | 'components'
+  | 'during'
+  | 'inputs'
+  | 'outputs'
+  | 'downstream'
+  | 'molecules'
 
 interface JoinOptionInfo {
   label: string
-  /** Fields that must match too. None for the option about molecules. */
-  fields: UnitField[]
+  /** The field that must match too. None when it is not about the terms of a unit. */
+  field?: UnitField
   /** Why units are apart, in the checks. */
   reason?: string
 }
 
 /** In the order they are shown. */
 export const JOIN_OPTIONS: Record<JoinOption, JoinOptionInfo> = {
-  cell: { label: 'Same cell type', fields: ['cellType'], reason: 'Cell type differs' },
+  cell: { label: 'Same cell type', field: 'cellType', reason: 'Cell type differs' },
+  anatomy: { label: 'Same anatomy', field: 'anatomy', reason: 'Anatomy differs' },
+  location: { label: 'Same location', field: 'location', reason: 'Location differs' },
   components: {
     label: 'Same complex components',
-    fields: ['components'],
+    field: 'components',
     reason: 'Components differ',
   },
-  location: { label: 'Same location', fields: ['location'], reason: 'Location differs' },
-  io: {
-    label: 'Same inputs and outputs',
-    fields: ['inputs', 'outputs'],
-    reason: 'Inputs or outputs differ',
+  during: {
+    label: 'Same "happens during"',
+    field: 'during',
+    reason: '"Happens during" differs',
   },
-  molecules: { label: 'Join molecules inside the cell', fields: [] },
+  inputs: { label: 'Same inputs', field: 'inputs', reason: 'Inputs differ' },
+  outputs: { label: 'Same outputs', field: 'outputs', reason: 'Outputs differ' },
+  downstream: { label: 'Same downstream units', reason: 'Downstream units differ' },
+  molecules: { label: 'Join molecules inside the cell' },
 }
 
-export const isJoinOption = (name: string): name is JoinOption => name in JOIN_OPTIONS
+export const isJoinOption = (name: string): name is JoinOption => Object.hasOwn(JOIN_OPTIONS, name)
 
 /** When units of different models are drawn as one box. */
 export interface JoinRule {
   match: MatchRule
   options: JoinOption[]
 }
+
+/** Rules to choose in one click, in the order they are shown. */
+export const JOIN_PRESETS: { label: string; rule: JoinRule }[] = [
+  { label: 'Default', rule: { match: DEFAULT_MATCH_RULE, options: [] } },
+  {
+    label: 'PomBase-like',
+    rule: { match: 'both', options: ['location', 'during', 'inputs', 'outputs'] },
+  },
+]

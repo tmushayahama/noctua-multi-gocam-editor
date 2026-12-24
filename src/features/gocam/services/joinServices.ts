@@ -1,7 +1,7 @@
 import { Relations } from '@/@noctua.core/models/relations'
 import type { Activity, Edge, GraphModel } from '../models/cam'
 import { ActivityType } from '../models/cam'
-import type { JoinRule, MatchField, MatchRule } from '../models/joinOptions'
+import type { JoinOption, JoinRule, MatchField, MatchRule } from '../models/joinOptions'
 import { JOIN_OPTIONS, MATCH_FIELDS, MATCH_RULES } from '../models/joinOptions'
 import { getModelIds } from './copies'
 import { getFieldKey, getTermKey, getTermLabel, getUnitFields } from './unitFields'
@@ -55,6 +55,24 @@ export const getSpeciesKey = ({ enabledBy, modelId }: Activity, models: GraphMod
     ? (models.find(({ id }) => id === modelId)?.speciesIds.join() ?? '')
     : ''
 
+/** The units it has a relation to, each by that relation, its enabler and its function. */
+const getDownstreamKey = ({ connections, modelId }: Activity, models: GraphModel[]) => {
+  const activities = models.find(({ id }) => id === modelId)?.activities ?? []
+  const keys = connections.flatMap(({ id, targetId }) => {
+    const target = activities.find(({ uid }) => uid === targetId)
+    if (!target?.enabledBy) return []
+    return `${id} ${getTermKey(target.enabledBy)} ${getTermKey(target.rootNode)}`
+  })
+  return [...new Set(keys)].sort().join()
+}
+
+/** Equal for units that can join as far as this option goes. */
+export const getOptionKey = (activity: Activity, option: JoinOption, models: GraphModel[]) => {
+  const { field } = JOIN_OPTIONS[option]
+  if (field) return getFieldKey(activity, field)
+  return option === 'downstream' ? getDownstreamKey(activity, models) : ''
+}
+
 /** What has to be equal for two units to join, or null when something is missing. */
 const getUnitKey = (
   activity: Activity,
@@ -66,11 +84,10 @@ const getUnitKey = (
     ...MATCH_FIELDS.map(field => getMatchKey(activity, field, match)),
   ]
   if (!base.every(Boolean)) return null
-  const fields = options.flatMap(option => JOIN_OPTIONS[option].fields)
   return [
     ...base,
     getSpeciesKey(activity, models),
-    ...fields.map(field => getFieldKey(activity, field)),
+    ...options.map(option => getOptionKey(activity, option, models)),
   ].join('|')
 }
 
@@ -173,6 +190,12 @@ export function getSharedGraph({ activities, edges }: JoinedGraph): JoinedGraph 
     edges: edges.filter(({ sourceId, targetId }) => uids.has(sourceId) && uids.has(targetId)),
   }
 }
+
+/** How many boxes of units are shared with this rule. */
+export const countSharedUnits = (models: GraphModel[], rule: JoinRule) =>
+  getSharedGraph(joinModels(models, rule)).activities.filter(
+    ({ type }) => type === ActivityType.ACTIVITY
+  ).length
 
 /** The boxes these units or boxes are drawn as. A box keeps being found when its units change. */
 export const findBoxes = ({ activities }: JoinedGraph, uids: string[]) =>
