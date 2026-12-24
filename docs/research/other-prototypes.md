@@ -1,5 +1,7 @@
 # Other prototypes and tools
 
+The GO-CAM Collator has its own page, [collator-specs.md](collator-specs.md).
+
 ## At a glance
 
 |                        | Curator prototype            | gocam-mega-editor                                     | PomBase                                | AmiGO 3                            | Visual Pathway Editor |
@@ -99,7 +101,8 @@ file `src/overlaps.rs`.
 **Join rule.** Stricter than the others. Same MF, enabler, BP and CC, with BP and CC both filled in.
 The inputs must all match, or the outputs must all match. The unit must also connect the models in a
 clear direction, for example the end of one and the start of another. Complexes are compared by ID
-only, and their gene lists are combined.
+only, and their gene lists are combined. "Happens during" must match too. A unit that a model has twice is
+left out, and each shared unit gets one of its models as its home.
 
 **Lessons from their issue tracker**
 

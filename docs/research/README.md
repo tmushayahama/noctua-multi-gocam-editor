@@ -7,7 +7,8 @@ is worth taking from each, and what has to be decided before building.
 - [other-prototypes.md](other-prototypes.md) — `gocam-mega-editor`, PomBase, AmiGO 3, and our own tools
 - [join-rules.md](join-rules.md) — how models get joined, measured on 41 real models
 - [editing.md](editing.md) — what Noctua allows for single and multiple edits
-- [collator-specs.md](collator-specs.md) — the GO-CAM Collator specs, compared with what is built
+- [collator-specs.md](collator-specs.md) — the GO-CAM Collator specs: what they decide, what their
+  prototype showed, and what is left to build
 - [canvas-trial.md](canvas-trial.md) — 39 models drawn in JointJS: speed, and which version to use
 
 ## What this project is
@@ -32,7 +33,8 @@ this project rewrites it on the Noctua stack rather than porting it.
    rod and cone models it gives 16 shared units, and 6 of them mix rod and cone cells. Two of those
    6 are different protein complexes that share a GO complex term: the rod CNG channel is
    CNGA1/CNGB1 and the cone one is CNGA3/CNGB3. Adding cell type and complex components to the rule
-   fixes this. See [join-rules.md](join-rules.md).
+   fixes this. See [join-rules.md](join-rules.md). The rule decided since is enabler + MF, with the
+   rest as options.
 
 3. **Quality control may be the most useful feature for curators.** The prototype lists units with
    the same gene product that did not join, and says why. The curator's change log records a wrong
@@ -65,30 +67,24 @@ this project rewrites it on the Noctua stack rather than porting it.
 | 4. Multiple edits       | Select units, change BP, CC, cell or anatomy, preview per model, save, result per model                                                                           |
 
 Steps 1 and 2 match what curators already use, so they can be tested against the prototype on the
-same model lists. Step 4 depends on answers from curators (below).
+same model lists. Step 4 depended on answers from curators, which are below.
 
-## Decisions needed
+## Decisions
 
-Several of these have been decided since. See the top of [../issues.md](../issues.md).
+These were open when this was written. All have been decided since.
 
-**Scope**
+| Question                                               | Answer                                                                                             |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| Is editing in the first release?                       | Yes                                                                                                |
+| Default join rule                                      | Enabler + MF, from the [Collator specs](collator-specs.md). BP, CC, cell type and more are options |
+| Name                                                   | `noctua-multi-gocam-editor`                                                                        |
+| How many models at once?                               | Tens, about 40                                                                                     |
+| Editing a unit shared by 8 models: do all 8 change?    | Only the ones the curator ticks                                                                    |
+| When a BP or CC changes, what happens to its evidence? | The curator is asked each time                                                                     |
+| Does dragging a unit into a cell box edit the model?   | No, it changes only the drawing                                                                    |
+| Production and development models in the same picture? | Yes, each with its state, from the Noctua the app runs in                                          |
 
-1. Is editing in the first release, or a later one?
-2. Default join rule: enabler + MF + BP, or that plus cell type and complex
-   components? The measurements support the second, with cell type as an option to switch off.
-3. Name: decided, `noctua-multi-gocam-editor`.
-4. How many models at once: tens chosen by a curator, or a whole species? This drives the graph
-   library choice.
-
-**For curators**
-
-5. When a unit is shared by 8 models and you change its BP, should all 8 change, or only the ones
-   you tick?
-6. When a BP or CC changes, what happens to its evidence: keep it, replace it, or ask each time?
-7. If you drag a unit into a cell box, is that only a drawing, or should it edit the model? In the
-   prototype it is only a drawing.
-8. Do you need production and development models in the same picture? The prototype mixes them. A
-   Noctua workbench talks to one server, so it would not do this by default.
+What is still open is at the end of [collator-specs.md](collator-specs.md).
 
 ## Not covered
 

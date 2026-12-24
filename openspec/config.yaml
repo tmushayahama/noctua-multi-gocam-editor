@@ -8,7 +8,8 @@ context: |
   Minerva accepts one model per m3Batch request, so an edit across several models is several
   saves, and some can fail while others succeed.
   Background research and open decisions are in docs/research/. Its suggestions are not decided
-  requirements; ask before writing one into a spec.
+  requirements; ask before writing one into a spec. Two lists are decided and need no asking: the
+  decisions in docs/research/collator-specs.md and "Decided" in docs/issues.md.
   Curator-facing wording (dialog text, menu labels, error messages) is part of the behavior
   and must be specified exactly when a requirement depends on it.
   Do not use people's names from conversations or issues as examples in artifacts; describe

@@ -4,6 +4,10 @@ Each H1 below the first line is a standalone GitHub issue: the heading is the ti
 under it is the body. They are in the order to build them. Once an issue is raised, put its number
 next to the title here, e.g. `(#3)`, and use it in the OpenSpec proposal.
 
+**Status (2026-12-23):** everything down to "Dependencies" is built. It was merged in #10, except "Open
+together", which waits in the landing page repository. The issues after it come from the GO-CAM Collator
+specs and are not started.
+
 **Words used**
 
 - **Unit** — one activity in one model: a protein or complex, its function (MF) and its process (BP).
@@ -14,8 +18,10 @@ next to the title here, e.g. `(#3)`, and use it in the OpenSpec proposal.
 **Decided (2026-12-22)**
 
 - The app both views and edits models.
-- Units join when enabler and BP match (changed 2026-12-23; it was enabler, MF and BP). MF, or both, can
-  be chosen instead. Rod and cone versions of a unit therefore become one box.
+- What the GO-CAM Collator specs decide is followed, except that they are read-only first
+  (2026-12-23). See [research/collator-specs.md](research/collator-specs.md).
+- Units join when enabler and MF match, as the Collator specs decide (changed 2026-12-23; it was enabler,
+  MF and BP). BP, or both, can be chosen instead. Rod and cone versions of a unit therefore become one box.
 - When a shared box is edited, the curator ticks which models change.
 - When a term changes, the curator is asked every time what happens to its evidence.
 - Tens of models at once (about 40), drawn with JointJS.
@@ -118,7 +124,7 @@ split into one box per cell, or drawn between the cells?
 
 ---
 
-# Single edits: change one unit in one model
+# Single edits: change one unit in one model (#9)
 
 - [ ] Add, edit or delete a unit, and its evidence and causal relations
 - [ ] On a shared box, the curator first picks which model to edit
@@ -174,3 +180,79 @@ Part of this belongs in the `noctua-landing-page` repository.
 
 - [ ] Upgrade `jsdom` and check the unit tests
 - [ ] Upgrade `@fission-ai/openspec` to 2.x and check the `/opsx` commands
+
+---
+
+# Species and copies: join what belongs together
+
+- [ ] Read the species of each model and show it in the list
+- [ ] Never join units of two species. Today a human and a mouse complex with the same GO term become one
+      box
+- [ ] Say so when the open models are of more than one species
+- [ ] Put all copies of a unit in one model in the same box, marked "×2"
+- [ ] List each copy in the details with its own Edit and Delete, and count models, not units
+
+---
+
+# More to match on: the rest of the join options
+
+- [ ] Add "Same anatomy", "Same happens during" and "Same downstream units"
+- [ ] Split "Same inputs and outputs" in two
+- [ ] Stop counting "happens during" as one of a unit's processes
+- [ ] Show next to each option how many shared boxes it would leave
+- [ ] Add a "PomBase-like" choice: process, location, happens during, inputs and outputs
+
+---
+
+# Model boxes: a layout with one box per model
+
+- [ ] A third layout, next to "Flow" and "Cell types", with each model's units in a box with its title
+- [ ] Shared boxes stand between the models they belong to, with a dot in the color of each
+- [ ] A dashed outline for models that are not in production
+- [ ] Open on the most connected model at a readable size
+- [ ] Hide a model without closing it, and hide models that share nothing
+- [ ] Try it with 40 models, and write down from how many it stops being useful
+
+---
+
+# Chemical links: show what one model makes and another uses
+
+- [ ] Link two models when a chemical is an output in one and is used in the other, at the same location.
+      Used means it is an input, activator or inhibitor
+- [ ] Ignore common chemicals such as water and ATP
+- [ ] Draw the links differently from relations, with no Edit or Delete, since they are in no model
+- [ ] Let the curator turn them off
+- [ ] List a chemical as a check when its location is missing on one side
+
+**To confirm with curators:** counting activators and inhibitors is a best guess. The Collator specs say
+input only, but then the three example models have no link.
+
+So is leaving out chemicals outside the cell, such as glutamate in the synaptic cleft.
+
+---
+
+# Near-misses: show on the graph what almost joined
+
+- [ ] A dashed line between boxes with the same enabler and function that an option keeps apart, with
+      what differs
+- [ ] "Treat as same" and "Split this box", worded so it is clear that only the drawing changes
+- [ ] Offer "Change a term" next to them, for a difference that is a mistake
+- [ ] In the details, mark whether a difference keeps units apart or is ignored by the rule
+- [ ] List obsolete terms in the checks
+
+---
+
+# Export: more than a PNG
+
+- [ ] SVG of the whole graph
+- [ ] A table of the shared boxes with their models (TSV)
+- [ ] The joined graph as a file for reading only, never offered for loading into Noctua
+
+---
+
+# Pathogens: link a pathogen model to its host
+
+Waits for an example set from curators.
+
+- [ ] Link a pathogen's protein, active in its own model, to the unit in the host model it is an input of
+- [ ] Say so when a pathogen model has no link to the open host models
