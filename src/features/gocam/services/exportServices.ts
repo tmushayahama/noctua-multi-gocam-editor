@@ -1,13 +1,13 @@
 import type { GraphModel, GraphNode } from '../models/cam'
 import { ActivityType } from '../models/cam'
 import type { JoinRule } from '../models/joinOptions'
-import type { ChemicalEnd, ChemicalLink } from './chemicalLinks'
-import type { ProteinLink } from './proteinLinks'
+import type { ChemicalEnd } from './chemicalLinks'
 import { getModelIds } from './copies'
 import type { JoinedActivity, JoinedGraph } from './joinServices'
 import { getBoxLabel, getSharedGraph } from './joinServices'
 import type { UnitField } from './unitFields'
 import { getTermKey, getTermLabel, getUnitFields, UNIT_FIELDS } from './unitFields'
+import type { LinkedGraph } from './unlinkedModels'
 
 /** The terms of a box in one field, each once, with the models that give it. */
 function getTerms({ activities }: JoinedActivity, field: UnitField) {
@@ -61,8 +61,6 @@ const toEnds = (ends: ChemicalEnd[]) =>
     role,
   }))
 
-type LinkedGraph = JoinedGraph & { chemicalLinks: ChemicalLink[]; proteinLinks: ProteinLink[] }
-
 /**
  * What is drawn, as JSON. It has a form of its own, because a GO-CAM model has no place for several
  * models behind one unit, and so nobody takes it for a model that can be loaded.
@@ -110,17 +108,22 @@ export function getGraphFile(
       relation: { id, label },
       models: getModelIds(edges),
     })),
-    chemicalLinks: chemicalLinks.map(({ chemical, location, made, used }) => ({
+    chemicalLinks: chemicalLinks.map(({ chemical, locations, cellType, made, used }) => ({
       chemical: toTerm(chemical),
-      location: toTerm(location),
+      locations: locations.map(toTerm),
+      cellType,
       made: toEnds(made),
       used: toEnds(used),
     })),
-    proteinLinks: proteinLinks.map(({ protein, boxUids, users, active }) => ({
-      protein: toTerm(protein),
-      inputOf: { box: boxUids[0], models: getModelIds(users) },
-      activeIn: { box: boxUids[1], models: getModelIds(active) },
-    })),
+    proteinLinks: proteinLinks.map(({ protein, relation, boxUids, units }) => {
+      const [first, second] = boxUids.map((box, index) => ({
+        box,
+        models: getModelIds(units[index]),
+      }))
+      return relation === 'has input'
+        ? { protein: toTerm(protein), inputOf: first, activeIn: second }
+        : { protein: toTerm(protein), partOf: second, activeIn: first }
+    }),
   }
   return JSON.stringify(file, null, 2)
 }

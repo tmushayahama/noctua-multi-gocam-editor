@@ -161,14 +161,14 @@ const GraphKey: React.FC = () => {
           <div className="flex flex-col gap-2 border-t border-line pt-2.5">
             <Toggle
               label="Chemical links"
-              title="Made in one model and used in another, at the same location"
+              title="Made in one model and used in another"
               sample={<LineSample color={CHEMICAL_LINK_COLOR.line} isDashed end="arrow" />}
               isOn={showsChemicalLinks}
               onChange={isOn => dispatch(setShowsChemicalLinks(isOn))}
             />
             <Toggle
               label="Protein links"
-              title="An input in one model and active in another"
+              title="Active in one model, and an input or part of a complex in another"
               sample={<LineSample color={PROTEIN_LINK_COLOR.line} isDashed end="arrow" />}
               isOn={showsProteinLinks}
               onChange={isOn => dispatch(setShowsProteinLinks(isOn))}

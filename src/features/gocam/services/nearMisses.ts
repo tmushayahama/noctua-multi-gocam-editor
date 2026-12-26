@@ -2,6 +2,7 @@ import type { Activity, GraphModel } from '../models/cam'
 import { ActivityType } from '../models/cam'
 import type { JoinRule } from '../models/joinOptions'
 import { JOIN_OPTIONS, MATCH_RULES } from '../models/joinOptions'
+import { getChemicalNearMisses } from './chemicalLinks'
 import { getModelIds } from './copies'
 import { getApartReasons } from './joinChecks'
 import type { JoinedActivity, JoinedGraph } from './joinServices'
@@ -9,7 +10,8 @@ import { canShareBox, getSpeciesKey } from './joinServices'
 import type { UnitField } from './unitFields'
 import { getFieldKey, getTermKey, getTermLabel, getUnitFields, UNIT_FIELDS } from './unitFields'
 
-/** Two boxes with the same enabler and function that the join rule keeps apart. */
+/** Two boxes with the same enabler and function that the join rule keeps apart, or two molecules that
+ * may be a chemical link. */
 export interface NearMiss {
   uid: string
   boxUids: [string, string]
@@ -43,20 +45,21 @@ export function getNearMiss(
   }
 }
 
-/** The near-misses to draw: each box with the one before it that it is most like. */
+/** The near-misses to draw: each box with the one before it that it is most like, and chemicals. */
 export function getNearMisses(
-  { activities }: JoinedGraph,
+  graph: JoinedGraph,
   rule: JoinRule,
   models: GraphModel[]
 ): NearMiss[] {
-  const units = activities.filter(({ type }) => type === ActivityType.ACTIVITY)
-  return units.flatMap((box, index) => {
+  const units = graph.activities.filter(({ type }) => type === ActivityType.ACTIVITY)
+  const nearMisses = units.flatMap((box, index) => {
     const candidates = units
       .slice(0, index)
       .flatMap(other => getNearMiss(other, box, rule, models) ?? [])
       .sort((a, b) => a.reasons.length - b.reasons.length)
     return candidates.slice(0, 1)
   })
+  return [...nearMisses, ...getChemicalNearMisses(graph, models, rule)]
 }
 
 export interface FieldDifference {

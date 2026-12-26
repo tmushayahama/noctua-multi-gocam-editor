@@ -1,63 +1,81 @@
 import type { Activity, GraphModel, GraphNode } from '../models/cam'
 import { ActivityType } from '../models/cam'
+import { getModelIds } from './copies'
 import type { JoinedActivity, JoinedGraph } from './joinServices'
-import { isForAllSpecies, shareSpecies } from './joinServices'
+import { getSharedSpecies, isForAllSpecies } from './joinServices'
+import type { UnitField } from './unitFields'
 import { getUnitFields } from './unitFields'
 
 /**
- * A protein or complex that a unit has as input in one model, and that is active in another. It is
- * worked out, and in no model.
+ * A protein or complex that has a part in two models: active in one, and in the other an input of a unit
+ * or a part of its complex. It is worked out, and in no model.
  */
 export interface ProteinLink {
   uid: string
   protein: GraphNode
-  /** The box with the input, and the one where the protein is active. */
+  /** As it reads from the first box to the second. */
+  relation: 'has input' | 'part of complex'
   boxUids: [string, string]
-  users: Activity[]
-  active: Activity[]
+  /** The units of each box that are linked. */
+  units: [Activity[], Activity[]]
 }
 
-/** The proteins that connect boxes which no relation connects. */
-export function getProteinLinks(
-  { activities, edges }: JoinedGraph,
-  models: GraphModel[]
-): ProteinLink[] {
-  const units = activities.filter(({ type }) => type === ActivityType.ACTIVITY)
-  const connected = new Set(
-    edges.flatMap(({ sourceId, targetId }) => [
-      `${sourceId} ${targetId}`,
-      `${targetId} ${sourceId}`,
-    ])
-  )
-  const boxesByEnabler = new Map<string, JoinedActivity[]>()
-  for (const box of units) {
-    for (const id of new Set(box.activities.map(({ enabledBy }) => enabledBy?.id))) {
-      if (id) boxesByEnabler.set(id, [...(boxesByEnabler.get(id) ?? []), box])
-    }
-  }
-
-  return units.flatMap(box => {
-    const inputs = box.activities.flatMap(unit =>
-      getUnitFields(unit).inputs.map(({ node }) => ({ unit, node }))
+/** The proteins in a field of a unit, and the boxes of other models in which each is active. */
+function pairUp(
+  { activities }: JoinedGraph,
+  models: GraphModel[],
+  field: UnitField,
+  isPair: (unit: Activity, active: JoinedActivity) => boolean = () => true
+) {
+  const boxes = activities.filter(({ type }) => type === ActivityType.ACTIVITY)
+  return boxes.flatMap(box => {
+    const values = box.activities.flatMap(unit =>
+      getUnitFields(unit)[field].map(({ node }) => ({ unit, node }))
     )
-    const proteins = new Map(inputs.map(({ node }) => [node.id, node]))
+    const proteins = new Map(values.map(({ node }) => [node.id, node]))
     return [...proteins].flatMap(([id, protein]) =>
-      (boxesByEnabler.get(id) ?? []).flatMap((other): ProteinLink[] => {
-        if (other === box || connected.has(`${box.uid} ${other.uid}`)) return []
-        const isPair = (user: Activity, unit: Activity) =>
-          user.modelId !== unit.modelId &&
-          (!isForAllSpecies(protein) || shareSpecies(user.modelId, unit.modelId, models))
-        const allUsers = inputs.filter(({ node }) => node.id === id).map(({ unit }) => unit)
-        const allActive = other.activities.filter(({ enabledBy }) => enabledBy?.id === id)
-        const users = allUsers.filter(user => allActive.some(unit => isPair(user, unit)))
-        const active = allActive.filter(unit => allUsers.some(user => isPair(user, unit)))
-        if (users.length === 0) return []
-        const uid = `protein ${box.uid} ${other.uid}`
-        return [{ uid, protein, boxUids: [box.uid, other.uid], users, active }]
+      boxes.flatMap(activeBox => {
+        const isLinked = (unit: Activity, active: Activity) =>
+          unit.modelId !== active.modelId &&
+          (!isForAllSpecies(protein) ||
+            getSharedSpecies(unit.modelId, active.modelId, models) !== null)
+        const allActive = activeBox.activities.filter(({ enabledBy }) => id && enabledBy?.id === id)
+        const units = values
+          .filter(({ unit, node }) => node.id === id && isPair(unit, activeBox))
+          .map(({ unit }) => unit)
+          .filter(unit => allActive.some(active => isLinked(unit, active)))
+        const active = allActive.filter(other => units.some(unit => isLinked(unit, other)))
+        return units.length > 0 ? [{ protein, box, units, activeBox, active }] : []
       })
     )
   })
 }
 
+/** Inputs that are active in another model, and active proteins that are part of a complex in another. */
+export const getProteinLinks = (graph: JoinedGraph, models: GraphModel[]): ProteinLink[] => [
+  // Without those where the model with the input has the protein in that box too, which shows it already.
+  ...pairUp(
+    graph,
+    models,
+    'inputs',
+    ({ modelId }, activeBox) => !getModelIds(activeBox.activities).includes(modelId)
+  ).map(({ protein, box, units, activeBox, active }): ProteinLink => ({
+    uid: `protein ${box.uid} ${activeBox.uid}`,
+    protein,
+    relation: 'has input',
+    boxUids: [box.uid, activeBox.uid],
+    units: [units, active],
+  })),
+  ...pairUp(graph, models, 'components').map(
+    ({ protein, box, units, activeBox, active }): ProteinLink => ({
+      uid: `part ${activeBox.uid} ${box.uid}`,
+      protein,
+      relation: 'part of complex',
+      boxUids: [activeBox.uid, box.uid],
+      units: [active, units],
+    })
+  ),
+]
+
 /** The units a link connects. */
-export const getLinkedUnits = ({ users, active }: ProteinLink) => [...users, ...active]
+export const getLinkedUnits = ({ units }: ProteinLink) => units.flat()

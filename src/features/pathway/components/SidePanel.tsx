@@ -18,6 +18,7 @@ import BoxDetails from './BoxDetails'
 import { Molecule, Protein } from './CellShapes'
 import ChecksPanel from './ChecksPanel'
 import ChemicalLinkDetails from './ChemicalLinkDetails'
+import ChemicalNearMissDetails from './ChemicalNearMissDetails'
 import NearMissDetails from './NearMissDetails'
 import Overview from './Overview'
 import ProteinLinkDetails from './ProteinLinkDetails'
@@ -40,6 +41,10 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
   const proteinLink = graph.proteinLinks.find(({ uid }) => selectedUids.includes(uid))
   const [first, second] = selected
   const nearMiss = selected.length === 2 && getNearMiss(first, second, joinRule, models)
+  const chemicalNearMiss =
+    selected.length === 2 &&
+    first.type === ActivityType.MOLECULE &&
+    graph.nearMisses.find(({ boxUids }) => selected.every(({ uid }) => boxUids.includes(uid)))
   const checks = useMemo(() => getJoinChecks(graph, joinRule, models), [graph, joinRule, models])
 
   return (
@@ -74,6 +79,12 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
                 boxes={[first, second]}
                 nearMiss={nearMiss}
                 rule={joinRule}
+                models={models}
+              />
+            ) : chemicalNearMiss ? (
+              <ChemicalNearMissDetails
+                boxes={selected}
+                nearMiss={chemicalNearMiss}
                 models={models}
               />
             ) : (

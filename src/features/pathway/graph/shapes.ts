@@ -406,9 +406,9 @@ export class ChemicalNode extends dia.Element {
     ]
   }
 
-  static create(uid: string, chemical: string, location: string) {
+  static create(uid: string, chemical: string, place: string) {
     const node = new ChemicalNode({ id: uid })
-    node.attr('label/text', `${chemical}\nin ${location}`)
+    node.attr('label/text', `${chemical}\n${place}`)
     node.attr('farLabel', getFarLabelAttrs(chemical, CHEMICAL_NODE_SIZE.width))
     return node
   }

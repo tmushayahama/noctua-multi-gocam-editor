@@ -1,45 +1,28 @@
 /**
  * Chemicals so common that they would link nearly every model. The list of the GO wiki,
- * https://wiki.geneontology.org/Currency_chemicals, which has the form of each at pH 7.3.
+ * https://wiki.geneontology.org/Currency_chemicals, which has the form of each at pH 7.3. That one comes
+ * first here, and then the other forms of the same chemical in ChEBI, which some models use.
  */
-const AT_PH_7_3 = [
-  'CHEBI:15377', // water
-  'CHEBI:456215', // AMP
-  'CHEBI:456216', // ADP
-  'CHEBI:30616', // ATP
-  'CHEBI:58115', // GMP
-  'CHEBI:58189', // GDP
-  'CHEBI:37565', // GTP
-  'CHEBI:15378', // H+
-  'CHEBI:15379', // dioxygen
-  'CHEBI:16526', // carbon dioxide
-  'CHEBI:43474', // phosphate
-  'CHEBI:33019', // diphosphate
-  'CHEBI:57540', // NAD+
-  'CHEBI:57945', // NADH
-  'CHEBI:58349', // NADP+
-  'CHEBI:57783', // NADPH
-  'CHEBI:57692', // FAD
-  'CHEBI:58307', // FADH2
-  'CHEBI:57287', // coenzyme A
-]
+const CURRENCY_CHEMICALS = {
+  water: ['CHEBI:15377', 'CHEBI:29412', 'CHEBI:16234'],
+  AMP: ['CHEBI:456215', 'CHEBI:16027', 'CHEBI:40721'],
+  ADP: ['CHEBI:456216', 'CHEBI:87518', 'CHEBI:16761'],
+  ATP: ['CHEBI:30616', 'CHEBI:57299', 'CHEBI:237958', 'CHEBI:15422'],
+  GMP: ['CHEBI:58115', 'CHEBI:17345'],
+  GDP: ['CHEBI:58189', 'CHEBI:65180', 'CHEBI:17552'],
+  GTP: ['CHEBI:37565', 'CHEBI:57600', 'CHEBI:15996'],
+  'H+': ['CHEBI:15378'],
+  dioxygen: ['CHEBI:15379', 'CHEBI:29793'],
+  'carbon dioxide': ['CHEBI:16526'],
+  phosphate: ['CHEBI:43474', 'CHEBI:39745', 'CHEBI:26078', 'CHEBI:35780', 'CHEBI:18367'],
+  diphosphate: ['CHEBI:33019', 'CHEBI:45212', 'CHEBI:33017', 'CHEBI:29888', 'CHEBI:18361'],
+  'NAD+': ['CHEBI:57540', 'CHEBI:15846', 'CHEBI:44215'],
+  NADH: ['CHEBI:57945', 'CHEBI:16908'],
+  'NADP+': ['CHEBI:58349', 'CHEBI:18009', 'CHEBI:44409'],
+  NADPH: ['CHEBI:57783', 'CHEBI:16474'],
+  FAD: ['CHEBI:57692', 'CHEBI:16238'],
+  FADH2: ['CHEBI:58307', 'CHEBI:17877'],
+  'coenzyme A': ['CHEBI:57287', 'CHEBI:15346'],
+}
 
-/** Other forms of the same chemicals, which some models use. */
-const OTHER_FORMS = [
-  'CHEBI:16027', // AMP
-  'CHEBI:16761', // ADP
-  'CHEBI:15422', // ATP
-  'CHEBI:17345', // GMP
-  'CHEBI:17552', // GDP
-  'CHEBI:15996', // GTP
-  'CHEBI:18367', // phosphate
-  'CHEBI:29888', // diphosphate
-  'CHEBI:15846', // NAD+
-  'CHEBI:16908', // NADH
-  'CHEBI:18009', // NADP+
-  'CHEBI:16474', // NADPH
-  'CHEBI:16238', // FAD
-  'CHEBI:15346', // coenzyme A
-]
-
-export const CURRENCY_CHEMICAL_IDS = [...AT_PH_7_3, ...OTHER_FORMS]
+export const CURRENCY_CHEMICAL_IDS = Object.values(CURRENCY_CHEMICALS).flat()
