@@ -9,13 +9,18 @@ Let a curator find models in all of Noctua by what is in them or who made them, 
 ### Requirement: Search all of Noctua
 
 The system SHALL offer "Find models" in the top bar. For what is typed it SHALL suggest models with those words in the
-title, and genes, terms and chemicals of that name, each with its ID. Genes of the most studied organisms SHALL come
-first. Nothing SHALL be requested from Noctua until there is a filter.
+title, curators and groups with that in their name, and genes, terms and chemicals of that name, each with its ID. Genes
+of the most studied organisms SHALL come first. Without filters it SHALL list the latest models.
 
 #### Scenario: A gene
 
 - **WHEN** a curator types "RHO" and chooses "RHO Hsap"
 - **THEN** the models with that gene product are listed
+
+#### Scenario: A curator
+
+- **WHEN** a curator types part of the name of another curator and chooses that name
+- **THEN** the models that person contributed to are listed
 
 #### Scenario: A title
 
@@ -34,21 +39,25 @@ first. Nothing SHALL be requested from Noctua until there is a filter.
 
 ### Requirement: Filter what is found
 
-The system SHALL show each gene, term, chemical, title and reference as a filter that can be removed, and offer lists of
-species, states, groups and contributors. Models MUST match all filters. A new title, species, state, group or
-contributor SHALL replace the one before. More specific terms SHALL count, unless "Only this exact term, not more
-specific ones" is on.
+The system SHALL offer lists of curators, groups, species and states, and a period in which models were changed. Every
+filter SHALL be shown with a way to remove it. "My models" SHALL choose the curator who is logged in. More specific
+terms SHALL count, unless "Only this exact term, not more specific ones" is on.
 
 #### Scenario: A gene and a species
 
 - **WHEN** a curator has a term as filter and chooses a species
 - **THEN** only models with both are listed
 
+#### Scenario: My models
+
+- **WHEN** a curator who is logged in chooses "My models"
+- **THEN** the models that this curator contributed to are listed
+
 ### Requirement: Open what is found
 
-The system SHALL list the latest 25 models with their title, state, date and groups, say how many there are in all, and
-offer to show more. Models that are open already SHALL be marked. The chosen models SHALL be added to the open ones.
-The filters SHALL be kept until the page is reloaded.
+The system SHALL list the latest 25 models with their title, state, date, contributors and groups, say how many there
+are in all, and offer to show more. Models that are open already SHALL be marked. The chosen models SHALL be added to
+the open ones. The filters SHALL be kept until the page is reloaded.
 
 #### Scenario: Two models
 
@@ -58,4 +67,14 @@ The filters SHALL be kept until the page is reloaded.
 #### Scenario: Noctua does not answer
 
 - **WHEN** the search fails
-- **THEN** the panel says "Couldn't search Noctua."
+- **THEN** the popup says "Couldn't search Noctua."
+
+### Requirement: Several of one kind
+
+Of several curators, groups or states one SHALL be enough. Several genes, terms, references and species MUST all be in a
+model. The page SHALL say which it is. A title and a date SHALL replace the one before.
+
+#### Scenario: Two curators
+
+- **WHEN** a curator chooses two curators
+- **THEN** the models of either are listed, and the list says "any of these"

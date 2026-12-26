@@ -19,9 +19,10 @@ nothing matches the list SHALL say "Nothing found."
 
 ### Requirement: Colors
 
-The system SHALL offer three ways to color boxes, under "Color boxes by" in the key: "Default"; "Shared", where
-shared and single boxes have two different colors; and "Model", where a box has the color of its model, or a part
-for each of its models. The list of models SHALL always show each model's color.
+The system SHALL offer ways to color boxes under "Color boxes by" in the key. In "Cell drawing": "Default"; "Shared",
+where shared and single boxes have two different colors; and "Model", where a box has the color of its model, or a part
+for each of its models. In the other viewers: "Shared", which is the default there, and "Model". The list of models SHALL
+always show each model's color and number.
 
 #### Scenario: Color by model
 

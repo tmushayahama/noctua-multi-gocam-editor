@@ -20,6 +20,6 @@
 
 ## 4. Finish
 
-- [ ] 4.1 Type-check, lint, existing tests and build
-- [ ] 4.2 In the browser: each scenario in the specs, with 3 and with 41 models
+- [x] 4.1 Type-check, lint, existing tests and build
+- [x] 4.2 In the browser: each scenario in the specs, with 3 and with 41 models
 - [x] 4.3 `CLAUDE.md` and `docs/`
