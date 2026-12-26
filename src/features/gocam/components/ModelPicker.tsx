@@ -63,7 +63,7 @@ const ModelPicker: React.FC = () => {
   }
   const open = (isReplacing: boolean) => {
     if (isReplacing) {
-      openList({ name: '', models: chosen, view: window.location.search, savedAt: '' })
+      openList({ models: chosen, view: window.location.search })
     } else addModels(chosen.map(({ id }) => id))
     setChosen([])
     close()

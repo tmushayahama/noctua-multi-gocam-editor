@@ -1,6 +1,7 @@
 import type React from 'react'
 import { useState } from 'react'
 import { ActionIcon, Button, FileButton } from '@mantine/core'
+import { Link } from 'react-router-dom'
 import { TbDownload, TbFolderOpen, TbTrash } from 'react-icons/tb'
 import { useAppDispatch } from '@/app/hooks'
 import ConfirmDialog from '@/@noctua.core/components/dialog/ConfirmDialog'
@@ -8,7 +9,7 @@ import { showToast } from '@/@noctua.core/components/toast/toastSlice'
 import { downloadFile } from '@/@noctua.core/utils/downloadFile'
 import { useLoadedModels } from '../hooks/useLoadedModels'
 import { useOpenModels } from '../hooks/useOpenModels'
-import { useSavedLists } from '../hooks/useSavedLists'
+import { getListSearch, useSavedLists } from '../hooks/useSavedLists'
 import type { ListedModel } from '../models/savedList'
 import { withListParam } from '../services/addressParams'
 import { findModelIds, getFileName, getListFile } from '../services/listFile'
@@ -86,7 +87,7 @@ const SavedLists: React.FC<{ onOpened: () => void }> = ({ onOpened }) => {
       <section>
         <h3 className="font-display text-lg font-bold">Your lists</h3>
         <p className="mt-1 text-sm text-ink-soft">
-          Kept in this browser only. Download a list to keep it safe or share it.
+          Kept in this browser only. To share one, copy the link of its name or download it.
         </p>
         <ul className="mt-3 flex flex-col gap-2">
           {lists.map(list => (
@@ -95,9 +96,15 @@ const SavedLists: React.FC<{ onOpened: () => void }> = ({ onOpened }) => {
               className="flex items-center gap-3 rounded-2xl border border-line px-4 py-3"
             >
               <div className="min-w-0 flex-1">
-                <div className="truncate font-bold" title={list.name}>
+                {/* A link, so it can be copied for someone else or opened in a new tab. */}
+                <Link
+                  className="block truncate font-bold hover:text-primary-600 hover:underline"
+                  title={list.name}
+                  to={{ search: getListSearch(list) }}
+                  onClick={onOpened}
+                >
                   {list.name}
-                </div>
+                </Link>
                 <div className="text-xs text-ink-soft">
                   {count(list.models)} · {new Date(list.savedAt).toLocaleDateString()}
                 </div>

@@ -13,8 +13,14 @@ name that exists SHALL be replaced only after the curator confirms it.
 
 ### Requirement: Open, add and delete lists
 
-The system SHALL list the saved lists with the number of models and the date. Opening one SHALL replace the open models;
+The system SHALL list the saved lists with the number of models and the date. The name SHALL be a link to the page with
+those models. Opening one SHALL replace the open models;
 "Add" SHALL keep them. Deleting one SHALL ask first.
+
+#### Scenario: Share a list
+
+- **WHEN** a curator copies the link of a list's name and a colleague opens it
+- **THEN** the colleague sees the same models with the same join options and layout
 
 #### Scenario: Add
 

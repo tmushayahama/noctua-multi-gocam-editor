@@ -3,6 +3,14 @@ import { useNavigate } from 'react-router-dom'
 import type { ListedModel, SavedList } from '../models/savedList'
 import { stripModelPrefix, withListParam } from '../services/addressParams'
 
+/** The query string of the page that shows a list. */
+export const getListSearch = ({ models, view }: Pick<SavedList, 'models' | 'view'>) =>
+  withListParam(
+    view,
+    'ids',
+    models.map(({ id }) => stripModelPrefix(id))
+  )
+
 /** The lists of models kept in this browser. Noctua has no place for them. */
 export const useSavedLists = () => {
   const [lists, setLists] = useLocalStorage<SavedList[]>({
@@ -21,9 +29,7 @@ export const useSavedLists = () => {
     },
     deleteList: (name: string) => setLists(current => current.filter(list => list.name !== name)),
     /** In place of the open models. The browser's Back button brings those back. */
-    openList: ({ models, view }: SavedList) => {
-      const ids = models.map(({ id }) => stripModelPrefix(id))
-      navigate({ search: withListParam(view, 'ids', ids) })
-    },
+    openList: (list: Pick<SavedList, 'models' | 'view'>) =>
+      navigate({ search: getListSearch(list) }),
   }
 }
