@@ -7,7 +7,11 @@ import type {
   JoinedGraph,
 } from '@/features/gocam/services/joinServices'
 import type { ChemicalLink } from '@/features/gocam/services/chemicalLinks'
-import { getLinkedMolecules } from '@/features/gocam/services/chemicalLinks'
+import {
+  getLinkedMolecules,
+  getPlaceLabel,
+  lacksLocation,
+} from '@/features/gocam/services/chemicalLinks'
 import type { ProteinLink } from '@/features/gocam/services/proteinLinks'
 import { getLinkedUnits } from '@/features/gocam/services/proteinLinks'
 import { getCountLabel, getModelIds } from '@/features/gocam/services/copies'
@@ -121,6 +125,7 @@ const createLink = (edge: JoinedEdge, moleculeUids: Set<string>): NodeLink =>
 const createChemicalLines = ({ uid, made, used }: ChemicalLink) => {
   const madeUids = new Set(made.map(({ boxUid }) => boxUid))
   const usedUids = new Set(used.map(({ boxUid }) => boxUid))
+  const unlocated = [...made, ...used].filter(({ molecule }) => lacksLocation(molecule))
   return [...new Set([...madeUids, ...usedUids])].map(boxUid => {
     const isMade = madeUids.has(boxUid)
     return DashedLink.create({
@@ -128,19 +133,20 @@ const createChemicalLines = ({ uid, made, used }: ChemicalLink) => {
       sourceId: isMade ? boxUid : uid,
       targetId: isMade ? uid : boxUid,
       color: CHEMICAL_LINK_COLOR,
+      label: unlocated.some(end => end.boxUid === boxUid) ? 'location not stated' : undefined,
       hasSourceArrow: isMade && usedUids.has(boxUid),
       hasTargetArrow: true,
     })
   })
 }
 
-const createProteinLine = ({ uid, boxUids: [sourceId, targetId] }: ProteinLink) =>
+const createProteinLine = ({ uid, relation, boxUids: [sourceId, targetId] }: ProteinLink) =>
   DashedLink.create({
     uid,
     sourceId,
     targetId,
     color: PROTEIN_LINK_COLOR,
-    label: 'has input',
+    label: relation,
     hasTargetArrow: true,
   })
 
@@ -257,8 +263,12 @@ export class CamCanvas implements GraphCanvas {
       activities.filter(({ type }) => type === ActivityType.MOLECULE).map(({ uid }) => uid)
     )
     const elements = activities.map(box => createElement(box, options))
-    const chemicalNodes = chemicalLinks.map(({ uid, chemical, location }): LayoutNode => {
-      const element = ChemicalNode.create(uid, getTermLabel(chemical), getTermLabel(location))
+    const chemicalNodes = chemicalLinks.map((link): LayoutNode => {
+      const element = ChemicalNode.create(
+        link.uid,
+        getTermLabel(link.chemical),
+        getPlaceLabel(link)
+      )
       if (view === 'boxes') element.attr('body', { rx: 7, ry: 7, fill: PLAIN_SHARED_COLOR.fill })
       return { element }
     })

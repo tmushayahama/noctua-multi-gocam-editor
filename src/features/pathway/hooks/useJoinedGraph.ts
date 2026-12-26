@@ -1,10 +1,10 @@
 import { useMemo } from 'react'
 import { useAppSelector } from '@/app/hooks'
-import { getChemicalLinks, getLinkedMolecules } from '@/features/gocam/services/chemicalLinks'
-import { getModelIds } from '@/features/gocam/services/copies'
+import { getChemicalLinks } from '@/features/gocam/services/chemicalLinks'
 import { getSharedGraph, joinModels } from '@/features/gocam/services/joinServices'
 import { getNearMisses } from '@/features/gocam/services/nearMisses'
-import { getLinkedUnits, getProteinLinks } from '@/features/gocam/services/proteinLinks'
+import { getProteinLinks } from '@/features/gocam/services/proteinLinks'
+import { getUnlinkedModelIds } from '@/features/gocam/services/unlinkedModels'
 import type { DrawnGraph } from '../graph/camCanvas'
 import {
   selectHidesUnlinked,
@@ -30,14 +30,14 @@ export const useJoinedGraph = () => {
 
   const unlinkedModelIds = useMemo(() => {
     const graph = joinModels(visibleModels, joinRule)
-    const linkedIds = getModelIds([
-      ...getSharedGraph(graph).activities.flatMap(box => box.activities),
-      ...(showsChemicalLinks
-        ? getChemicalLinks(graph, visibleModels).flatMap(getLinkedMolecules)
-        : []),
-      ...(showsProteinLinks ? getProteinLinks(graph, visibleModels).flatMap(getLinkedUnits) : []),
-    ])
-    return visibleModels.map(({ id }) => id).filter(id => !linkedIds.includes(id))
+    return getUnlinkedModelIds(
+      {
+        ...graph,
+        chemicalLinks: showsChemicalLinks ? getChemicalLinks(graph, visibleModels, joinRule) : [],
+        proteinLinks: showsProteinLinks ? getProteinLinks(graph, visibleModels) : [],
+      },
+      visibleModels.map(({ id }) => id)
+    )
   }, [visibleModels, joinRule, showsChemicalLinks, showsProteinLinks])
   const drawnModels = useMemo(
     () =>
@@ -51,7 +51,7 @@ export const useJoinedGraph = () => {
     const graph = sharedOnly ? getSharedGraph(joined) : joined
     return {
       ...graph,
-      chemicalLinks: showsChemicalLinks ? getChemicalLinks(graph, drawnModels) : [],
+      chemicalLinks: showsChemicalLinks ? getChemicalLinks(graph, drawnModels, joinRule) : [],
       proteinLinks: showsProteinLinks ? getProteinLinks(graph, drawnModels) : [],
       nearMisses: showsNearMisses ? getNearMisses(graph, joinRule, drawnModels) : [],
     }

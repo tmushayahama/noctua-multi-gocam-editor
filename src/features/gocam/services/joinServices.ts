@@ -1,4 +1,5 @@
 import { Relations } from '@/@noctua.core/models/relations'
+import { EXTRACELLULAR_IDS } from '../data/extracellularTerms'
 import type { Activity, Edge, GraphModel, Term } from '../models/cam'
 import { ActivityType } from '../models/cam'
 import type { JoinOption, JoinRule, MatchField, MatchRule } from '../models/joinOptions'
@@ -55,14 +56,21 @@ export const isForAllSpecies = ({ id }: Term) => /^(GO|CHEBI|PR):/.test(id)
 export const getSpeciesIds = (modelId: string, models: GraphModel[]) =>
   models.find(({ id }) => id === modelId)?.speciesIds ?? []
 
-/** The species of a unit whose enabler doesn't tell. */
-export const getSpeciesKey = ({ enabledBy, modelId }: Activity, models: GraphModel[]) =>
-  enabledBy && isForAllSpecies(enabledBy) ? getSpeciesIds(modelId, models).join() : ''
+/**
+ * The species of a unit whose enabler doesn't tell. A model of a host and a microbe has two, so what
+ * counts is the one that all models have, if any.
+ */
+export const getSpeciesKey = ({ enabledBy, modelId }: Activity, models: GraphModel[]) => {
+  if (!enabledBy || !isForAllSpecies(enabledBy)) return ''
+  const ids = getSpeciesIds(modelId, models)
+  return ids.find(id => models.every(({ speciesIds }) => speciesIds.includes(id))) ?? ids.join()
+}
 
-/** Whether two models have a species in common, or both give none. */
-export const shareSpecies = (a: string, b: string, models: GraphModel[]) => {
+/** The species that two models have in common. Empty when both give none, and null when they differ. */
+export const getSharedSpecies = (a: string, b: string, models: GraphModel[]) => {
   const [ids, otherIds] = [a, b].map(modelId => getSpeciesIds(modelId, models))
-  return ids.length + otherIds.length === 0 || ids.some(id => otherIds.includes(id))
+  const shared = ids.filter(id => otherIds.includes(id))
+  return shared.length > 0 || ids.length + otherIds.length === 0 ? shared.join() : null
 }
 
 /** The units it has a relation to, each by that relation, its enabler and its function. */
@@ -153,15 +161,8 @@ const joinByHand = (boxes: JoinedActivity[], rule: JoinRule) =>
     return current.filter(box => !added.includes(box))
   }, boxes)
 
-const EXTRACELLULAR_IDS = [
-  'GO:0005576', // extracellular region
-  'GO:0005615', // extracellular space
-  'GO:0031012', // extracellular matrix
-  'GO:0043083', // synaptic cleft
-]
-
 export const isOutsideCell = ({ nodes }: Activity) =>
-  nodes.some(({ id }) => EXTRACELLULAR_IDS.includes(id))
+  nodes.some(({ id }) => EXTRACELLULAR_IDS.has(id))
 
 /** One graph from several models, with units that match drawn as one box. */
 export function joinModels(models: GraphModel[], rule: JoinRule): JoinedGraph {

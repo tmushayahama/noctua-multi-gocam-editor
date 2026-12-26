@@ -10,7 +10,11 @@ import { ModelLine, ModelBeads, UnitName } from '@/features/gocam/components/Mod
 import type { Activity, GraphModel } from '@/features/gocam/models/cam'
 import { ActivityType } from '@/features/gocam/models/cam'
 import { getCopyDifference, getCopyName, getModelIds } from '@/features/gocam/services/copies'
-import { getDisagreement } from '@/features/gocam/services/joinChecks'
+import {
+  getDisagreement,
+  getPartsNote,
+  hasUnknownFunction,
+} from '@/features/gocam/services/joinChecks'
 import type { JoinedActivity } from '@/features/gocam/services/joinServices'
 import { getBoxLabel } from '@/features/gocam/services/joinServices'
 import type { FieldValue, UnitField } from '@/features/gocam/services/unitFields'
@@ -115,9 +119,10 @@ const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
           // The chemical of a molecule is its name, which is the heading.
           if (isMolecule && field === 'function') return null
           const terms = groupByTerm(box, field)
-          const disagreement = getDisagreement(box, field)
+          const partsNote = field === 'components' ? getPartsNote(box) : null
+          const disagreement = partsNote ?? getDisagreement(box, field)
           const isMissingCell = field === 'cellType' && !isMolecule && terms.length === 0
-          if (terms.length === 0 && !isMissingCell) return null
+          if (terms.length === 0 && !isMissingCell && !partsNote) return null
           return (
             <DetailRow
               key={field}
@@ -125,10 +130,13 @@ const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
                 <>
                   {UNIT_FIELDS[field]}
                   {disagreement && <Badge tone="warning">{disagreement}</Badge>}
+                  {field === 'function' && hasUnknownFunction(box) && (
+                    <Badge tone="warning">Function unknown</Badge>
+                  )}
                 </>
               }
             >
-              {isMissingCell && <p className="text-ink-soft">None given</p>}
+              {terms.length === 0 && <p className="text-ink-soft">None given</p>}
               {terms.map(({ key, value, statements }) => {
                 const statedBy = getModelIds(statements.map(({ activity }) => activity))
                 return (

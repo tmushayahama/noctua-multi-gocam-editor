@@ -2,10 +2,11 @@ import type React from 'react'
 import { ModelLine, ModelBeads, UnitName } from '@/features/gocam/components/ModelColors'
 import type { GraphModel } from '@/features/gocam/models/cam'
 import type { ChemicalEnd, ChemicalLink } from '@/features/gocam/services/chemicalLinks'
+import { lacksLocation } from '@/features/gocam/services/chemicalLinks'
 import { getModelIds } from '@/features/gocam/services/copies'
 import { getTermLabel } from '@/features/gocam/services/unitFields'
 import { CHEMICAL_LINK_COLOR } from '../graph/colors'
-import { DetailRow, Disclosure } from './DetailParts'
+import { Badge, DetailRow, Disclosure } from './DetailParts'
 
 interface EndListProps {
   title: string
@@ -26,6 +27,8 @@ const EndList: React.FC<EndListProps> = ({ title, ends, models }) => {
     <DetailRow label={title}>
       {[...groups].map(([name, group]) => {
         const modelIds = getModelIds(group.map(({ unit }) => unit))
+        const unlocated = group.map(({ molecule }) => molecule).filter(lacksLocation)
+        const unlocatedIds = getModelIds(unlocated)
         return (
           <Disclosure
             key={name}
@@ -35,12 +38,19 @@ const EndList: React.FC<EndListProps> = ({ title, ends, models }) => {
                 <span className="flex items-center gap-1.5 text-xs text-ink-soft">
                   <ModelBeads modelIds={modelIds} />
                   {modelIds.length === 1 ? '1 model' : `${modelIds.length} models`}
+                  {unlocated.length > 0 && <Badge tone="warning">Location not stated</Badge>}
                 </span>
               </>
             }
           >
             {modelIds.map(modelId => (
-              <ModelLine key={modelId} modelId={modelId} models={models} />
+              <ModelLine key={modelId} modelId={modelId} models={models}>
+                {unlocatedIds.includes(modelId) && (
+                  <p className="mt-0.5">
+                    <Badge tone="warning">Location not stated</Badge>
+                  </p>
+                )}
+              </ModelLine>
             ))}
           </Disclosure>
         )
@@ -61,13 +71,17 @@ const ChemicalLinkDetails: React.FC<ChemicalLinkDetailsProps> = ({ link, models 
       className="border-l-4 pl-3 font-display text-xl leading-tight font-bold break-words"
       style={{ borderColor: CHEMICAL_LINK_COLOR.line }}
     >
-      {getTermLabel(link.chemical)} in {getTermLabel(link.location)}
+      {getTermLabel(link.chemical)}
     </h3>
     <p className="text-xs leading-relaxed text-ink-soft">
       A chemical link: made in one model and used in another. It is not in any model, so it can't be
       edited.
     </p>
     <div>
+      <DetailRow label="Location">
+        {link.locations.map(getTermLabel).join(', ') || 'Not stated'}
+      </DetailRow>
+      {link.cellType && <DetailRow label="Cell type">{link.cellType}</DetailRow>}
       <EndList title="Made by" ends={link.made} models={models} />
       <EndList title="Used by" ends={link.used} models={models} />
     </div>
