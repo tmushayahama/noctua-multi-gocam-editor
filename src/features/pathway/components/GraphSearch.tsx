@@ -41,8 +41,8 @@ const GraphSearch: React.FC<GraphSearchProps> = ({ graph, onShow }) => {
         <TextInput
           className="max-w-64 min-w-32 flex-1"
           size="xs"
-          aria-label="Search genes and terms"
-          placeholder="Search genes and terms"
+          aria-label="Find in graph"
+          placeholder="Find in graph"
           leftSection={<TbSearch />}
           value={text}
           onFocus={() => setIsOpen(true)}

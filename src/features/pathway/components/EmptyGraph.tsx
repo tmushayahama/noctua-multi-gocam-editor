@@ -1,142 +1,106 @@
 import type React from 'react'
 import { getBlobPath } from '../graph/blobs'
-import {
-  getModelBead,
-  getModelColor,
-  INK_COLOR,
-  MOLECULE_COLOR,
-  UNIT_COLOR,
-  UNIT_EDGE_COLOR,
-} from '../graph/colors'
+import { INK_COLOR, NEUTRAL_COLOR, UNIT_COLOR, UNIT_EDGE_COLOR } from '../graph/colors'
 
-/** A cell for each of three models. They touch where they have the same proteins. */
-const CELLS = [
-  { x: 0, y: 34, width: 300, height: 270, nucleus: [62, 92] },
-  { x: 268, y: 0, width: 312, height: 250, nucleus: [150, 58] },
-  { x: 214, y: 232, width: 330, height: 218, nucleus: [178, 96] },
-]
-const HEAD = 9
-
-/** Proteins of one model: where they are, and their size. */
-const OWN = [
-  [168, 72, 44],
-  [196, 214, 40],
-  [96, 226, 36],
-  [352, 46, 40],
-  [330, 146, 46],
-  [500, 166, 42],
-  [286, 296, 40],
-  [300, 372, 46],
-  [474, 398, 36],
-]
-/** Those that two models have, on both membranes, with the models. */
-const SHARED: { x: number; y: number; size: number; models: number[] }[] = [
-  { x: 247, y: 104, size: 74, models: [0, 1] },
-  { x: 224, y: 226, size: 78, models: [0, 1, 2] },
-  { x: 392, y: 206, size: 72, models: [1, 2] },
-]
-const MOLECULES = [
-  [176, 152, 9],
-  [152, 262, 7],
-  [404, 36, 8],
-  [448, 172, 9],
-  [534, 84, 7],
-  [360, 330, 8],
-  [366, 412, 7],
+const RADIUS = 132
+/** Three models. In the middle they overlap. */
+const MODELS = [
+  { id: 'left', x: 196, y: 146, className: 'fill-primary-200/45' },
+  { id: 'right', x: 372, y: 146, className: 'fill-primary-300/35' },
+  { id: 'bottom', x: 284, y: 290, className: 'fill-primary-100/80' },
 ]
 
-const ModelCellPicture: React.FC<{ index: number }> = ({ index }) => {
-  const { x, y, width, height, nucleus } = CELLS[index]
-  const getPath = (inset: number) =>
-    getBlobPath(`cell ${index}`, { width, height, depth: 22, radius: 125, inset })
-  const color = getModelBead(index)
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      <path d={getPath(5)} fill={getModelColor(index, 92)} />
-      <path d={getPath(13)} stroke={getModelColor(index, 80)} strokeWidth="15" />
-      {[5, 21].map(inset => (
-        <path
-          key={inset}
-          d={getPath(inset)}
-          stroke={color}
-          strokeWidth={HEAD}
-          strokeDasharray={`0 ${HEAD + 1.5}`}
-          strokeLinecap="round"
-        />
-      ))}
-      <g transform={`translate(${nucleus.join(' ')})`}>
-        <path
-          d={getBlobPath(`nucleus ${index}`, { width: 92, height: 84, depth: 8, radius: 44 })}
-          fill={getModelColor(index, 78)}
-          stroke={color}
-          strokeWidth="4"
-          strokeDasharray="13 5"
-        />
-        <circle cx="54" cy="36" r="13" fill={color} fillOpacity="0.7" />
-      </g>
-    </g>
-  )
+/** Units, with those that several models have in gold. */
+const UNITS = [
+  { x: 128, y: 84, size: 40 },
+  { x: 110, y: 176, size: 46 },
+  { x: 444, y: 82, size: 44 },
+  { x: 462, y: 172, size: 40 },
+  { x: 232, y: 368, size: 42 },
+  { x: 336, y: 374, size: 40 },
+  { x: 284, y: 92, size: 54, isShared: true },
+  { x: 206, y: 236, size: 50, isShared: true },
+  { x: 362, y: 236, size: 50, isShared: true },
+  { x: 284, y: 196, size: 60, isShared: true },
+]
+/** From one unit to another. */
+const ARROWS = [
+  [0, 6],
+  [1, 7],
+  [6, 2],
+  [3, 8],
+  [6, 9],
+  [7, 4],
+  [9, 8],
+  [8, 5],
+]
+
+/** Between the edges of two units. */
+const getArrowPath = ([from, to]: number[]) => {
+  const [a, b] = [UNITS[from], UNITS[to]]
+  const length = Math.hypot(b.x - a.x, b.y - a.y)
+  const [dx, dy] = [(b.x - a.x) / length, (b.y - a.y) / length]
+  const [start, end] = [a.size / 2 + 4, b.size / 2 + 11]
+  return `M${a.x + dx * start} ${a.y + dy * start}L${b.x - dx * end} ${b.y - dy * end}`
 }
-
-interface ProteinPictureProps {
-  name: string
-  x: number
-  y: number
-  size: number
-}
-
-const ProteinPicture: React.FC<ProteinPictureProps> = ({ name, x, y, size }) => (
-  <g transform={`translate(${x} ${y})`}>
-    <path
-      d={getBlobPath(name, { width: size, height: size, depth: size / 5, radius: size / 2.3 })}
-      fill={UNIT_COLOR}
-      stroke={UNIT_EDGE_COLOR}
-      strokeWidth="2.5"
-    />
-    <ellipse
-      cx={size * 0.38}
-      cy={size * 0.29}
-      rx={size * 0.17}
-      ry={size * 0.08}
-      fill="white"
-      fillOpacity="0.6"
-    />
-  </g>
-)
 
 /** What there is to see before a model is open. */
 const EmptyGraph: React.FC = () => (
   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-6 p-6 text-center">
     <svg
-      viewBox="-6 -6 598 466"
-      className="max-h-[56%] w-full max-w-[38rem]"
+      viewBox="56 6 456 424"
+      className="max-h-[52%] w-full max-w-[31rem]"
       fill="none"
       aria-hidden="true"
     >
-      {CELLS.map(({ x }, index) => (
-        <ModelCellPicture key={x} index={index} />
+      <defs>
+        {MODELS.map(({ id, x, y }) => (
+          <clipPath key={id} id={`empty-${id}`}>
+            <circle cx={x} cy={y} r={RADIUS} />
+          </clipPath>
+        ))}
+        <marker id="empty-arrow" viewBox="0 0 8 8" refX="3" refY="4" markerWidth="5" orient="auto">
+          <path d="M0 0L8 4L0 8Z" fill={NEUTRAL_COLOR.line} />
+        </marker>
+      </defs>
+      {MODELS.map(({ id, x, y, className }) => (
+        <circle key={id} cx={x} cy={y} r={RADIUS} className={className} />
       ))}
-      {MOLECULES.map(([x, y, r]) => (
-        <circle key={`${x} ${y}`} cx={x} cy={y} r={r} strokeWidth="2" {...MOLECULE_COLOR} />
+      {MODELS.map(({ id }, index) => {
+        const { x, y } = MODELS[(index + 1) % MODELS.length]
+        return (
+          <g key={id} clipPath={`url(#empty-${id})`}>
+            <circle cx={x} cy={y} r={RADIUS} className="fill-accent-200" />
+          </g>
+        )
+      })}
+      {MODELS.map(({ id, x, y }) => (
+        <circle key={id} cx={x} cy={y} r={RADIUS} className="stroke-primary-400" strokeWidth="2" />
       ))}
-      {OWN.map(([x, y, size]) => (
-        <ProteinPicture key={`${x} ${y}`} name={`own ${x}`} x={x} y={y} size={size} />
+      {ARROWS.map(arrow => (
+        <path
+          key={arrow.join()}
+          d={getArrowPath(arrow)}
+          stroke={NEUTRAL_COLOR.line}
+          strokeWidth="2.2"
+          markerEnd="url(#empty-arrow)"
+        />
       ))}
-      {SHARED.map(({ x, y, size, models }) => (
-        <g key={x}>
-          <ProteinPicture name={`shared ${x}`} x={x} y={y} size={size} />
-          {models.map((model, index) => (
-            <circle
-              key={model}
-              cx={x + size / 2 + (index - (models.length - 1) / 2) * 19}
-              cy={y + size * 0.62}
-              r="8"
-              fill={getModelBead(model)}
-              stroke="white"
-              strokeWidth="2.5"
-            />
-          ))}
-        </g>
+      {UNITS.map(({ x, y, size, isShared }) => (
+        <path
+          key={`${x} ${y}`}
+          transform={`translate(${x - size / 2} ${y - size / 2})`}
+          d={getBlobPath(`unit ${x}`, {
+            width: size,
+            height: size,
+            depth: size / 6,
+            radius: size / 2.3,
+          })}
+          strokeWidth="2"
+          {...(isShared
+            ? { className: 'fill-accent-500 stroke-accent-700' }
+            : { fill: UNIT_COLOR, stroke: UNIT_EDGE_COLOR })}
+        />
       ))}
     </svg>
     <div className="max-w-2xl">
@@ -144,8 +108,8 @@ const EmptyGraph: React.FC = () => (
         See where your models meet
       </h2>
       <p className="mx-auto mt-3 max-w-lg text-base leading-relaxed text-ink">
-        Paste the IDs of some GO-CAM models on the left. They are drawn as one graph, and a unit
-        that several models have becomes one protein.
+        Search for GO-CAM models at the top, or paste their IDs on the left. They are drawn as one
+        graph, and a unit that several models have becomes one box.
       </p>
     </div>
   </div>

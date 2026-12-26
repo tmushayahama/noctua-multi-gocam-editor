@@ -1,14 +1,8 @@
 import type React from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import { getCrowdImage } from '@/features/pathway/graph/blobs'
-import { INSIDE_COLOR, OUTSIDE_COLOR } from '@/features/pathway/graph/colors'
-import Membrane from './Membrane'
+import ModelSearch from '@/features/gocam/components/ModelSearch'
+import { INSIDE_COLOR } from '@/features/pathway/graph/colors'
 import Toolbar from './Toolbar'
-
-const OUTSIDE = {
-  backgroundColor: OUTSIDE_COLOR.base,
-  backgroundImage: getCrowdImage(OUTSIDE_COLOR.crowd),
-}
 
 const Layout: React.FC = () => {
   // Re-renders the toolbar when the address changes, because its links contain it.
@@ -19,9 +13,10 @@ const Layout: React.FC = () => {
       className="flex h-screen w-full flex-col text-ink"
       style={{ backgroundColor: INSIDE_COLOR.base }}
     >
-      <header className="relative z-20 h-13 shrink-0" style={OUTSIDE}>
-        <Membrane />
-        <Toolbar />
+      <header className="relative z-20 h-14 shrink-0 bg-primary-800">
+        <Toolbar>
+          <ModelSearch />
+        </Toolbar>
       </header>
       <main className="min-h-0 flex-1 overflow-auto">
         <Outlet />

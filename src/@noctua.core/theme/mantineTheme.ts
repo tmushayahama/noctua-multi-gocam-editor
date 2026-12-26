@@ -122,7 +122,7 @@ export const mantineTheme = createTheme({
         withCloseButton: false,
         padding: 0,
         radius: 28,
-        overlayProps: { color: '#0b3b3c', backgroundOpacity: 0.55, blur: 2 },
+        overlayProps: { color: '#10294d', backgroundOpacity: 0.55, blur: 2 },
         transitionProps: { transition: 'pop', duration: 150 },
       },
     }),

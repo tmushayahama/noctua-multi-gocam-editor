@@ -1,25 +1,24 @@
 import { Relations } from '@/@noctua.core/models/relations'
 
 /** Text on the canvas, and what is said more quietly. */
-export const INK_COLOR = '#12302f'
-export const MUTED_COLOR = '#4d6967'
+export const INK_COLOR = '#13233f'
+export const MUTED_COLOR = '#50617c'
 
 /** Proteins and small molecules, as in a drawing of a cell. */
-export const UNIT_COLOR = '#cbbcf6'
-export const UNIT_EDGE_COLOR = '#8a70d6'
+export const UNIT_COLOR = '#c5cefa'
+export const UNIT_EDGE_COLOR = '#7484da'
 export const MOLECULE_COLOR = { fill: '#ffd25a', stroke: '#d1960a' }
 
 /** The heads and tails of the lipids around a cell, and what is inside. */
-export const MEMBRANE_COLOR = { head: '#ee7f55', tail: '#ffd3b5', inside: '#fff1e6' }
-export const ORGANELLE_COLOR = { head: '#e6a13c', tail: '#ffe6b3', inside: '#fffaf0' }
+export const MEMBRANE_COLOR = { head: '#6d9bd3', tail: '#cfe0f5', inside: '#f3f8ff' }
+export const ORGANELLE_COLOR = { head: '#dcae3c', tail: '#f8e8bb', inside: '#fffbf0' }
 
-/** Outside and inside of the cell that the page is, with the proteins that crowd it. */
-export const OUTSIDE_COLOR = { base: '#0b3b3c', crowd: ['#0e4546', '#104b4b', '#0d4041'] }
-export const INSIDE_COLOR = { base: '#d3ebe5', crowd: ['#cae5df', '#cee8e2', '#c6e2db'] }
+/** What the graph lies on: the inside of a cell, with the proteins that crowd it. */
+export const INSIDE_COLOR = { base: '#e4ecf7', crowd: ['#dee7f4', '#e0e9f5', '#dbe5f3'] }
 
-/** With boxes colored by "Shared". */
-export const SHARED_COLOR = '#ff9f80'
-export const SINGLE_COLOR = '#f1f5f4'
+/** With boxes colored by "Shared". Gold is where models meet, as in the logo. */
+export const SHARED_COLOR = '#fdc93f'
+export const SINGLE_COLOR = '#f1f4f9'
 
 /** For what the app works out itself, and is not in a model. */
 export const CHEMICAL_LINK_COLOR = { line: '#b27700', text: '#754d00', fill: '#fff2c9' }
@@ -50,7 +49,7 @@ export interface EdgeColor {
 
 export const POSITIVE_COLOR: EdgeColor = { line: '#17834f', text: '#0f6239' }
 export const NEGATIVE_COLOR: EdgeColor = { line: '#d32f2f', text: '#a81f1f' }
-export const NEUTRAL_COLOR: EdgeColor = { line: '#5b7775', text: '#3d5654' }
+export const NEUTRAL_COLOR: EdgeColor = { line: '#5d6f8a', text: '#3d4d66' }
 
 const EDGE_COLORS: Partial<Record<string, EdgeColor>> = {
   [Relations.POSITIVELY_REGULATES]: POSITIVE_COLOR,

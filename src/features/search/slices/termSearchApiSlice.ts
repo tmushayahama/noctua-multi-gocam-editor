@@ -14,6 +14,8 @@ interface TermSearchArg {
   rootTypeIds: string[]
   /** But not below any of these. */
   excludedRootTypeIds?: string[]
+  /** For genes, as thousands of species have one of the same name. */
+  putsModelOrganismsFirst?: boolean
 }
 
 interface GolrResponse {
@@ -30,13 +32,19 @@ interface GolrResponse {
 
 const escape = (text: string) => text.replace(/([!*+\-<>=()[\]{}^~?:\\/"|&])/g, '\\$1')
 
-/** The last word is still being typed, so it also finds longer words. */
-const toQuery = (text: string) => (/^[\w ]+$/.test(text) ? `${text}*` : escape(text))
+/** The last word is still being typed, so it also finds longer words, after the word itself. */
+const toQuery = (text: string) => {
+  if (/^\w+$/.test(text)) return `(${text}^10 OR ${text}*)`
+  return /^[\w ]+$/.test(text) ? `${text}*` : escape(text)
+}
+
+/** The codes at the end of the names of their genes. */
+const MODEL_ORGANISMS = 'Hsap Mmus Rnor Drer Dmel Cele Scer Spom Atha'
 
 const termSearchApi = apiService.injectEndpoints({
   endpoints: builder => ({
     searchTerms: builder.query<TermResult[], TermSearchArg>({
-      async queryFn({ text, rootTypeIds, excludedRootTypeIds = [] }) {
+      async queryFn({ text, rootTypeIds, excludedRootTypeIds = [], putsModelOrganismsFirst }) {
         const params = new URLSearchParams({
           q: toQuery(text),
           defType: 'edismax',
@@ -60,6 +68,10 @@ const termSearchApi = apiService.injectEndpoints({
           'alternate_id^1',
         ]
         for (const field of fields) params.append('qf', field)
+        if (putsModelOrganismsFirst) {
+          const codes = MODEL_ORGANISMS.split(' ').join(' OR ')
+          params.append('bq', `annotation_class_label_searchable:(${codes})^20`)
+        }
 
         try {
           const { response } = await loadJsonp<GolrResponse>(

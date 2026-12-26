@@ -1,4 +1,5 @@
 import type React from 'react'
+import type { PropsWithChildren } from 'react'
 import { ActionIcon, Button } from '@mantine/core'
 import AnchoredMenu, { MenuItem } from '@/@noctua.core/components/menu/AnchoredMenu'
 import { usePopover } from '@/@noctua.core/hooks/usePopover'
@@ -6,39 +7,21 @@ import { FaGithub } from 'react-icons/fa'
 import { TbChevronDown } from 'react-icons/tb'
 import { useAuth } from '@/features/auth/authProvider'
 import { useAuthUrls } from '@/features/auth/hooks/useAuthUrls'
-import { getProteinPath } from '@/features/pathway/graph/blobs'
-import { getModelBead, MEMBRANE_COLOR } from '@/features/pathway/graph/colors'
 import { useAppSelector } from '../hooks'
 import { selectAuthUser } from '@/features/auth/slices/authSlice'
 import { ENVIRONMENT, EXTERNAL_LINKS } from '@/@noctua.core/data/constants'
 
-/** A cell with a protein of each of three models. */
+/** Two models, and in gold where they meet. */
 const Mark: React.FC = () => (
-  <svg viewBox="0 0 40 40" className="h-9 w-9 shrink-0" fill="none" aria-hidden="true">
-    <circle cx="20" cy="20" r="17" fill={MEMBRANE_COLOR.inside} />
-    <circle
-      cx="20"
-      cy="20"
-      r="17"
-      stroke={MEMBRANE_COLOR.head}
-      strokeWidth="4.6"
-      strokeDasharray="0 5.34"
-      strokeLinecap="round"
-    />
-    {['M8 8', 'M18.5 10', 'M12 19'].map((place, index) => (
-      <path
-        key={place}
-        d={getProteinPath(`mark ${index}`)}
-        transform={`translate(${place.slice(1)}) scale(0.135)`}
-        fill={getModelBead(index)}
-        stroke="white"
-        strokeWidth="9"
-      />
-    ))}
+  <svg viewBox="0 0 40 28" className="h-8 w-11 shrink-0" aria-hidden="true">
+    <circle cx="14" cy="14" r="13" className="fill-primary-300" />
+    <circle cx="26" cy="14" r="13" className="fill-primary-100" />
+    <path d="M20 2.47A13 13 0 0 1 20 25.53A13 13 0 0 1 20 2.47Z" className="fill-accent-500" />
   </svg>
 )
 
-const Toolbar: React.FC = () => {
+/** `children` go in the middle. */
+const Toolbar: React.FC<PropsWithChildren> = ({ children }) => {
   const userMenu = usePopover()
   const helpMenu = usePopover()
 
@@ -48,7 +31,7 @@ const Toolbar: React.FC = () => {
 
   const { isDev, isBeta, isProd } = ENVIRONMENT
 
-  const envLabel = isDev ? 'Development' : isBeta ? 'Beta' : null
+  const envLabel = isDev ? '(dev)' : isBeta ? '(beta)' : null
 
   const logout = () => {
     window.location.href = logoutUrl
@@ -57,32 +40,28 @@ const Toolbar: React.FC = () => {
   return (
     <div className="relative flex h-full items-center gap-3 px-4 text-white">
       <Mark />
-      <div className="flex items-baseline gap-2 font-display text-xl whitespace-nowrap">
-        <a
-          className="font-bold text-accent-500 no-underline hover:text-white"
-          href={noctuaUrl}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Noctua
-        </a>
-        <a
-          className="font-semibold text-white no-underline hover:text-white"
-          // The current URL, so a new tab opens the same view.
-          href={window.location.href}
-        >
-          Multi GO-CAM Editor
-        </a>
-      </div>
-      {!isProd && (
-        <div className="flex items-center gap-2.5 text-[13px] whitespace-nowrap text-primary-100">
-          {envLabel && (
-            <span className="rounded-full bg-accent-500 px-2.5 py-0.5 font-bold text-primary-900">
-              {envLabel}
-            </span>
-          )}
-          <span className="hidden lg:inline">
-            For testing. Use{' '}
+      <div className="whitespace-nowrap">
+        <div className="flex items-baseline gap-1.5 font-display text-lg leading-6">
+          <a
+            className="font-bold text-accent-500 no-underline hover:text-white"
+            href={noctuaUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Noctua
+          </a>
+          <a
+            className="font-semibold text-white no-underline hover:text-white"
+            // The current URL, so a new tab opens the same view.
+            href={window.location.href}
+          >
+            Multi GO-CAM Editor
+          </a>
+          {envLabel && <span className="text-accent-300">{envLabel}</span>}
+        </div>
+        {!isProd && (
+          <div className="text-2xs text-primary-100 italic">
+            Testing Version. Visit{' '}
             <a
               className="text-white underline hover:text-white"
               href={EXTERNAL_LINKS.NOCTUA_PRODUCTION}
@@ -91,12 +70,14 @@ const Toolbar: React.FC = () => {
             >
               Noctua
             </a>{' '}
-            for real work.
-          </span>
-        </div>
-      )}
+            for production version
+          </div>
+        )}
+      </div>
 
-      <div className="ml-auto flex items-center gap-1">
+      <div className="flex min-w-0 flex-1 justify-center px-3">{children}</div>
+
+      <div className="flex items-center gap-1">
         <ActionIcon
           component="a"
           href={EXTERNAL_LINKS.ISSUES}
@@ -159,7 +140,7 @@ const Toolbar: React.FC = () => {
         )}
       </div>
 
-      <div className="ml-2 hidden items-center gap-4 rounded-full bg-white px-4 py-0.5 md:flex">
+      <div className="ml-1 hidden items-center gap-4 rounded-full bg-white px-4 py-0.5 min-[1200px]:flex">
         <a href={EXTERNAL_LINKS.GO_HOMEPAGE} target="_blank" rel="noreferrer">
           <img
             src="assets/images/logos/go-logo.large.png"

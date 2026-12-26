@@ -35,7 +35,7 @@ const MultiGocamEditor: React.FC = () => {
   }
 
   return (
-    <div className="relative flex h-full gap-4 px-4 pt-11 pb-4" data-testid="multi-gocam-editor">
+    <div className="relative flex h-full gap-4 p-4" data-testid="multi-gocam-editor">
       <div className="relative z-10 flex w-66 shrink-0 flex-col gap-4 min-[1400px]:w-76">
         <ModelsPanel unlinkedModelIds={unlinkedModelIds} />
         {openModels.length > 0 && <GraphKey />}
