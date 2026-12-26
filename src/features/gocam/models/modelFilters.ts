@@ -1,6 +1,16 @@
 /** What models can be found by, by its name in the search of Noctua. */
 export type FilterParam =
-  'title' | 'gp' | 'term' | 'pmid' | 'taxon' | 'state' | 'group' | 'contributor'
+  | 'title'
+  | 'gp'
+  | 'term'
+  | 'pmid'
+  | 'taxon'
+  | 'state'
+  | 'group'
+  | 'contributor'
+  /** Changed on this day or later, and on this day or earlier. */
+  | 'date'
+  | 'dateend'
 
 export interface ModelFilter {
   param: FilterParam
@@ -9,14 +19,14 @@ export interface ModelFilter {
   label: string
 }
 
-/** Models have to match all of these. With two of the others, models with either are found. */
-const NARROWING: FilterParam[] = ['gp', 'term', 'pmid']
+/** Noctua takes only one of each of these. */
+const SINGLE: FilterParam[] = ['title', 'date', 'dateend']
 
 /** Add a filter, in place of what it can't be combined with. */
 export const addFilter = (filters: ModelFilter[], added: ModelFilter) => [
   ...filters.filter(
     ({ param, value }) =>
-      param !== added.param || (NARROWING.includes(param) && value !== added.value)
+      param !== added.param || (!SINGLE.includes(param) && value !== added.value)
   ),
   added,
 ]

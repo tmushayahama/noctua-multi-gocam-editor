@@ -1,6 +1,6 @@
 import type React from 'react'
 import type { ReactNode } from 'react'
-import { getModelBead } from '@/features/pathway/graph/colors'
+import { getModelBead, getModelChip } from '@/features/pathway/graph/colors'
 import { useOpenModels } from '../hooks/useOpenModels'
 import type { GraphModel } from '../models/cam'
 import { splitName } from '../services/names'
@@ -32,21 +32,17 @@ export const ModelBeads: React.FC<ModelBeadsProps> = ({ modelIds, among = modelI
   )
 }
 
-/** A model, as a cell with a nucleus in its color. `index` is its place in the list of models. */
+/** The number of a model in its color, as on the boxes. `index` is its place in the list of models. */
 export const ModelCell: React.FC<{ index: number; className?: string }> = ({
   index,
   className = '',
 }) => (
   <span
-    className={`model-cell flex h-6 w-6 shrink-0 items-center justify-center ring-2 ring-white ring-inset ${className}`}
-    style={{
-      background: getModelBead(index),
-      rotate: `${index * 67}deg`,
-      boxShadow: `0 0 0 2px ${getModelBead(index)}`,
-    }}
+    className={`flex h-6 w-7 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white tabular-nums ${className}`}
+    style={{ background: getModelChip(index) }}
     aria-hidden="true"
   >
-    <span className="h-2 w-2 translate-x-0.5 rounded-full bg-black/35" />
+    {index + 1}
   </span>
 )
 

@@ -1,10 +1,11 @@
 import type React from 'react'
 import { useState } from 'react'
 import { Button, Checkbox } from '@mantine/core'
-import { useGetGroupsQuery } from '@/features/users/slices/groupsApiSlice'
 import { getStateColor } from '../data/stateColors'
 import { useOpenModels } from '../hooks/useOpenModels'
+import { useUserNames } from '../hooks/useUserNames'
 import type { ModelFilter } from '../models/modelFilters'
+import type { ListedModel } from '../models/savedList'
 import { useSearchModelsQuery } from '../slices/modelSearchApiSlice'
 
 const PAGE_SIZE = 25
@@ -12,74 +13,104 @@ const PAGE_SIZE = 25
 interface FoundModelsProps {
   filters: ModelFilter[]
   isExact: boolean
-  onOpen: (modelIds: string[]) => void
+  chosen: ListedModel[]
+  onChosenChange: (chosen: ListedModel[]) => void
+  /** The model in the preview. The first one, as long as none is. */
+  previewedId: string | null
+  onPreview: (modelId: string) => void
 }
 
-/** The models that match, to open some of them together. */
-const FoundModels: React.FC<FoundModelsProps> = ({ filters, isExact, onOpen }) => {
+/** The models that match, to tick some and look at one. */
+const FoundModels: React.FC<FoundModelsProps> = ({
+  filters,
+  isExact,
+  chosen,
+  onChosenChange,
+  previewedId,
+  onPreview,
+}) => {
   const { modelIds: openIds } = useOpenModels()
-  const { data: groups = [] } = useGetGroupsQuery()
+  const { getContributorNames, getGroupNames } = useUserNames()
   const [limit, setLimit] = useState(PAGE_SIZE)
-  const [chosenIds, setChosenIds] = useState<string[]>([])
   const { data, isFetching, isError } = useSearchModelsQuery({ filters, isExact, limit })
 
-  if (isError) {
-    return (
-      <p className="border-t border-line p-4 text-sm text-red-700">Couldn&apos;t search Noctua.</p>
-    )
-  }
-  if (!data) return <p className="border-t border-line p-4 text-sm">Searching...</p>
-  if (data.models.length === 0) {
-    return <p className="border-t border-line p-4 text-sm">No models found.</p>
-  }
+  if (isError) return <p className="p-5 text-sm text-red-700">Couldn&apos;t search Noctua.</p>
+  if (!data) return <p className="p-5 text-sm">Searching...</p>
+  if (data.models.length === 0) return <p className="p-5 text-sm">No models found.</p>
 
   const { models, total } = data
-  const newIds = models.map(({ id }) => id).filter(id => !openIds.includes(id))
-  const isAllChosen = newIds.length > 0 && newIds.every(id => chosenIds.includes(id))
+  const isChosen = (id: string) => chosen.some(model => model.id === id)
+  const free = models.filter(({ id }) => !openIds.includes(id))
+  const isAllChosen = free.length > 0 && free.every(({ id }) => isChosen(id))
 
   return (
     <>
-      <ul className="max-h-[45vh] overflow-y-auto border-t border-line p-2">
-        {models.map(({ id, title, state, date, groups: groupIds }) => {
+      <div className="flex min-h-10 items-center gap-2 border-b border-line px-5 text-sm">
+        <b className="tabular-nums">
+          {total.toLocaleString()} {total === 1 ? 'model' : 'models'}
+        </b>
+        <span className="text-ink-soft">latest first</span>
+        {free.length > 1 && (
+          <Button
+            size="compact-xs"
+            variant="subtle"
+            className="ml-auto"
+            onClick={() =>
+              onChosenChange([
+                ...chosen.filter(({ id }) => free.every(model => model.id !== id)),
+                ...(isAllChosen ? [] : free.map(({ id, title, state }) => ({ id, title, state }))),
+              ])
+            }
+          >
+            {isAllChosen ? 'Select none of these' : `Select these ${free.length}`}
+          </Button>
+        )}
+      </div>
+      <ul className="min-h-0 flex-1 overflow-y-auto p-2">
+        {models.map(({ id, title, state, date, groups, contributors }, index) => {
           const isOpen = openIds.includes(id)
+          const isPreviewed = previewedId ? previewedId === id : index === 0
           return (
-            <li key={id}>
-              <label
-                className={`flex gap-3 rounded-xl px-2.5 py-2 ${isOpen ? 'opacity-60' : 'cursor-pointer hover:bg-canvas'}`}
+            <li
+              key={id}
+              className={`flex gap-3 rounded-xl px-3 ${isPreviewed ? 'bg-primary-50' : 'hover:bg-canvas'}`}
+            >
+              <Checkbox
+                size="xs"
+                className="mt-2.5"
+                aria-label={title || id}
+                checked={isOpen || isChosen(id)}
+                disabled={isOpen}
+                onChange={({ currentTarget }) =>
+                  onChosenChange(
+                    currentTarget.checked
+                      ? [...chosen, { id, title, state }]
+                      : chosen.filter(model => model.id !== id)
+                  )
+                }
+              />
+              <button
+                type="button"
+                className="min-w-0 flex-1 py-2 text-left text-[13px] leading-snug"
+                aria-label={`Preview ${title || id}`}
+                aria-pressed={isPreviewed}
+                onClick={() => onPreview(id)}
               >
-                <Checkbox
-                  size="xs"
-                  className="mt-0.5"
-                  aria-label={title || id}
-                  checked={isOpen || chosenIds.includes(id)}
-                  disabled={isOpen}
-                  onChange={({ currentTarget }) =>
-                    setChosenIds(
-                      currentTarget.checked
-                        ? [...chosenIds, id]
-                        : chosenIds.filter(chosen => chosen !== id)
-                    )
-                  }
-                />
-                <span className="min-w-0 flex-1 text-[13px] leading-snug">
-                  <span className="font-medium break-words">{title || id}</span>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-xs text-ink-soft">
-                    <span className="flex items-center gap-1.5">
-                      <span className={`h-1.5 w-1.5 rounded-full ${getStateColor(state)}`} />
-                      {state}
-                    </span>
-                    <span>{date}</span>
-                    <span>
-                      {groupIds
-                        .map(
-                          groupId => groups.find(group => group.id === groupId)?.label ?? groupId
-                        )
-                        .join(', ')}
-                    </span>
-                    {isOpen && <b>Open</b>}
+                <span className="font-medium break-words">{title || id}</span>
+                <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 text-xs text-ink-soft">
+                  <span className="flex items-center gap-1.5">
+                    <span className={`h-1.5 w-1.5 rounded-full ${getStateColor(state)}`} />
+                    {state}
                   </span>
+                  <span>{date}</span>
+                  <span>
+                    {[...getContributorNames(contributors ?? []), ...getGroupNames(groups)].join(
+                      ', '
+                    )}
+                  </span>
+                  {isOpen && <b className="text-primary-600">Open</b>}
                 </span>
-              </label>
+              </button>
             </li>
           )
         })}
@@ -95,27 +126,6 @@ const FoundModels: React.FC<FoundModelsProps> = ({ filters, isExact, onOpen }) =
           </li>
         )}
       </ul>
-      <div className="flex items-center gap-3 border-t border-line p-3 pl-5 text-sm">
-        <b className="tabular-nums">
-          {total.toLocaleString()} {total === 1 ? 'model' : 'models'}
-        </b>
-        {newIds.length > 1 && (
-          <Button
-            size="compact-xs"
-            variant="subtle"
-            onClick={() => setChosenIds(isAllChosen ? [] : newIds)}
-          >
-            {isAllChosen ? 'Select none' : `Select the ${newIds.length} shown`}
-          </Button>
-        )}
-        <Button
-          className="ml-auto"
-          disabled={chosenIds.length === 0}
-          onClick={() => onOpen(chosenIds)}
-        >
-          {chosenIds.length > 1 ? `Open ${chosenIds.length} models` : 'Open'}
-        </Button>
-      </div>
     </>
   )
 }

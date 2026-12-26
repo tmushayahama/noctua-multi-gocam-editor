@@ -14,6 +14,7 @@ import {
   MUTED_COLOR,
   NEGATIVE_COLOR,
   ORGANELLE_COLOR,
+  PLAIN_GROUP_COLORS,
   SELECTED_COLOR,
   UNIT_COLOR,
   UNIT_EDGE_COLOR,
@@ -22,8 +23,8 @@ import type { DrawnModel } from './modelBoxes'
 
 /** Tells 1, l and I apart, and 0 and O, which matters in names like OPN1LW. */
 export const FONT_NAME = 'Atkinson Hyperlegible Next'
-const FONT_FAMILY = `'${FONT_NAME}', 'Helvetica Neue', Arial, sans-serif`
-const BOX_WIDTH = 256
+export const FONT_FAMILY = `'${FONT_NAME}', 'Helvetica Neue', Arial, sans-serif`
+export const BOX_WIDTH = 256
 /** Left and right of the text in a unit. */
 const MARGIN = 27
 const HEADER_HEIGHT = 68
@@ -41,7 +42,7 @@ const ROW_LINE = 13
 const TERM_LEFT = 86
 const MOLECULE_SIZE = 120
 const CHEMICAL_NODE_SIZE = { width: 160, height: 60 }
-const ROWS = 'rows'
+export const ROWS = 'rows'
 const BEADS = 'beads'
 const BEAD_SIZE = 11
 /** Around a protein that is far away. */
@@ -56,8 +57,19 @@ export interface Frame {
 /** Titles of models are long, so they get three lines and some room. */
 export const MODEL_FRAME: Frame = { titleHeight: 104, padding: 36, minWidth: 380 }
 
+/** A box with round corners, as large as the element. */
+const getBoxPath = (radius: number) => {
+  const corner = `A ${radius} ${radius} 0 0 1`
+  return [
+    `M ${radius} 0 H calc(w-${radius}) ${corner} calc(w) ${radius}`,
+    `V calc(h-${radius}) ${corner} calc(w-${radius}) calc(h)`,
+    `H ${radius} ${corner} 0 calc(h-${radius})`,
+    `V ${radius} ${corner} ${radius} 0 Z`,
+  ].join(' ')
+}
+
 let context: CanvasRenderingContext2D | null = null
-const measure = (text: string, font: string) => {
+export const measure = (text: string, font: string) => {
   context ??= document.createElement('canvas').getContext('2d')
   if (!context) return 0
   context.font = `${font} ${FONT_FAMILY}`
@@ -65,7 +77,7 @@ const measure = (text: string, font: string) => {
 }
 
 /** How many lines a text takes, up to two. JointJS breaks a line a little early. */
-const countLines = (text: string, fullWidth: number, font: string) => {
+export const countLines = (text: string, fullWidth: number, font: string) => {
   const width = fullWidth * 0.97
   const words = text.split(' ')
   let line = words[0]
@@ -81,13 +93,13 @@ const countLines = (text: string, fullWidth: number, font: string) => {
  * The name in large letters, shown instead of the other text when zoomed out. Short names get the
  * largest letters that fit.
  */
-const getFarLabelAttrs = (label: string, width: number) => {
+export const getFarLabelAttrs = (label: string, width: number) => {
   const text = splitName(label).name
   const longestWord = Math.max(...text.split(' ').map(word => measure(word, '700 10px') / 10))
   return { text, fontSize: Math.min(60, Math.max(14, (width * 0.76) / longestWord)) }
 }
 
-const farLabel = {
+export const farLabel = {
   x: 'calc(w/2)',
   y: 'calc(h/2)',
   fontFamily: FONT_FAMILY,
@@ -100,7 +112,7 @@ const farLabel = {
 
 const rowPosition: dia.Element.PortPositionCallback = rows => rows.map(({ y }) => new g.Point(0, y))
 
-const beadPosition: dia.Element.PortPositionCallback = beads =>
+export const beadPosition: dia.Element.PortPositionCallback = beads =>
   beads.map(({ x, y }) => new g.Point(x, y))
 
 /** Up close in a row under the name, and from far away bound to the lower side of the protein. */
@@ -131,13 +143,63 @@ const rowText = {
   textVerticalAnchor: 'middle',
 }
 
-interface UnitBoxOptions {
+export const rowGroup: dia.Element.PortGroup = {
+  position: rowPosition,
+  markup: [
+    { tagName: 'text', selector: 'relation' },
+    { tagName: 'text', selector: 'term' },
+  ],
+  attrs: {
+    relation: { ...rowText, fontSize: 10, fill: MUTED_COLOR },
+    term: { ...rowText, fontSize: 12, lineHeight: ROW_LINE, fill: INK_COLOR },
+  },
+}
+
+/** A row for each term, below each other from `top`. */
+export const createRows = (rows: BoxRow[], top: number) => {
+  let y = top
+  const ports = rows.map(({ relation, term, depth }): dia.Element.Port => {
+    const relationLeft = MARGIN + Math.min(depth, 3) * 7
+    const relationWidth = TERM_LEFT - relationLeft - 6
+    const x = relation ? TERM_LEFT : MARGIN
+    const termWidth = BOX_WIDTH - x - MARGIN
+    const font = relation ? '400 12px' : '500 12px'
+    const lines = Math.max(
+      countLines(term, termWidth, font),
+      relation ? countLines(relation, relationWidth, '400 10px') : 1
+    )
+    const height = ROW_HEIGHT + (lines - 1) * ROW_LINE
+    const port = {
+      group: ROWS,
+      args: { y },
+      size: { width: BOX_WIDTH, height },
+      attrs: {
+        relation: {
+          text: relation,
+          x: relationLeft,
+          textWrap: { width: relationWidth, maxLineCount: 2, ellipsis: true },
+        },
+        term: {
+          text: term,
+          x,
+          fontWeight: relation ? 400 : 500,
+          textWrap: { width: termWidth, maxLineCount: 2, ellipsis: true },
+        },
+      },
+    }
+    y += height
+    return port
+  })
+  return { ports, bottom: y }
+}
+
+export interface UnitBoxOptions {
   uid: string
   label: string
   rows: BoxRow[]
   count: string
-  /** A color for each model that has the unit. */
-  beads: string[]
+  /** The number and color of each model that has the unit. */
+  chips: { number: number; color: string; beadColor: string }[]
 }
 
 /** A unit, drawn as a protein: the enabler, a bead per model, and a window with a row per term. */
@@ -183,17 +245,7 @@ export class NodeCellList extends dia.Element {
       },
       ports: {
         groups: {
-          [ROWS]: {
-            position: rowPosition,
-            markup: [
-              { tagName: 'text', selector: 'relation' },
-              { tagName: 'text', selector: 'term' },
-            ],
-            attrs: {
-              relation: { ...rowText, fontSize: 10, fill: MUTED_COLOR },
-              term: { ...rowText, fontSize: 12, lineHeight: ROW_LINE, fill: INK_COLOR },
-            },
-          },
+          [ROWS]: rowGroup,
           [BEADS]: {
             position: beadPosition,
             markup: [
@@ -224,7 +276,7 @@ export class NodeCellList extends dia.Element {
     ]
   }
 
-  static create({ uid, label, rows, count, beads }: UnitBoxOptions): NodeCellList {
+  static create({ uid, label, rows, count, chips }: UnitBoxOptions): NodeCellList {
     const box = new NodeCellList({ id: uid })
     const labelWidth = BOX_WIDTH - 2 * MARGIN
     const headerHeight =
@@ -250,40 +302,9 @@ export class NodeCellList extends dia.Element {
       farLabel: getFarLabelAttrs(label, BOX_WIDTH - 16),
     })
 
-    let y = headerHeight + 6
-    const ports = rows.map(({ relation, term, depth }): dia.Element.Port => {
-      const relationLeft = MARGIN + Math.min(depth, 3) * 7
-      const relationWidth = TERM_LEFT - relationLeft - 6
-      const x = relation ? TERM_LEFT : MARGIN
-      const termWidth = BOX_WIDTH - x - MARGIN
-      const font = relation ? '400 12px' : '500 12px'
-      const lines = Math.max(
-        countLines(term, termWidth, font),
-        relation ? countLines(relation, relationWidth, '400 10px') : 1
-      )
-      const height = ROW_HEIGHT + (lines - 1) * ROW_LINE
-      const port = {
-        group: ROWS,
-        args: { y },
-        size: { width: BOX_WIDTH, height },
-        attrs: {
-          relation: {
-            text: relation,
-            x: relationLeft,
-            textWrap: { width: relationWidth, maxLineCount: 2, ellipsis: true },
-          },
-          term: {
-            text: term,
-            x,
-            fontWeight: relation ? 400 : 500,
-            textWrap: { width: termWidth, maxLineCount: 2, ellipsis: true },
-          },
-        },
-      }
-      y += height
-      return port
-    })
-    const height = y + 6 + SHEET_BOTTOM
+    const { ports, bottom } = createRows(rows, headerHeight + 6)
+    const height = bottom + 6 + SHEET_BOTTOM
+    const beads = chips.map(({ beadColor }) => beadColor)
     box.addPorts([...ports, ...getBeads(beads, headerHeight - 15, height)])
     const getPath = (bumps: typeof BUMPS) =>
       getBlobPath(splitName(label).name, { width: BOX_WIDTH, height, ...bumps })
@@ -451,6 +472,17 @@ export const getCellFrame = (label: string, kind: CellKind): Frame => {
   }
 }
 
+/** The same as plain boxes. */
+const PLAIN_GROUPS = {
+  cell: { colors: PLAIN_GROUP_COLORS.cell, fontSize: 30, titleHeight: 76, padding: 40 },
+  organelle: { colors: PLAIN_GROUP_COLORS.organelle, fontSize: 20, titleHeight: 56, padding: 28 },
+}
+
+export const getPlainFrame = (label: string, kind: CellKind): Frame => {
+  const { fontSize, titleHeight, padding } = PLAIN_GROUPS[kind]
+  return { titleHeight, padding, minWidth: measure(label, `700 ${fontSize}px`) * 1.05 }
+}
+
 /** A cell type, an organelle inside one, or a model. Units and molecules are dragged in and out. */
 export class CellBox extends dia.Element {
   override defaults() {
@@ -523,20 +555,40 @@ export class CellBox extends dia.Element {
     return box
   }
 
+  static createPlain(label: string, kind: CellKind): CellBox {
+    const box = new CellBox({ z: kind === 'cell' ? -3 : -2 })
+    const { colors, fontSize, titleHeight, padding } = PLAIN_GROUPS[kind]
+    box.attr({
+      body: { d: getBoxPath(14), ...colors, strokeWidth: 2 },
+      label: {
+        text: label,
+        fontSize,
+        x: padding,
+        y: titleHeight / 2 + 2,
+        textWrap: { width: `calc(w-${2 * padding - 20})`, maxLineCount: 1 },
+      },
+    })
+    return box
+  }
+
   static getModelBoxId = (modelId: string) => `box of ${modelId}`
+
+  /** The model that this is the box of, if it is one. */
+  static getModelId = (boxId: dia.Cell.ID) => String(boxId).match(/^box of (.+)/)?.[1]
 
   static createForModel({ id, title, isInProduction, index }: DrawnModel): CellBox {
     const box = new CellBox({ id: CellBox.getModelBoxId(id), z: -3 })
     box.attr({
       root: { title },
       body: {
-        d: 'M 40 0 H calc(w-40) A 40 40 0 0 1 calc(w) 40 V calc(h-40) A 40 40 0 0 1 calc(w-40) calc(h) H 40 A 40 40 0 0 1 0 calc(h-40) V 40 A 40 40 0 0 1 40 0 Z',
-        fill: getModelColor(index, 95),
+        d: getBoxPath(14),
+        fill: getModelColor(index, 96),
         stroke: getModelBead(index),
-        strokeWidth: 4,
+        strokeWidth: 3,
         strokeDasharray: isInProduction ? 'none' : '16 10',
       },
-      label: { text: title, fontSize: 21 },
+      // A click on the title shows the preview of the model.
+      label: { text: `${index + 1} · ${title}`, fontSize: 21, cursor: 'pointer' },
     })
     return box
   }
@@ -676,10 +728,4 @@ export class DashedLink extends shapes.standard.Link {
   setSelected(isSelected: boolean) {
     this.attr('line/strokeWidth', isSelected ? SELECTED_LINE_WIDTH : LINE_WIDTH)
   }
-}
-
-/** Shapes by type name, for the graph and the paper. */
-export const cellNamespace = {
-  ...shapes,
-  noctua: { NodeCellList, NodeCellMolecule, ChemicalNode, CellBox, NodeLink, DashedLink },
 }

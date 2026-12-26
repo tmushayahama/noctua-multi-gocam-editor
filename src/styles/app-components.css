@@ -8,7 +8,12 @@
    Hidden with `visibility`, because JointJS measures the text of arrow labels. */
 .graph-canvas [joint-selector^='far'],
 .graph-canvas.is-far
-  :is([joint-selector='label'], [joint-selector='count'], [joint-selector='place']),
+  :is(
+    [joint-selector='label'],
+    [joint-selector='function'],
+    [joint-selector='count'],
+    [joint-selector='place']
+  ),
 .graph-canvas.is-far
   [data-type='noctua.NodeCellList']
   :is([joint-selector='body'], [joint-selector='shadow'], [joint-selector='sheet']),

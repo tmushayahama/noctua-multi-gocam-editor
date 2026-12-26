@@ -1,7 +1,8 @@
 import type React from 'react'
-import { Button, Checkbox, Pill, Select } from '@mantine/core'
-import { useGetContributorsQuery } from '@/features/users/slices/contributorsApiSlice'
-import { useGetGroupsQuery } from '@/features/users/slices/groupsApiSlice'
+import { Button, Checkbox, MultiSelect, TextInput } from '@mantine/core'
+import { useAppSelector } from '@/app/hooks'
+import { selectAuthUser } from '@/features/auth/slices/authSlice'
+import { useUserNames } from '../hooks/useUserNames'
 import type { FilterParam, ModelFilter } from '../models/modelFilters'
 import { addFilter } from '../models/modelFilters'
 import { useGetSpeciesNamesQuery } from '../slices/speciesApiSlice'
@@ -22,102 +23,121 @@ interface ModelFiltersProps {
   onExactChange: (isExact: boolean) => void
 }
 
-/** What the search is limited to now, and lists to choose from. The rest is typed. */
+/** Lists to narrow the search with. What is typed is a filter too, and shown above the results. */
 const ModelFilters: React.FC<ModelFiltersProps> = ({
   filters,
   onChange,
   isExact,
   onExactChange,
 }) => {
+  const user = useAppSelector(selectAuthUser)
   const { data: speciesNames = {} } = useGetSpeciesNamesQuery()
-  const { data: groups = [] } = useGetGroupsQuery()
-  const { data: contributors = [] } = useGetContributorsQuery()
+  const { contributors, groups } = useUserNames()
 
-  const lists: { param: FilterParam; label: string; choices: Choice[] }[] = [
+  const getChosen = (param: FilterParam) => filters.filter(filter => filter.param === param)
+  const without = (param: FilterParam) => filters.filter(filter => filter.param !== param)
+
+  const lists: { param: FilterParam; label: string; choices: Choice[]; combined: string }[] = [
+    {
+      param: 'contributor',
+      label: 'Curator',
+      choices: toSorted(contributors.map(({ uri, name }) => ({ value: uri, label: name ?? uri }))),
+      combined: 'any of these',
+    },
+    {
+      param: 'group',
+      label: 'Group',
+      choices: toSorted(groups.map(({ id, label }) => ({ value: id, label }))),
+      combined: 'any of these',
+    },
     {
       param: 'taxon',
       label: 'Species',
       choices: toSorted(
         Object.entries(speciesNames).map(([value, label]) => ({ value, label: label ?? value }))
       ),
+      combined: 'all of these',
     },
     {
       param: 'state',
       label: 'State',
       choices: STATES.map(state => ({ value: state, label: state.replace('_', ' ') })),
-    },
-    {
-      param: 'group',
-      label: 'Group',
-      choices: toSorted(groups.map(({ id, label }) => ({ value: id, label }))),
-    },
-    {
-      param: 'contributor',
-      label: 'Contributor',
-      choices: toSorted(contributors.map(({ uri, name }) => ({ value: uri, label: name ?? uri }))),
+      combined: 'any of these',
     },
   ]
-  const listed = lists.map(({ param }) => param)
-  const typedFilters = filters.filter(({ param }) => !listed.includes(param))
+  const dates: { param: 'date' | 'dateend'; label: string }[] = [
+    { param: 'date', label: 'Changed from' },
+    { param: 'dateend', label: 'Changed until' },
+  ]
+  const mine: ModelFilter | null = user && {
+    param: 'contributor',
+    value: user.uri,
+    label: user.name ?? user.uri,
+  }
 
   return (
-    <div className="flex flex-col gap-3 p-4">
-      {typedFilters.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {typedFilters.map(filter => (
-            <Pill
-              key={`${filter.param} ${filter.value}`}
-              size="md"
-              withRemoveButton
-              className="bg-accent-200 font-medium text-accent-900"
-              // Mantine leaves it out for the keyboard and screen readers.
-              removeButtonProps={{
-                'aria-label': `Remove ${filter.label}`,
-                'aria-hidden': false,
-                tabIndex: 0,
-              }}
-              onRemove={() => onChange(filters.filter(other => other !== filter))}
-            >
-              {filter.param === 'title' && 'Title: '}
-              {filter.label}
-            </Pill>
-          ))}
-          <Button size="compact-xs" variant="subtle" onClick={() => onChange([])}>
-            Clear all
-          </Button>
-        </div>
-      ) : (
-        <p className="text-sm text-ink-soft">
-          Type a gene, a term, a chemical, words of a title, a PMID or model IDs.
-        </p>
+    <div className="flex flex-col gap-3">
+      {mine && (
+        <Button
+          variant="light"
+          fullWidth
+          onClick={() => onChange(addFilter(without('contributor'), mine))}
+        >
+          My models
+        </Button>
       )}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {lists.map(({ param, label, choices }) => (
-          <Select
+      {lists.map(({ param, label, choices, combined }) => {
+        const chosen = getChosen(param)
+        // Someone can be chosen who is not in the list of Noctua.
+        const others = chosen.filter(({ value }) => choices.every(choice => choice.value !== value))
+        return (
+          <MultiSelect
             key={param}
             size="xs"
             searchable
             clearable
-            allowDeselect
+            hidePickedOptions
+            label={
+              <>
+                {label}
+                {chosen.length > 1 && (
+                  <span className="font-normal text-ink-soft"> · {combined}</span>
+                )}
+              </>
+            }
             aria-label={label}
-            placeholder={label}
-            // Inside the panel, or a click on it would close the panel.
-            comboboxProps={{ withinPortal: false, width: 'max-content', position: 'bottom-start' }}
+            placeholder={chosen.length > 0 ? undefined : 'Any'}
+            nothingFoundMessage="Nothing found"
             limit={100}
-            data={choices}
-            value={filters.find(filter => filter.param === param)?.value ?? null}
-            onChange={value => {
-              const choice = choices.find(choice => choice.value === value)
-              onChange(
-                choice
-                  ? addFilter(filters, { param, ...choice })
-                  : filters.filter(filter => filter.param !== param)
-              )
-            }}
+            data={[...choices, ...others.map(({ value, label }) => ({ value, label }))]}
+            value={chosen.map(({ value }) => value)}
+            onChange={values =>
+              onChange([
+                ...without(param),
+                ...values.map(value => ({
+                  param,
+                  value,
+                  label: [...choices, ...others].find(choice => choice.value === value)!.label,
+                })),
+              ])
+            }
+          />
+        )
+      })}
+      <div className="flex flex-col gap-3">
+        {dates.map(({ param, label }) => (
+          <TextInput
+            key={param}
+            type="date"
+            label={label}
+            value={getChosen(param)[0]?.value ?? ''}
+            onChange={({ currentTarget: { value } }) =>
+              onChange(value ? addFilter(filters, { param, value, label }) : without(param))
+            }
           />
         ))}
       </div>
-      {filters.some(({ param }) => param === 'term') && (
+      {getChosen('term').length > 0 && (
         <Checkbox
           size="xs"
           label="Only this exact term, not more specific ones"

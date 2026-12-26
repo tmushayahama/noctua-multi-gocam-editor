@@ -8,43 +8,40 @@ import { showToast } from '@/@noctua.core/components/toast/toastSlice'
 import type { GraphModel } from '@/features/gocam/models/cam'
 import { getGraphFile, getSharedTable } from '@/features/gocam/services/exportServices'
 import { countShared } from '@/features/gocam/services/joinServices'
-import type { CamCanvas, DrawnGraph } from '../graph/camCanvas'
+import { downloadFile } from '@/@noctua.core/utils/downloadFile'
+import type { DrawnGraph } from '../graph/camCanvas'
+import type { GraphCanvas } from '../graph/graphCanvas'
 import { useGraphOptions } from '../hooks/useGraphOptions'
-
-const download = (content: Blob, name: string) => {
-  const url = URL.createObjectURL(content)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = name
-  link.click()
-  URL.revokeObjectURL(url)
-}
 
 interface ExportMenuProps {
   graph: DrawnGraph
   /** The models in the graph. */
   models: GraphModel[]
-  canvasRef: RefObject<CamCanvas | null>
+  canvasRef: RefObject<GraphCanvas | null>
 }
 
 /** Saves what is drawn as a file. */
 const ExportMenu: React.FC<ExportMenuProps> = ({ graph, models, canvasRef }) => {
   const dispatch = useAppDispatch()
-  const { joinRule } = useGraphOptions()
+  const { view, joinRule } = useGraphOptions()
   const [isExporting, setIsExporting] = useState(false)
 
-  const exportPicture = async (getPicture: (canvas: CamCanvas) => Promise<Blob>, name: string) => {
+  const exportPicture = async (
+    getPicture: (canvas: GraphCanvas) => Promise<Blob> | undefined,
+    name: string
+  ) => {
     if (!canvasRef.current) return
     setIsExporting(true)
     try {
-      download(await getPicture(canvasRef.current), name)
+      const picture = await getPicture(canvasRef.current)
+      if (picture) downloadFile(picture, name)
     } catch {
       dispatch(showToast({ message: "Couldn't export the picture.", severity: 'error' }))
     }
     setIsExporting(false)
   }
   const exportText = (text: string, type: string, name: string) =>
-    download(new Blob([text], { type }), name)
+    downloadFile(new Blob([text], { type }), name)
 
   return (
     <Menu position="bottom-end">
@@ -63,9 +60,11 @@ const ExportMenu: React.FC<ExportMenuProps> = ({ graph, models, canvasRef }) => 
         <Menu.Item onClick={() => exportPicture(canvas => canvas.toPng(), 'gocam-models.png')}>
           Picture (PNG)
         </Menu.Item>
-        <Menu.Item onClick={() => exportPicture(canvas => canvas.toSvg(), 'gocam-models.svg')}>
-          Picture (SVG)
-        </Menu.Item>
+        {view !== 'network' && (
+          <Menu.Item onClick={() => exportPicture(canvas => canvas.toSvg?.(), 'gocam-models.svg')}>
+            Picture (SVG)
+          </Menu.Item>
+        )}
         <Menu.Divider />
         <Menu.Item
           disabled={countShared(graph) === 0}

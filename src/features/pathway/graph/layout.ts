@@ -7,6 +7,8 @@ export interface LayoutNode {
   element: dia.Element
   children?: LayoutNode[]
   frame?: Frame
+  /** Stands in a column at the side, next to what it is linked to. */
+  isAside?: boolean
 }
 
 const NO_FRAME: Frame = { titleHeight: 0, padding: 0, minWidth: 0 }
@@ -22,12 +24,79 @@ interface Arrangement {
   place: (x: number, y: number) => void
 }
 
+const ASIDE_GAP = 70
+const ASIDE_ROW_GAP = 16
+/** A side column may be this high, also when there is less next to it. */
+const MIN_ASIDE_HEIGHT = 640
+
+/** The main things as usual, with the others in columns on their right. This keeps a box narrow. */
+function arrangeWithAside(
+  nodes: LayoutNode[],
+  links: dia.Link[],
+  loosePerRow: number
+): Arrangement {
+  const main = arrangeLevel(
+    nodes.filter(({ isAside }) => !isAside),
+    links,
+    loosePerRow
+  )
+  // Places them for now, to know what is next to what.
+  main.place(0, 0)
+  const centers = new Map(
+    nodes.flatMap(({ element, isAside }) =>
+      isAside ? [] : [[element.id, element.getBBox().center().y]]
+    )
+  )
+  const getTarget = ({ element }: LayoutNode) => {
+    const heights = links.flatMap(link => {
+      const ends = [link.source().id!, link.target().id!]
+      return ends.includes(element.id) ? ends.flatMap(id => centers.get(id) ?? []) : []
+    })
+    return heights.length > 0
+      ? heights.reduce((sum, height) => sum + height, 0) / heights.length
+      : Infinity
+  }
+  const asides = nodes
+    .filter(({ isAside }) => isAside)
+    .map(node => ({ element: node.element, target: getTarget(node), ...node.element.size() }))
+    .sort((a, b) => a.target - b.target)
+  const columnWidth = Math.max(...asides.map(({ width }) => width))
+  const maxHeight = Math.max(main.height, MIN_ASIDE_HEIGHT)
+  const totalHeight = asides.reduce((sum, { height }) => sum + height + ASIDE_ROW_GAP, 0)
+  const isSingle = totalHeight <= maxHeight
+
+  let [left, bottom, height] = [main.width + ASIDE_GAP, 0, main.height]
+  const places = asides.map(({ element, target, ...size }) => {
+    if (!isSingle && bottom > 0 && bottom + size.height > maxHeight) {
+      left += columnWidth + ASIDE_ROW_GAP * 2
+      bottom = 0
+    }
+    // Next to what it is linked to, when there is room.
+    const wanted = isSingle && target !== Infinity ? target - size.height / 2 : bottom
+    const top = Math.max(bottom, wanted)
+    bottom = top + size.height + ASIDE_ROW_GAP
+    height = Math.max(height, top + size.height)
+    return { element, left: left + (columnWidth - size.width) / 2, top }
+  })
+  return {
+    width: left + columnWidth,
+    height,
+    place: (x, y) => {
+      main.place(x, y)
+      for (const { element, left, top } of places) element.position(x + left, y + top)
+    },
+  }
+}
+
 /**
  * Arrange from the inside out: what is in a box decides its size, then the boxes are arranged.
  * Things without a link all stand next to each other, unless `loosePerRow` puts them in rows.
  */
 function arrangeLevel(nodes: LayoutNode[], links: dia.Link[], loosePerRow = Infinity): Arrangement {
   if (nodes.length === 0) return { width: 0, height: 0, place: () => {} }
+  if (nodes.some(({ isAside }) => isAside) && nodes.some(({ isAside }) => !isAside)) {
+    return arrangeWithAside(nodes, links, loosePerRow)
+  }
 
   // The node of this level that each element is, or is inside of.
   const ownerIds = new Map<dia.Cell.ID, string>()

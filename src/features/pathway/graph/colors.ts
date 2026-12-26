@@ -20,6 +20,16 @@ export const INSIDE_COLOR = { base: '#e4ecf7', crowd: ['#dee7f4', '#e0e9f5', '#d
 export const SHARED_COLOR = '#fdc93f'
 export const SINGLE_COLOR = '#f1f4f9'
 
+/** The viewer "Boxes": plain, so that gold stands out. */
+export const PLAIN_CANVAS_COLOR = '#f5f8fc'
+export const PLAIN_UNIT_COLOR = { fill: '#ffffff', stroke: '#7d92b3' }
+export const PLAIN_SHARED_COLOR = { fill: '#ffe08a', stroke: '#b07d08' }
+export const PLAIN_MOLECULE_COLOR = { fill: '#e6f4ea', stroke: '#7bb28c' }
+export const PLAIN_GROUP_COLORS = {
+  cell: { fill: '#eaf1fb', stroke: '#8fb0dc' },
+  organelle: { fill: '#f9fbff', stroke: '#b9cbe4' },
+}
+
 /** For what the app works out itself, and is not in a model. */
 export const CHEMICAL_LINK_COLOR = { line: '#b27700', text: '#754d00', fill: '#fff2c9' }
 export const PROTEIN_LINK_COLOR = { line: '#5c43c4', text: '#43309a' }
@@ -34,12 +44,19 @@ const getModelHue = (index: number) => Math.round(205 + index * 137.5) % 360
 
 /** A light color for a model, by its place in the list. */
 export const getModelColor = (index: number, lightness = 78) =>
-  `hsl(${getModelHue(index)} 65% ${lightness}%)`
+  // With commas, which Cytoscape needs.
+  `hsl(${getModelHue(index)}, 65%, ${lightness}%)`
 
 /** The same color, strong enough for a small bead. Yellow to cyan look lighter than the rest. */
 export const getModelBead = (index: number) => {
   const hue = getModelHue(index)
   return getModelColor(index, hue > 40 && hue < 200 ? 43 : 58)
+}
+
+/** Dark enough for white letters on it. */
+export const getModelChip = (index: number) => {
+  const hue = getModelHue(index)
+  return getModelColor(index, hue > 40 && hue < 200 ? 29 : 42)
 }
 
 export interface EdgeColor {

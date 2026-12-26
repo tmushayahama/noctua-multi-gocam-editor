@@ -12,6 +12,7 @@ import {
   selectShowsChemicalLinks,
   selectShowsNearMisses,
   selectShowsProteinLinks,
+  selectShowsTerms,
 } from '../slices/viewSlice'
 import { useGraphOptions } from './useGraphOptions'
 import { useVisibleModels } from './useVisibleModels'
@@ -19,12 +20,13 @@ import { useVisibleModels } from './useVisibleModels'
 /** The open models as one graph: all of it, and the part that is drawn. */
 export const useJoinedGraph = () => {
   const { visibleModels, openModels, isLoading } = useVisibleModels()
-  const { joinRule, layout } = useGraphOptions()
+  const { joinRule, layout, view } = useGraphOptions()
   const sharedOnly = useAppSelector(selectSharedOnly)
   const hidesUnlinked = useAppSelector(selectHidesUnlinked)
   const showsChemicalLinks = useAppSelector(selectShowsChemicalLinks)
   const showsProteinLinks = useAppSelector(selectShowsProteinLinks)
   const showsNearMisses = useAppSelector(selectShowsNearMisses)
+  const showsTerms = useAppSelector(selectShowsTerms)
 
   const unlinkedModelIds = useMemo(() => {
     const graph = joinModels(visibleModels, joinRule)
@@ -61,7 +63,9 @@ export const useJoinedGraph = () => {
   const viewKey = JSON.stringify([
     joinRule.match,
     joinRule.options,
+    view,
     layout,
+    showsTerms,
     sharedOnly,
     showsChemicalLinks,
     showsProteinLinks,

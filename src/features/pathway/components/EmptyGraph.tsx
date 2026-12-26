@@ -1,6 +1,8 @@
 import type React from 'react'
-import { getBlobPath } from '../graph/blobs'
-import { INK_COLOR, NEUTRAL_COLOR, UNIT_COLOR, UNIT_EDGE_COLOR } from '../graph/colors'
+import { Button } from '@mantine/core'
+import { useAppDispatch } from '@/app/hooks'
+import { openPicker } from '@/features/gocam/slices/modelDialogsSlice'
+import { INK_COLOR, NEUTRAL_COLOR, PLAIN_UNIT_COLOR } from '../graph/colors'
 
 const RADIUS = 132
 /** Three models. In the middle they overlap. */
@@ -45,74 +47,95 @@ const getArrowPath = ([from, to]: number[]) => {
 }
 
 /** What there is to see before a model is open. */
-const EmptyGraph: React.FC = () => (
-  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-6 p-6 text-center">
-    <svg
-      viewBox="56 6 456 424"
-      className="max-h-[52%] w-full max-w-[31rem]"
-      fill="none"
-      aria-hidden="true"
-    >
-      <defs>
-        {MODELS.map(({ id, x, y }) => (
-          <clipPath key={id} id={`empty-${id}`}>
-            <circle cx={x} cy={y} r={RADIUS} />
-          </clipPath>
+const EmptyGraph: React.FC = () => {
+  const dispatch = useAppDispatch()
+  return (
+    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-6 p-6 text-center">
+      <svg
+        viewBox="56 6 456 424"
+        className="max-h-[52%] w-full max-w-[31rem]"
+        fill="none"
+        aria-hidden="true"
+      >
+        <defs>
+          {MODELS.map(({ id, x, y }) => (
+            <clipPath key={id} id={`empty-${id}`}>
+              <circle cx={x} cy={y} r={RADIUS} />
+            </clipPath>
+          ))}
+          <marker
+            id="empty-arrow"
+            viewBox="0 0 8 8"
+            refX="3"
+            refY="4"
+            markerWidth="5"
+            orient="auto"
+          >
+            <path d="M0 0L8 4L0 8Z" fill={NEUTRAL_COLOR.line} />
+          </marker>
+        </defs>
+        {MODELS.map(({ id, x, y, className }) => (
+          <circle key={id} cx={x} cy={y} r={RADIUS} className={className} />
         ))}
-        <marker id="empty-arrow" viewBox="0 0 8 8" refX="3" refY="4" markerWidth="5" orient="auto">
-          <path d="M0 0L8 4L0 8Z" fill={NEUTRAL_COLOR.line} />
-        </marker>
-      </defs>
-      {MODELS.map(({ id, x, y, className }) => (
-        <circle key={id} cx={x} cy={y} r={RADIUS} className={className} />
-      ))}
-      {MODELS.map(({ id }, index) => {
-        const { x, y } = MODELS[(index + 1) % MODELS.length]
-        return (
-          <g key={id} clipPath={`url(#empty-${id})`}>
-            <circle cx={x} cy={y} r={RADIUS} className="fill-accent-200" />
-          </g>
-        )
-      })}
-      {MODELS.map(({ id, x, y }) => (
-        <circle key={id} cx={x} cy={y} r={RADIUS} className="stroke-primary-400" strokeWidth="2" />
-      ))}
-      {ARROWS.map(arrow => (
-        <path
-          key={arrow.join()}
-          d={getArrowPath(arrow)}
-          stroke={NEUTRAL_COLOR.line}
-          strokeWidth="2.2"
-          markerEnd="url(#empty-arrow)"
-        />
-      ))}
-      {UNITS.map(({ x, y, size, isShared }) => (
-        <path
-          key={`${x} ${y}`}
-          transform={`translate(${x - size / 2} ${y - size / 2})`}
-          d={getBlobPath(`unit ${x}`, {
-            width: size,
-            height: size,
-            depth: size / 6,
-            radius: size / 2.3,
-          })}
-          strokeWidth="2"
-          {...(isShared
-            ? { className: 'fill-accent-500 stroke-accent-700' }
-            : { fill: UNIT_COLOR, stroke: UNIT_EDGE_COLOR })}
-        />
-      ))}
-    </svg>
-    <div className="max-w-2xl">
-      <h2 className="text-4xl leading-tight font-bold" style={{ color: INK_COLOR }}>
-        See where your models meet
-      </h2>
-      <p className="mx-auto mt-3 max-w-lg text-base leading-relaxed text-ink">
-        Search for GO-CAM models at the top, or paste their IDs on the left. They are drawn as one
-        graph, and a unit that several models have becomes one box.
-      </p>
+        {MODELS.map(({ id }, index) => {
+          const { x, y } = MODELS[(index + 1) % MODELS.length]
+          return (
+            <g key={id} clipPath={`url(#empty-${id})`}>
+              <circle cx={x} cy={y} r={RADIUS} className="fill-accent-200" />
+            </g>
+          )
+        })}
+        {MODELS.map(({ id, x, y }) => (
+          <circle
+            key={id}
+            cx={x}
+            cy={y}
+            r={RADIUS}
+            className="stroke-primary-400"
+            strokeWidth="2"
+          />
+        ))}
+        {ARROWS.map(arrow => (
+          <path
+            key={arrow.join()}
+            d={getArrowPath(arrow)}
+            stroke={NEUTRAL_COLOR.line}
+            strokeWidth="2.2"
+            markerEnd="url(#empty-arrow)"
+          />
+        ))}
+        {UNITS.map(({ x, y, size, isShared }) => (
+          <rect
+            key={`${x} ${y}`}
+            x={x - size / 2}
+            y={y - size / 3}
+            width={size}
+            height={(size * 2) / 3}
+            rx="6"
+            strokeWidth="2"
+            {...(isShared ? { className: 'fill-accent-400 stroke-accent-700' } : PLAIN_UNIT_COLOR)}
+          />
+        ))}
+      </svg>
+      <div className="max-w-2xl">
+        <h2 className="text-4xl leading-tight font-bold" style={{ color: INK_COLOR }}>
+          See where your models meet
+        </h2>
+        <p className="mx-auto mt-3 max-w-lg text-base leading-relaxed text-ink">
+          Open GO-CAM models together. They are drawn as one graph, and a unit that several models
+          have becomes one gold box.
+        </p>
+        <div className="pointer-events-auto mt-5 flex justify-center gap-2.5">
+          <Button size="sm" onClick={() => dispatch(openPicker('search'))}>
+            Find models
+          </Button>
+          <Button size="sm" variant="default" onClick={() => dispatch(openPicker('lists'))}>
+            Saved lists
+          </Button>
+        </div>
+      </div>
     </div>
-  </div>
-)
+  )
+}
 
 export default EmptyGraph

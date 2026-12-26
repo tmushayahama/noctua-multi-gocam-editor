@@ -14,6 +14,8 @@ interface ViewState {
   showsChemicalLinks: boolean
   showsProteinLinks: boolean
   showsNearMisses: boolean
+  /** In plain boxes, every term of a unit. */
+  showsTerms: boolean
   exceptions: JoinExceptions
   /** Hidden by the curator, one by one. */
   hiddenModelIds: string[]
@@ -30,6 +32,7 @@ const initialState: ViewState = {
   showsChemicalLinks: true,
   showsProteinLinks: true,
   showsNearMisses: true,
+  showsTerms: false,
   exceptions: { joined: [], split: [] },
   hiddenModelIds: [],
   hidesUnlinked: false,
@@ -61,6 +64,9 @@ export const viewSlice = createSlice({
     },
     setShowsNearMisses: (state, action: PayloadAction<boolean>) => {
       state.showsNearMisses = action.payload
+    },
+    setShowsTerms: (state, action: PayloadAction<boolean>) => {
+      state.showsTerms = action.payload
     },
     /** Draw these units as one box. */
     treatAsSame: (state, action: PayloadAction<string[]>) => {
@@ -104,6 +110,7 @@ export const viewSlice = createSlice({
     selectShowsChemicalLinks: state => state.showsChemicalLinks,
     selectShowsProteinLinks: state => state.showsProteinLinks,
     selectShowsNearMisses: state => state.showsNearMisses,
+    selectShowsTerms: state => state.showsTerms,
     selectExceptions: state => state.exceptions,
     selectHiddenModelIds: state => state.hiddenModelIds,
     selectHidesUnlinked: state => state.hidesUnlinked,
@@ -119,6 +126,7 @@ export const {
   setShowsChemicalLinks,
   setShowsProteinLinks,
   setShowsNearMisses,
+  setShowsTerms,
   treatAsSame,
   splitBox,
   clearExceptions,
@@ -135,6 +143,7 @@ export const {
   selectShowsChemicalLinks,
   selectShowsProteinLinks,
   selectShowsNearMisses,
+  selectShowsTerms,
   selectExceptions,
   selectHiddenModelIds,
   selectHidesUnlinked,

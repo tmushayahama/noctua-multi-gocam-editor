@@ -6,12 +6,14 @@ import { toastSlice } from '@/@noctua.core/components/toast/toastSlice'
 import { authSlice } from '@/features/auth/slices/authSlice'
 import { editSlice } from '@/features/editing/slices/editSlice'
 import { changesSlice } from '@/features/gocam/slices/changesSlice'
+import { modelDialogsSlice } from '@/features/gocam/slices/modelDialogsSlice'
 import { viewSlice } from '@/features/pathway/slices/viewSlice'
 
 const rootReducer = combineSlices({
   auth: authSlice.reducer,
   changes: changesSlice.reducer,
   edit: editSlice.reducer,
+  modelDialogs: modelDialogsSlice.reducer,
   toast: toastSlice.reducer,
   view: viewSlice.reducer,
   [apiService.reducerPath]: apiService.reducer,

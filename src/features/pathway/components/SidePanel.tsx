@@ -6,6 +6,7 @@ import { SelectionActions } from '@/features/editing/components/EditActions'
 import { UnitName } from '@/features/gocam/components/ModelColors'
 import type { GraphModel } from '@/features/gocam/models/cam'
 import { ActivityType } from '@/features/gocam/models/cam'
+import { getModelIds } from '@/features/gocam/services/copies'
 import { getJoinChecks } from '@/features/gocam/services/joinChecks'
 import { findArrow, findBoxes, getBoxLabel } from '@/features/gocam/services/joinServices'
 import { getNearMiss } from '@/features/gocam/services/nearMisses'
@@ -93,7 +94,10 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
                         {box.type === ActivityType.MOLECULE ? (
                           <Molecule />
                         ) : (
-                          <Protein label={getBoxLabel(box)} />
+                          <Protein
+                            label={getBoxLabel(box)}
+                            isShared={getModelIds(box.activities).length > 1}
+                          />
                         )}
                         <span className="min-w-0 break-words">
                           <UnitName label={getBoxLabel(box)} />

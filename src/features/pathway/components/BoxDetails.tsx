@@ -22,6 +22,7 @@ import {
 } from '@/features/gocam/services/unitFields'
 import { getCrowdImage } from '../graph/blobs'
 import { INSIDE_COLOR } from '../graph/colors'
+import { useGraphOptions } from '../hooks/useGraphOptions'
 import { splitBox } from '../slices/viewSlice'
 import { Molecule, Protein } from './CellShapes'
 import { Badge, DetailRow, Disclosure } from './DetailParts'
@@ -63,6 +64,7 @@ interface BoxDetailsProps {
 /** The models behind a box, and what each of them says. */
 const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
   const dispatch = useAppDispatch()
+  const { view } = useGraphOptions()
   const baristaToken = useAppSelector(selectBaristaToken)
   const modelIds = getModelIds(box.activities)
   const modelCount = modelIds.length
@@ -81,12 +83,19 @@ const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
     <div className="flex flex-col gap-4">
       <header
         className="-mx-5 -mt-5 flex items-center gap-4 px-5 py-5"
-        style={{ backgroundColor: INSIDE_COLOR.base, backgroundImage: INSIDE }}
+        style={{
+          backgroundColor: INSIDE_COLOR.base,
+          backgroundImage: view === 'cell' ? INSIDE : 'none',
+        }}
       >
         {isMolecule ? (
-          <Molecule className="h-18 w-18" />
+          <Molecule className={view === 'cell' ? 'h-18 w-18' : 'h-11 w-11'} />
         ) : (
-          <Protein label={getBoxLabel(box)} className="h-18 w-18" />
+          <Protein
+            label={getBoxLabel(box)}
+            isShared={modelCount > 1}
+            className={view === 'cell' ? 'h-18 w-18' : 'h-11 w-11'}
+          />
         )}
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <h3
