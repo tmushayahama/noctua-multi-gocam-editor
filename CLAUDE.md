@@ -31,7 +31,7 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
 - `src/app/` — store (`store/store.ts`, `store/apiService.ts`), typed hooks (`hooks.ts`), layout, and the page (`MultiGocamEditor.tsx`).
 - `src/features/` — self-contained feature modules (components, hooks, models, services, slices):
   - `auth/` — Barista token (`?barista_token=`, then localStorage) and user info
-  - `gocam/` — open models (`?ids=`), reading them from Barista, the parser from Minerva JSON to activities, and joining activities across models (`joinServices.ts`). `chemicalLinks.ts`, `proteinLinks.ts` and `nearMisses.ts` work out links that are in no model. `noctuaSocket.ts` hears about changes made elsewhere
+  - `gocam/` — open models (`?ids=`), reading them from Barista, the parser from Minerva JSON to activities, and joining activities across models (`joinServices.ts`). `chemicalLinks.ts`, `proteinLinks.ts` and `nearMisses.ts` work out links that are in no model. `noctuaSocket.ts` hears about changes made elsewhere. `ModelSearch.tsx`, in the top bar, finds models in all of Noctua (`GraphSearch.tsx` only looks in the open graph)
   - `editing/` — dialogs that change units and relations. A form edits a draft; `operations.ts` turns the differences into Minerva requests; `saveApiSlice.ts` saves one model and undoes a failed save with `reset`. `bulkPlan.ts` is the same change in many models
   - `pathway/` — the JointJS canvas (`@joint/core` 4, laid out with `dagre`), its toolbar and side panel. Join options and layout live in the page address (`?match=`, `?join=`, `?layout=`), the rest of the view in `viewSlice.ts`
   - `search/` — ontology term search (GOlr, read as JSONP)
@@ -42,7 +42,7 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
 A box can hold several units of one model (`copies.ts`), so a box and a model don't name one unit: pass
 its `uid`, and count models with `getModelIds`.
 
-The page is drawn as a cell: units are proteins, models are colored beads on them, cell types have a membrane. Shapes
+The page is navy, pale blue and gold, and gold is where models meet. The graph is drawn as a cell: units are proteins, models are colored beads on them, cell types have a membrane. Shapes
 come from `blobs.ts`, colors from `graph/colors.ts` (`getModelBead` for a model) and `index.css`. The graph lies behind
 the panels, so fit and center it in the free part (`frame` in `camCanvas.ts`).
 
