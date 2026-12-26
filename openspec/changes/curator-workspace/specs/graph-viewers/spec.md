@@ -11,6 +11,11 @@ viewer changes.
 - **WHEN** a curator selects a box and chooses "Cell drawing"
 - **THEN** the same unit is selected in the cell drawing, and its details stay open
 
+#### Scenario: Many models
+
+- **WHEN** more than 12 models are shown in "Boxes" or "Cell drawing", each in its own box
+- **THEN** the page offers the network, and that offer can be closed
+
 #### Scenario: Shared link
 
 - **WHEN** a curator opens a link made while "Network" was shown

@@ -519,6 +519,7 @@ export class CellBox extends dia.Element {
       { tagName: 'path', selector: 'outerHeads' },
       { tagName: 'path', selector: 'innerHeads' },
       { tagName: 'text', selector: 'label' },
+      { tagName: 'text', selector: 'farTitle' },
     ]
   }
 
@@ -589,6 +590,22 @@ export class CellBox extends dia.Element {
       },
       // A click on the title shows the preview of the model.
       label: { text: `${index + 1} · ${title}`, fontSize: 21, cursor: 'pointer' },
+      farTitle: {
+        text: `${index + 1} · ${title}`,
+        x: MODEL_FRAME.padding,
+        y: MODEL_FRAME.titleHeight / 2 + 4,
+        fontFamily: FONT_FAMILY,
+        fontSize: 46,
+        fontWeight: 700,
+        fill: INK_COLOR,
+        cursor: 'pointer',
+        textVerticalAnchor: 'middle',
+        textWrap: {
+          width: `calc(w-${2 * MODEL_FRAME.padding})`,
+          maxLineCount: 1,
+          ellipsis: true,
+        },
+      },
     })
     return box
   }

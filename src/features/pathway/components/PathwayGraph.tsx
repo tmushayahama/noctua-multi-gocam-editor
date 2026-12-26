@@ -1,7 +1,7 @@
 import type React from 'react'
 import type { RefObject } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { ActionIcon, Loader } from '@mantine/core'
+import { ActionIcon, Button, CloseButton, Loader } from '@mantine/core'
 import { TbMaximize, TbMinus, TbPlus } from 'react-icons/tb'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { showToast } from '@/@noctua.core/components/toast/toastSlice'
@@ -29,6 +29,9 @@ const INSIDE = {
   backgroundColor: INSIDE_COLOR.base,
   backgroundImage: getCrowdImage(INSIDE_COLOR.crowd),
 }
+/** With more models than this, a box for each is hard to read. */
+const MANY_MODELS = 12
+
 const PLAIN = { backgroundColor: PLAIN_CANVAS_COLOR }
 
 /** The network comes with a library of its own, so it is only loaded when it is chosen. */
@@ -56,13 +59,14 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
 }) => {
   const dispatch = useAppDispatch()
   const { modelIds } = useOpenModels()
-  const { view, layout } = useGraphOptions()
+  const { view, layout, setView } = useGraphOptions()
   const isNetwork = view === 'network'
   const selectedUids = useAppSelector(selectSelectedUids)
   const colorBy = useAppSelector(selectColorBy)
   const highlightedModelId = useAppSelector(selectHighlightedModelId)
   const showsTerms = useAppSelector(selectShowsTerms)
   const [canvas, setCanvas] = useState<GraphCanvas | null>(null)
+  const [hidesHint, setHidesHint] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const zoomRef = useRef<HTMLSpanElement>(null)
@@ -156,6 +160,19 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
             Loading models...
           </p>
         )}
+        {!isLoading &&
+          !hidesHint &&
+          !isNetwork &&
+          layout === 'models' &&
+          models.length > MANY_MODELS && (
+            <p className="absolute bottom-0 left-0 flex items-center gap-2 rounded-full bg-white py-1.5 pr-2 pl-4 text-[13px] shadow-panel">
+              {models.length} models are easier to read as a network.
+              <Button size="compact-xs" variant="light" onClick={() => setView('network')}>
+                Show it
+              </Button>
+              <CloseButton size="sm" aria-label="Close" onClick={() => setHidesHint(true)} />
+            </p>
+          )}
         {modelIds.length === 0 ? (
           <EmptyGraph />
         ) : (

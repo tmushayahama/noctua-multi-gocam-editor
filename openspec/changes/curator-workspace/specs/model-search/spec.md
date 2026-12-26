@@ -1,3 +1,15 @@
+## ADDED Requirements
+
+### Requirement: Several of one kind
+
+Of several curators, groups or states one SHALL be enough. Several genes, terms, references and species MUST all be in a
+model. The page SHALL say which it is. A title and a date SHALL replace the one before.
+
+#### Scenario: Two curators
+
+- **WHEN** a curator chooses two curators
+- **THEN** the models of either are listed, and the list says "any of these"
+
 ## MODIFIED Requirements
 
 ### Requirement: Search all of Noctua
@@ -33,16 +45,9 @@ of the most studied organisms SHALL come first. Without filters it SHALL list th
 
 ### Requirement: Filter what is found
 
-The system SHALL offer lists of contributors, groups, species and states, and a period in which models were changed, and
-show every filter with a way to remove it. Several genes, terms, references and species MUST all be in a model. Of
-several contributors, groups, states or titles one is enough, and the page SHALL say which it is with "and" or "or".
-"My models" SHALL choose the curator who is logged in. More specific terms SHALL count, unless "Only this exact term,
-not more specific ones" is on.
-
-#### Scenario: Two curators
-
-- **WHEN** a curator chooses two contributors
-- **THEN** the models of either are listed, and "or" is shown between their names
+The system SHALL offer lists of curators, groups, species and states, and a period in which models were changed. Every
+filter SHALL be shown with a way to remove it. "My models" SHALL choose the curator who is logged in. More specific
+terms SHALL count, unless "Only this exact term, not more specific ones" is on.
 
 #### Scenario: A gene and a species
 

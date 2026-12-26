@@ -12,7 +12,6 @@ import {
   DashedLink,
   farLabel,
   FONT_FAMILY,
-  getFarLabelAttrs,
   measure,
   NodeCellList,
   NodeCellMolecule,
@@ -53,6 +52,23 @@ const createChips = (chips: UnitBoxOptions['chips'], count: string, width: numbe
       args: { x: left + index * (CHIP.width + CHIP.gap), y: y - CHIP.height / 2 },
       attrs: { chip: { fill: color }, number: { text: String(number) } },
     })),
+  }
+}
+
+/**
+ * The name shown when zoomed out, as large as fits the box in one or two lines. Plain boxes are lower than the
+ * shapes of the cell drawing.
+ */
+const getPlainFarLabel = (label: string, width: number, height: number) => {
+  const text = splitName(label).name
+  const getWidth = (words: string) => measure(words, '700 10px') / 10
+  const longestWord = Math.max(...text.split(' ').map(getWidth))
+  const inOneLine = Math.min(height * 0.7, (width * 0.88) / getWidth(text))
+  const inTwoLines = Math.min(height * 0.38, (width * 0.88) / longestWord)
+  return {
+    text,
+    fontSize: Math.max(12, inOneLine, inTwoLines),
+    textWrap: { width: '96%', height: '100%', maxLineCount: 2, ellipsis: true },
   }
 }
 
@@ -130,7 +146,6 @@ export class UnitBox extends dia.Element {
             ]
           : [],
       },
-      farLabel: getFarLabelAttrs(label, width),
     })
 
     let bottom = 12 + labelHeight
@@ -155,6 +170,7 @@ export class UnitBox extends dia.Element {
     }
     box.addPorts(ports)
     box.resize(width, bottom + 11)
+    box.attr('farLabel', getPlainFarLabel(label, width, bottom + 11))
     return box
   }
 }
@@ -195,9 +211,10 @@ export class MoleculeBox extends dia.Element {
     box.attr({
       label: { text: name, y: 8 + labelHeight / 2, textWrap },
       place: { text: place, y: 9 + labelHeight + placeHeight / 2, textWrap },
-      farLabel: getFarLabelAttrs(name, width),
     })
-    box.resize(width, labelHeight + placeHeight + 17)
+    const height = labelHeight + placeHeight + 17
+    box.resize(width, height)
+    box.attr('farLabel', getPlainFarLabel(name, width, height))
     return box
   }
 }

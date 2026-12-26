@@ -277,3 +277,14 @@ that is an input in the host model.
 
 - [ ] Decide what links a host model to one with a microbe: chemicals, proteins or both
 - [ ] Decide how to tell which species a unit belongs to in a model that gives two
+
+---
+
+# Workspace: choose models, keep them, and look at them in other ways
+
+- [x] A popup to find models by gene, term, chemical, curator, group, species, state, date or title, with a preview that
+      says what a model shares with the open ones
+- [x] Lists of models under a name, kept in the browser, and downloaded or opened as a file
+- [x] Plain boxes like in the curators' prototype as the default, a network of models or units, and the cell drawing as an
+      option
+- [ ] Lists that are kept in Noctua, so they are there on another computer. Noctua has no place for them yet

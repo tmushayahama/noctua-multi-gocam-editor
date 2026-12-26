@@ -50,8 +50,9 @@ const MAX_TITLED = 12
 
 const getCount = (models: number) => (models === 1 ? '1 model' : `${models} models`)
 
+/** Cut between two words. */
 const shorten = (text: string) =>
-  text.length > MAX_TITLE ? `${text.slice(0, MAX_TITLE).trimEnd()}…` : text
+  text.length > MAX_TITLE ? `${text.slice(0, MAX_TITLE).replace(/\s+\S*$/, '')}…` : text
 
 /** A circle per model, and a line between two that share units or have a link. */
 export function getModelNetwork(graph: DrawnGraph, models: DrawnModel[]): NetworkElements {

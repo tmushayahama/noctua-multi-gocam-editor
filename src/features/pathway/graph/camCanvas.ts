@@ -60,6 +60,8 @@ const MIN_SCALE = 0.05
 const MAX_SCALE = 3
 /** Below this the boxes show only their name, in large letters. */
 const FAR_SCALE = 0.4
+/** Below this the text on arrows is too small to read, and only in the way. */
+const LABELS_SCALE = 0.55
 /** The view opens on one model with at least this. */
 const READABLE_SCALE = 0.5
 const FADED = 0.15
@@ -293,7 +295,7 @@ export class CamCanvas implements GraphCanvas {
         ? this.groupByModel(elements, chemicalNodes, activities, proteinLinks, models)
         : null
     const nodes: LayoutNode[] =
-      columns?.flat() ??
+      columns?.flat(2) ??
       (layout === 'cells'
         ? this.groupByCell(elements, activities, edges)
         : elements.map(element => ({ element }))
@@ -546,24 +548,25 @@ export class CamCanvas implements GraphCanvas {
     const { sx } = this.paper.scale()
     const isFar = sx < FAR_SCALE
     this.container.classList.toggle('is-far', isFar)
+    this.container.classList.toggle('is-small', sx < LABELS_SCALE)
     this.container.style.setProperty('--line-width', `${0.6 + 2 * sx}px`)
   }
 
-  /** Columns from left to right: a model, then what it shares with models further on, and so on. */
+  /** Two columns for each model: the model, then what it shares with models further on. */
   private groupByModel(
     elements: dia.Element[],
     chemicalNodes: LayoutNode[],
     activities: JoinedActivity[],
     proteinLinks: ProteinLink[],
     models: DrawnModel[]
-  ): LayoutNode[][] {
+  ): LayoutNode[][][] {
     const chemicals = this.chemicalLinks.map(link => ({ activities: getLinkedMolecules(link) }))
     const proteins = proteinLinks.map(link => ({ activities: getLinkedUnits(link) }))
     const ordered = orderModels(
       models.map(({ id }) => id),
       [...activities, ...chemicals, ...proteins]
     )
-    const columns = ordered.map((modelId, index): [LayoutNode[], LayoutNode[]] => {
+    return ordered.map((modelId, index) => {
       const own: LayoutNode[] = []
       const shared: LayoutNode[] = []
       activities.forEach((box, position) => {
@@ -585,7 +588,6 @@ export class CamCanvas implements GraphCanvas {
       const element = CellBox.createForModel(models.find(({ id }) => id === modelId)!)
       return [[{ element, children: own, frame: MODEL_FRAME }], shared]
     })
-    return columns.flat()
   }
 
   /** Units and molecules inside organelles inside cell types. */
@@ -672,7 +674,9 @@ export class CamCanvas implements GraphCanvas {
       const uid = String(model.id)
       if (model instanceof ChemicalNode) return this.onSelect([uid])
       if (model instanceof CellBox) {
-        const isTitle = (event.target as Element).closest('[joint-selector="label"]')
+        const isTitle = (event.target as Element).closest(
+          '[joint-selector="label"], [joint-selector="farTitle"]'
+        )
         const modelId = CellBox.getModelId(model.id)
         if (isTitle && modelId) this.onShowModel(modelId)
       }

@@ -130,28 +130,32 @@ const GraphKey: React.FC = () => {
       </button>
       {isOpen && (
         <div className="flex flex-col gap-3 px-5 pb-5">
-          <p className="-mb-1 text-ink-soft">
-            {view === 'network' ? 'Color circles by' : 'Color boxes by'}
-          </p>
-          <SegmentedControl
-            size="xs"
-            fullWidth
-            aria-label="Color boxes by"
-            value={!isCell && colorBy === 'shared' ? 'default' : colorBy}
-            onChange={value => dispatch(setColorBy(value as ColorBy))}
-            data={
-              isCell
-                ? [
-                    { value: 'default', label: 'Default' },
-                    { value: 'shared', label: 'Shared' },
-                    { value: 'model', label: 'Model' },
-                  ]
-                : [
-                    { value: 'default', label: 'Shared' },
-                    { value: 'model', label: 'Model' },
-                  ]
-            }
-          />
+          {!isModelNetwork && (
+            <>
+              <p className="-mb-1 text-ink-soft">
+                {view === 'network' ? 'Color circles by' : 'Color boxes by'}
+              </p>
+              <SegmentedControl
+                size="xs"
+                fullWidth
+                aria-label="Color boxes by"
+                value={!isCell && colorBy === 'shared' ? 'default' : colorBy}
+                onChange={value => dispatch(setColorBy(value as ColorBy))}
+                data={
+                  isCell
+                    ? [
+                        { value: 'default', label: 'Default' },
+                        { value: 'shared', label: 'Shared' },
+                        { value: 'model', label: 'Model' },
+                      ]
+                    : [
+                        { value: 'default', label: 'Shared' },
+                        { value: 'model', label: 'Model' },
+                      ]
+                }
+              />
+            </>
+          )}
           <ul className="grid grid-cols-2 gap-x-3 gap-y-2">
             {isModelNetwork && (
               <>

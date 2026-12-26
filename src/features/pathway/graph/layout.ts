@@ -14,9 +14,14 @@ export interface LayoutNode {
 const NO_FRAME: Frame = { titleHeight: 0, padding: 0, minWidth: 0 }
 const COLUMN_GAP = 100
 const ROW_GAP = 120
-const MAX_ROW_WIDTH = 6000
+/** Width to height of the free part of a usual page. */
+const PAGE_RATIO = 1.3
+/** This many models are always next to each other, with what they share between them. */
+const MAX_IN_ONE_ROW = 3
 /** How many things without an arrow between them stand next to each other in a column. */
 const LOOSE_PER_ROW = 3
+
+const sum = (numbers: number[]) => numbers.reduce((total, number) => total + number, 0)
 
 interface Arrangement {
   width: number
@@ -52,9 +57,7 @@ function arrangeWithAside(
       const ends = [link.source().id!, link.target().id!]
       return ends.includes(element.id) ? ends.flatMap(id => centers.get(id) ?? []) : []
     })
-    return heights.length > 0
-      ? heights.reduce((sum, height) => sum + height, 0) / heights.length
-      : Infinity
+    return heights.length > 0 ? sum(heights) / heights.length : Infinity
   }
   const asides = nodes
     .filter(({ isAside }) => isAside)
@@ -62,7 +65,7 @@ function arrangeWithAside(
     .sort((a, b) => a.target - b.target)
   const columnWidth = Math.max(...asides.map(({ width }) => width))
   const maxHeight = Math.max(main.height, MIN_ASIDE_HEIGHT)
-  const totalHeight = asides.reduce((sum, { height }) => sum + height + ASIDE_ROW_GAP, 0)
+  const totalHeight = sum(asides.map(({ height }) => height + ASIDE_ROW_GAP))
   const isSingle = totalHeight <= maxHeight
 
   let [left, bottom, height] = [main.width + ASIDE_GAP, 0, main.height]
@@ -154,30 +157,47 @@ function arrangeLevel(nodes: LayoutNode[], links: dia.Link[], loosePerRow = Infi
 export const arrange = (nodes: LayoutNode[], links: dia.Link[]) =>
   arrangeLevel(nodes, links).place(0, 0)
 
-/** Place columns next to each other, in as many rows as they need. */
-export function arrangeColumns(columns: LayoutNode[][], links: dia.Link[]) {
-  const rows: Arrangement[][] = [[]]
-  let rowWidth = 0
-  for (const nodes of columns.filter(({ length }) => length > 0)) {
-    const column = arrangeLevel(nodes, links, LOOSE_PER_ROW)
-    if (rowWidth > 0 && rowWidth + column.width > MAX_ROW_WIDTH) {
-      rows.push([])
-      rowWidth = 0
+/**
+ * Place groups of columns next to each other, in the number of rows that fills the page best. Every second row
+ * goes from right to left, so what follows each other stays close.
+ */
+export function arrangeColumns(groups: LayoutNode[][][], links: dia.Link[]) {
+  const arranged = groups.map(columns =>
+    columns
+      .filter(({ length }) => length > 0)
+      .map(nodes => arrangeLevel(nodes, links, LOOSE_PER_ROW))
+  )
+  const getWidth = (columns: Arrangement[]) => sum(columns.map(({ width }) => width + COLUMN_GAP))
+  const getHeight = (columns: Arrangement[]) => Math.max(0, ...columns.map(({ height }) => height))
+  const totalWidth = sum(arranged.map(getWidth))
+
+  const splitInRows = (count: number) => {
+    const rows: Arrangement[][] = [[]]
+    for (const columns of arranged) {
+      const middle = getWidth(rows.at(-1)!) + getWidth(columns) / 2
+      if (middle > totalWidth / count && rows.length < count) rows.push([])
+      rows.at(-1)!.push(...columns)
     }
-    rows.at(-1)!.push(column)
-    rowWidth += column.width + COLUMN_GAP
+    const width = Math.max(...rows.map(getWidth))
+    const height = sum(rows.map(row => getHeight(row) + ROW_GAP))
+    return { rows, width, scale: Math.min(PAGE_RATIO / width, 1 / height) }
   }
+  const { rows, width: pageWidth } = Array.from(
+    { length: groups.length > MAX_IN_ONE_ROW ? groups.length : 1 },
+    (_, index) => splitInRows(index + 1)
+  ).reduce((best, other) => (other.scale > best.scale ? other : best))
 
   let top = 0
-  for (const row of rows) {
-    const rowHeight = Math.max(0, ...row.map(({ height }) => height))
+  rows.forEach((row, index) => {
+    const rowHeight = getHeight(row)
     let left = 0
     for (const { width, height, place } of row) {
-      place(left, top + (rowHeight - height) / 2)
+      const isBackwards = index % 2 === 1
+      place(isBackwards ? pageWidth - left - width : left, top + (rowHeight - height) / 2)
       left += width + COLUMN_GAP
     }
     top += rowHeight + ROW_GAP
-  }
+  })
 }
 
 const flatten = ({ element, children = [] }: LayoutNode): dia.Element[] => [
