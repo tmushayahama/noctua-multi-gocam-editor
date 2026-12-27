@@ -7,37 +7,37 @@
 @import 'tailwindcss' important source('.');
 
 @theme {
-  --color-primary-50: #e3f1ee;
-  --color-primary-100: #bfdfda;
-  --color-primary-200: #8fc4bd;
-  --color-primary-300: #569c96;
-  --color-primary-400: #2a7d79;
-  --color-primary-500: #0f6463;
-  --color-primary-600: #0c5554;
-  --color-primary-700: #0a4646;
-  --color-primary-800: #083737;
-  --color-primary-900: #062829;
+  --color-primary-50: #e8f0fb;
+  --color-primary-100: #c9dcf5;
+  --color-primary-200: #9dbeea;
+  --color-primary-300: #6396d6;
+  --color-primary-400: #3573bd;
+  --color-primary-500: #1d579d;
+  --color-primary-600: #194a86;
+  --color-primary-700: #153c6d;
+  --color-primary-800: #102d53;
+  --color-primary-900: #0b1f3b;
 
-  --color-accent-50: #fef9f0;
-  --color-accent-100: #fef2dd;
-  --color-accent-200: #fde9c4;
-  --color-accent-300: #fce0ac;
-  --color-accent-400: #fbd898;
-  --color-accent-500: #fad38a;
-  --color-accent-600: #f8be54;
-  --color-accent-700: #f6ac23;
-  --color-accent-800: #dc9209;
-  --color-accent-900: #ab7207;
+  --color-accent-50: #fffaeb;
+  --color-accent-100: #fff1c9;
+  --color-accent-200: #ffe699;
+  --color-accent-300: #ffdb6e;
+  --color-accent-400: #fdcf4b;
+  --color-accent-500: #f7c232;
+  --color-accent-600: #e5ab17;
+  --color-accent-700: #c48d0c;
+  --color-accent-800: #976a0a;
+  --color-accent-900: #6b4a08;
 
   /* Dropdown panels (term search, inline editors), the Angular app's #fbf9de. */
   --color-cream: #fbf9de;
 
   /* Text, what is said more quietly, hairlines, and what the panels and the graph lie on. */
-  --color-ink: #12302f;
-  --color-ink-soft: #4d6967;
-  --color-line: #d5e5e1;
-  --color-canvas: #e7f3f0;
-  --shadow-panel: 0 2px 3px rgb(11 59 60 / 10%), 0 10px 28px rgb(11 59 60 / 14%);
+  --color-ink: #13233f;
+  --color-ink-soft: #50617c;
+  --color-line: #d6e0ee;
+  --color-canvas: #ebf1fa;
+  --shadow-panel: 0 1px 2px rgb(16 41 77 / 10%), 0 8px 24px rgb(16 41 77 / 12%);
 
   /* For headings. The rest is in a font that tells 1, l and I apart, as in OPN1LW. */
   --font-display: 'Bricolage Grotesque', 'Atkinson Hyperlegible Next', sans-serif;
@@ -86,7 +86,7 @@ html {
   --mantine-color-default-border: var(--color-line);
   --mantine-color-default-hover: var(--color-canvas);
   --mantine-color-text: var(--color-ink);
-  --mantine-color-placeholder: #67807e;
+  --mantine-color-placeholder: #66768f;
 }
 
 .mantine-SegmentedControl-root {

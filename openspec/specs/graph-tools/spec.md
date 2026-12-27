@@ -9,7 +9,7 @@ select and export.
 ### Requirement: Search
 
 The system SHALL list every box and molecule with a name, term or ID that contains the text typed in
-"Search genes and terms", ignoring case. Clicking a result SHALL select it and bring it into view. When
+"Find in graph", ignoring case. Clicking a result SHALL select it and bring it into view. When
 nothing matches the list SHALL say "Nothing found."
 
 #### Scenario: Search a gene
