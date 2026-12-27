@@ -1,27 +1,42 @@
 import type React from 'react'
 import type { RefObject } from 'react'
-import { useEffect, useMemo, useRef } from 'react'
-import { ActionIcon, Loader } from '@mantine/core'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ActionIcon, Button, CloseButton, Loader } from '@mantine/core'
 import { TbMaximize, TbMinus, TbPlus } from 'react-icons/tb'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { showToast } from '@/@noctua.core/components/toast/toastSlice'
 import { useOpenModels } from '@/features/gocam/hooks/useOpenModels'
 import type { GraphModel } from '@/features/gocam/models/cam'
 import { findArrow, findBoxes } from '@/features/gocam/services/joinServices'
+import { previewModel } from '@/features/gocam/slices/modelDialogsSlice'
 import type { DrawnGraph } from '../graph/camCanvas'
 import { CamCanvas } from '../graph/camCanvas'
 import { getCrowdImage } from '../graph/blobs'
-import { INSIDE_COLOR } from '../graph/colors'
+import { INSIDE_COLOR, PLAIN_CANVAS_COLOR } from '../graph/colors'
+import type { GraphCanvas } from '../graph/graphCanvas'
 import type { DrawnModel } from '../graph/modelBoxes'
 import { useGraphOptions } from '../hooks/useGraphOptions'
 import {
   selectColorBy,
   selectHighlightedModelId,
   selectSelectedUids,
+  selectShowsTerms,
   setSelection,
 } from '../slices/viewSlice'
 import EmptyGraph from './EmptyGraph'
 
-const INSIDE = { backgroundImage: getCrowdImage(INSIDE_COLOR.crowd) }
+const INSIDE = {
+  backgroundColor: INSIDE_COLOR.base,
+  backgroundImage: getCrowdImage(INSIDE_COLOR.crowd),
+}
+/** With more models than this, a box for each is hard to read. */
+const MANY_MODELS = 12
+
+const PLAIN = { backgroundColor: PLAIN_CANVAS_COLOR }
+
+/** The network comes with a library of its own, so it is only loaded when it is chosen. */
+const loadCanvas = async (isNetwork: boolean) =>
+  isNetwork ? (await import('../graph/networkCanvas')).NetworkCanvas : CamCanvas
 
 interface PathwayGraphProps {
   graph: DrawnGraph
@@ -31,7 +46,7 @@ interface PathwayGraphProps {
   viewKey: string
   isLoading: boolean
   /** Filled in here, for the toolbar and the panels to show boxes with. */
-  canvasRef: RefObject<CamCanvas | null>
+  canvasRef: RefObject<GraphCanvas | null>
 }
 
 /** The open models, drawn as one graph. */
@@ -44,10 +59,14 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
 }) => {
   const dispatch = useAppDispatch()
   const { modelIds } = useOpenModels()
-  const { layout } = useGraphOptions()
+  const { view, layout, setView } = useGraphOptions()
+  const isNetwork = view === 'network'
   const selectedUids = useAppSelector(selectSelectedUids)
   const colorBy = useAppSelector(selectColorBy)
   const highlightedModelId = useAppSelector(selectHighlightedModelId)
+  const showsTerms = useAppSelector(selectShowsTerms)
+  const [canvas, setCanvas] = useState<GraphCanvas | null>(null)
+  const [hidesHint, setHidesHint] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const zoomRef = useRef<HTMLSpanElement>(null)
@@ -64,26 +83,44 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
   )
 
   useEffect(() => {
-    if (!containerRef.current || !frameRef.current) return
-    const canvas = new CamCanvas(containerRef.current, frameRef.current)
-    canvas.onSelect = uids => dispatch(setSelection(uids))
-    // Not in the state, because it changes with every turn of the wheel.
-    canvas.onZoom = scale => {
-      if (zoomRef.current) zoomRef.current.textContent = `${Math.round(scale * 100)}%`
-    }
-    canvasRef.current = canvas
+    let isLeft = false
+    let canvas: GraphCanvas | null = null
+    loadCanvas(isNetwork).then(
+      Canvas => {
+        if (isLeft || !containerRef.current || !frameRef.current) return
+        canvas = new Canvas(containerRef.current, frameRef.current)
+        canvas.onSelect = uids => dispatch(setSelection(uids))
+        canvas.onShowModel = modelId => dispatch(previewModel(modelId))
+        // Not in the state, because it changes with every turn of the wheel.
+        canvas.onZoom = scale => {
+          if (zoomRef.current) zoomRef.current.textContent = `${Math.round(scale * 100)}%`
+        }
+        canvasRef.current = canvas
+        drawnViewKey.current = ''
+        setCanvas(canvas)
+      },
+      () => dispatch(showToast({ message: "Couldn't load the network.", severity: 'error' }))
+    )
     return () => {
-      canvas.destroy()
+      isLeft = true
+      canvas?.destroy()
       canvasRef.current = null
+      setCanvas(null)
     }
-  }, [canvasRef, dispatch])
+  }, [canvasRef, dispatch, isNetwork])
 
   // Once, when the last model is in, so the graph doesn't jump with each one.
   useEffect(() => {
-    if (isLoading) return
-    canvasRef.current?.draw(graph, layout, drawnModels, viewKey === drawnViewKey.current)
+    if (isLoading || !canvas) return
+    canvas.draw(graph, {
+      view,
+      layout,
+      models: drawnModels,
+      showsTerms,
+      isUpdate: viewKey === drawnViewKey.current,
+    })
     drawnViewKey.current = viewKey
-  }, [canvasRef, graph, layout, drawnModels, viewKey, isLoading])
+  }, [canvas, graph, view, layout, drawnModels, showsTerms, viewKey, isLoading])
 
   // After every render: a redraw makes new shapes, and unchanged ones cost nothing.
   useEffect(() => {
@@ -92,7 +129,7 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
     const linkUids = [...graph.chemicalLinks, ...graph.proteinLinks]
       .map(({ uid }) => uid)
       .filter(uid => selectedUids.includes(uid))
-    canvasRef.current?.setStyle({
+    canvas?.setStyle({
       selectedUids: boxUids.concat(arrowUid, linkUids),
       colorBy,
       highlightedModelId,
@@ -102,15 +139,15 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
 
   // A box that was just added can be anywhere.
   useEffect(() => {
-    canvasRef.current?.reveal(selectedUids)
-  }, [canvasRef, selectedUids])
+    canvas?.reveal(selectedUids)
+  }, [canvas, selectedUids])
 
   return (
     <>
       {/* Behind the panels, over the whole page. What lies on it is in the part that stays free. */}
       <div
         className="graph-canvas absolute inset-0 overflow-hidden select-none"
-        style={INSIDE}
+        style={view === 'cell' ? INSIDE : PLAIN}
         ref={containerRef}
       />
       <div
@@ -123,12 +160,25 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
             Loading models...
           </p>
         )}
+        {!isLoading &&
+          !hidesHint &&
+          !isNetwork &&
+          layout === 'models' &&
+          models.length > MANY_MODELS && (
+            <p className="absolute bottom-0 left-0 flex items-center gap-2 rounded-full bg-white py-1.5 pr-2 pl-4 text-[13px] shadow-panel">
+              {models.length} models are easier to read as a network.
+              <Button size="compact-xs" variant="light" onClick={() => setView('network')}>
+                Show it
+              </Button>
+              <CloseButton size="sm" aria-label="Close" onClick={() => setHidesHint(true)} />
+            </p>
+          )}
         {modelIds.length === 0 ? (
           <EmptyGraph />
         ) : (
           <>
             <div className="absolute right-0 bottom-0 flex items-center gap-0.5 rounded-full bg-white p-1.5 shadow-panel">
-              <ActionIcon aria-label="Zoom out" onClick={() => canvasRef.current?.zoomBy(1 / 1.3)}>
+              <ActionIcon aria-label="Zoom out" onClick={() => canvas?.zoomBy(1 / 1.3)}>
                 <TbMinus />
               </ActionIcon>
               <span
@@ -138,13 +188,13 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
               >
                 100%
               </span>
-              <ActionIcon aria-label="Zoom in" onClick={() => canvasRef.current?.zoomBy(1.3)}>
+              <ActionIcon aria-label="Zoom in" onClick={() => canvas?.zoomBy(1.3)}>
                 <TbPlus />
               </ActionIcon>
               <ActionIcon
                 aria-label="Fit to window"
                 title="Fit to window"
-                onClick={() => canvasRef.current?.fit()}
+                onClick={() => canvas?.fit()}
               >
                 <TbMaximize />
               </ActionIcon>

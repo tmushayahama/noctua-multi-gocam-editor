@@ -9,6 +9,8 @@ export interface FoundModel {
   date: string
   /** IDs of the groups that worked on it. */
   groups: string[]
+  /** The addresses that identify who worked on it. */
+  contributors: string[]
 }
 
 interface ModelSearchArg {
@@ -18,15 +20,22 @@ interface ModelSearchArg {
   limit: number
 }
 
+const SEARCH_URL = `${ENVIRONMENT.globalBaristaLocation}/search/models`
+
 const modelSearchApi = apiService.injectEndpoints({
   endpoints: builder => ({
     /** The latest models that match, and how many there are in all. */
     searchModels: builder.query<{ models: FoundModel[]; total: number }, ModelSearchArg>({
       async queryFn({ filters, isExact, limit }, _api, _extraOptions, baseQuery) {
+        const hasOnlyEnd =
+          filters.some(({ param }) => param === 'dateend') &&
+          !filters.some(({ param }) => param === 'date')
         const search = (params: Record<string, string>) =>
           baseQuery(
-            `${ENVIRONMENT.globalBaristaLocation}/search/models?${new URLSearchParams([
+            `${SEARCH_URL}?${new URLSearchParams([
               ...filters.map(({ param, value }) => [param, value]),
+              // Noctua ignores the end of a period without a start.
+              ...(hasOnlyEnd ? [['date', '1900-01-01']] : []),
               ...(isExact ? [] : [['expand', '']]),
               ...Object.entries(params),
             ])}`
@@ -46,7 +55,12 @@ const modelSearchApi = apiService.injectEndpoints({
         }
       },
     }),
+    /** What the search knows of one model, such as who worked on it. */
+    getModelSummary: builder.query<FoundModel | null, string>({
+      query: modelId => `${SEARCH_URL}?${new URLSearchParams({ id: modelId })}`,
+      transformResponse: ({ models }: { models?: FoundModel[] }) => models?.[0] ?? null,
+    }),
   }),
 })
 
-export const { useSearchModelsQuery } = modelSearchApi
+export const { useSearchModelsQuery, useGetModelSummaryQuery } = modelSearchApi

@@ -6,6 +6,7 @@ import { SelectionActions } from '@/features/editing/components/EditActions'
 import { UnitName } from '@/features/gocam/components/ModelColors'
 import type { GraphModel } from '@/features/gocam/models/cam'
 import { ActivityType } from '@/features/gocam/models/cam'
+import { getModelIds } from '@/features/gocam/services/copies'
 import { getJoinChecks } from '@/features/gocam/services/joinChecks'
 import { findArrow, findBoxes, getBoxLabel } from '@/features/gocam/services/joinServices'
 import { getNearMiss } from '@/features/gocam/services/nearMisses'
@@ -18,6 +19,7 @@ import BoxDetails from './BoxDetails'
 import { Molecule, Protein } from './CellShapes'
 import ChecksPanel from './ChecksPanel'
 import ChemicalLinkDetails from './ChemicalLinkDetails'
+import ChemicalNearMissDetails from './ChemicalNearMissDetails'
 import NearMissDetails from './NearMissDetails'
 import Overview from './Overview'
 import ProteinLinkDetails from './ProteinLinkDetails'
@@ -40,6 +42,10 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
   const proteinLink = graph.proteinLinks.find(({ uid }) => selectedUids.includes(uid))
   const [first, second] = selected
   const nearMiss = selected.length === 2 && getNearMiss(first, second, joinRule, models)
+  const chemicalNearMiss =
+    selected.length === 2 &&
+    first.type === ActivityType.MOLECULE &&
+    graph.nearMisses.find(({ boxUids }) => selected.every(({ uid }) => boxUids.includes(uid)))
   const checks = useMemo(() => getJoinChecks(graph, joinRule, models), [graph, joinRule, models])
 
   return (
@@ -76,6 +82,12 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
                 rule={joinRule}
                 models={models}
               />
+            ) : chemicalNearMiss ? (
+              <ChemicalNearMissDetails
+                boxes={selected}
+                nearMiss={chemicalNearMiss}
+                models={models}
+              />
             ) : (
               <>
                 <h3 className="font-display text-2xl leading-tight font-bold">
@@ -93,7 +105,10 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
                         {box.type === ActivityType.MOLECULE ? (
                           <Molecule />
                         ) : (
-                          <Protein label={getBoxLabel(box)} />
+                          <Protein
+                            label={getBoxLabel(box)}
+                            isShared={getModelIds(box.activities).length > 1}
+                          />
                         )}
                         <span className="min-w-0 break-words">
                           <UnitName label={getBoxLabel(box)} />

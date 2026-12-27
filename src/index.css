@@ -107,11 +107,6 @@ html {
   font-weight: 700;
 }
 
-/* Shapes of a cell seen from the side, for the color of a model. */
-.model-cell {
-  border-radius: 56% 44% 52% 48% / 48% 57% 43% 52%;
-}
-
 :is(h1, h2) {
   font-family: var(--font-display);
   letter-spacing: -0.01em;

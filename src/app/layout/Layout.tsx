@@ -1,7 +1,7 @@
 import type React from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
-import ModelSearch from '@/features/gocam/components/ModelSearch'
-import { INSIDE_COLOR } from '@/features/pathway/graph/colors'
+import ModelPickerButtons from '@/features/gocam/components/ModelPickerButtons'
+import { PLAIN_CANVAS_COLOR } from '@/features/pathway/graph/colors'
 import Toolbar from './Toolbar'
 
 const Layout: React.FC = () => {
@@ -11,11 +11,11 @@ const Layout: React.FC = () => {
   return (
     <div
       className="flex h-screen w-full flex-col text-ink"
-      style={{ backgroundColor: INSIDE_COLOR.base }}
+      style={{ backgroundColor: PLAIN_CANVAS_COLOR }}
     >
       <header className="relative z-20 h-14 shrink-0 bg-primary-800">
         <Toolbar>
-          <ModelSearch />
+          <ModelPickerButtons />
         </Toolbar>
       </header>
       <main className="min-h-0 flex-1 overflow-auto">

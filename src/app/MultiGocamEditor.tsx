@@ -3,13 +3,15 @@ import { useRef } from 'react'
 import { useAppDispatch } from './hooks'
 import EditDialogs from '@/features/editing/components/EditDialogs'
 import ChangesBar from '@/features/gocam/components/ChangesBar'
+import ModelPicker from '@/features/gocam/components/ModelPicker'
+import ModelPreviewDialog from '@/features/gocam/components/ModelPreviewDialog'
 import ModelsPanel from '@/features/gocam/components/ModelsPanel'
 import { useOutsideChanges } from '@/features/gocam/hooks/useOutsideChanges'
 import GraphKey from '@/features/pathway/components/GraphKey'
 import GraphToolbar from '@/features/pathway/components/GraphToolbar'
 import PathwayGraph from '@/features/pathway/components/PathwayGraph'
 import SidePanel from '@/features/pathway/components/SidePanel'
-import type { CamCanvas } from '@/features/pathway/graph/camCanvas'
+import type { GraphCanvas } from '@/features/pathway/graph/graphCanvas'
 import { useJoinedGraph } from '@/features/pathway/hooks/useJoinedGraph'
 import { setSelection } from '@/features/pathway/slices/viewSlice'
 
@@ -25,7 +27,7 @@ const MultiGocamEditor: React.FC = () => {
     drawnGraph,
     viewKey,
   } = useJoinedGraph()
-  const canvasRef = useRef<CamCanvas | null>(null)
+  const canvasRef = useRef<GraphCanvas | null>(null)
 
   useOutsideChanges()
 
@@ -59,6 +61,8 @@ const MultiGocamEditor: React.FC = () => {
       </div>
       <SidePanel graph={drawnGraph} models={visibleModels} onShow={showBoxes} />
       <EditDialogs graph={drawnGraph} models={visibleModels} />
+      <ModelPicker />
+      <ModelPreviewDialog />
     </div>
   )
 }

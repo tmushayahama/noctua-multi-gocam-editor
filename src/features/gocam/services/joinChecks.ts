@@ -1,17 +1,19 @@
 import type { GraphModel } from '../models/cam'
-import { ActivityType } from '../models/cam'
+import { ActivityType, RootTypes } from '../models/cam'
 import type { JoinRule } from '../models/joinOptions'
 import { JOIN_OPTIONS, MATCH_FIELDS } from '../models/joinOptions'
-import { getChemicalsWithoutLocation } from './chemicalLinks'
+import { getChemicalLinks, getUnlinkedChemicals, lacksLocation } from './chemicalLinks'
 import { getCopyCount, getModelIds } from './copies'
 import type { JoinedActivity, JoinedGraph } from './joinServices'
 import { getBoxLabel, getMatchKey, getOptionKey, getSpeciesKey } from './joinServices'
+import { getProteinLinks } from './proteinLinks'
 import type { UnitField } from './unitFields'
 import { getFieldKey, getTermKey, getTermLabel, getUnitFields, UNIT_FIELDS } from './unitFields'
+import { getUnlinkedModelIds } from './unlinkedModels'
 
 export interface JoinCheck {
   uid: string
-  /** The enabler or the chemical. */
+  /** The enabler, the chemical or the title of the model. */
   label: string
   reasons: string[]
   boxUids: string[]
@@ -22,7 +24,6 @@ const MIXED_REASONS: [UnitField, string][] = [
   ['function', 'Mixed functions'],
   ['process', 'Mixed processes'],
   ['cellType', 'Mixed cell types'],
-  ['components', 'Mixed components'],
 ]
 
 const COPIES_REASON = 'More than once in a model'
@@ -30,6 +31,20 @@ const COPIES_REASON = 'More than once in a model'
 /** The units behind a box do not all give the same terms for this field. */
 const unitsDiffer = ({ activities }: JoinedActivity, field: UnitField) =>
   new Set(activities.map(activity => getFieldKey(activity, field))).size > 1
+
+/** Whether models that share a complex list the same parts of it. Its term is enough to join them. */
+export const getPartsNote = (box: JoinedActivity) => {
+  const [{ enabledBy }] = box.activities
+  const isComplex = enabledBy?.rootTypes.includes(RootTypes.PROTEIN_CONTAINING_COMPLEX)
+  if (!isComplex || getModelIds(box.activities).length < 2) return null
+  if (box.activities.some(unit => getUnitFields(unit).components.length === 0))
+    return 'Parts not listed'
+  return unitsDiffer(box, 'components') ? 'Parts differ' : null
+}
+
+/** GO has no term for it, so such a unit has the most general one. */
+export const hasUnknownFunction = ({ activities }: JoinedActivity) =>
+  activities.some(({ rootNode }) => rootNode.id === RootTypes.MOLECULAR_FUNCTION)
 
 /** Who disagrees about this field: the models, or only the copies inside them. */
 export const getDisagreement = (box: JoinedActivity, field: UnitField) => {
@@ -109,6 +124,9 @@ export function getJoinChecks(
     const reasons = MIXED_REASONS.flatMap(([field, reason]) =>
       unitsDiffer(box, field) ? reason : []
     )
+    const partsNote = getPartsNote(box)
+    if (partsNote) reasons.push(partsNote)
+    if (hasUnknownFunction(box)) reasons.push('Function unknown')
     if (getCopyCount(box.activities) > 1) reasons.push(COPIES_REASON)
     if (reasons.length === 0) return []
     return { uid: `mixed ${box.uid}`, label: getBoxLabel(box), reasons, boxUids: [box.uid] }
@@ -121,16 +139,45 @@ export function getJoinChecks(
     boxUids: [box.uid],
   }))
 
-  const withoutLocation = getChemicalsWithoutLocation(graph, models).map(
-    ({ chemical, boxUids }) => ({
-      uid: `location ${chemical.id}`,
+  const chemicalLinks = getChemicalLinks(graph, models, rule)
+  const endsWithoutLocation = chemicalLinks
+    .flatMap(({ made, used }) => [...made, ...used])
+    .filter(({ molecule }) => lacksLocation(molecule))
+  const withoutLocation = [
+    ...Map.groupBy(endsWithoutLocation, ({ molecule }) => molecule.rootNode.id).values(),
+  ].map(ends => ({
+    uid: `location ${ends[0].molecule.rootNode.id}`,
+    label: getTermLabel(ends[0].molecule.rootNode),
+    reasons: ['Location not stated for a chemical link'],
+    boxUids: [...new Set(ends.map(({ boxUid }) => boxUid))],
+  }))
+  const unlinkedChemicals = getUnlinkedChemicals(graph, models, rule).map(
+    ({ chemical, reason, boxUids }) => ({
+      uid: `${reason} ${chemical.id}`,
       label: getTermLabel(chemical),
-      reasons: ['Location missing for a chemical link'],
+      reasons: [`${reason} for a chemical link`],
       boxUids,
     })
   )
 
-  return [...apart, ...mixed, ...obsolete, ...withoutLocation].sort((a, b) =>
-    a.label.localeCompare(b.label)
-  )
+  const linkedGraph = { ...graph, chemicalLinks, proteinLinks: getProteinLinks(graph, models) }
+  const drawnIds = getModelIds(activities.flatMap(box => box.activities))
+  const unlinkedIds = drawnIds.length > 1 ? getUnlinkedModelIds(linkedGraph, drawnIds) : []
+  const unlinkedModels = unlinkedIds.map(modelId => ({
+    uid: `unlinked ${modelId}`,
+    label: models.find(({ id }) => id === modelId)?.title || modelId,
+    reasons: ['Model without links'],
+    boxUids: activities
+      .filter(box => box.activities.some(unit => unit.modelId === modelId))
+      .map(({ uid }) => uid),
+  }))
+
+  return [
+    ...apart,
+    ...mixed,
+    ...obsolete,
+    ...withoutLocation,
+    ...unlinkedChemicals,
+    ...unlinkedModels,
+  ].sort((a, b) => a.label.localeCompare(b.label))
 }

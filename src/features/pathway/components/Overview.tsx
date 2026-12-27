@@ -45,7 +45,7 @@ const Overview: React.FC<OverviewProps> = ({ graph, onShow }) => {
                   className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1 text-left hover:bg-canvas"
                   onClick={() => onShow([box.uid])}
                 >
-                  <Protein label={getBoxLabel(box)} />
+                  <Protein label={getBoxLabel(box)} isShared />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">
                     <UnitName label={getBoxLabel(box)} />
                   </span>

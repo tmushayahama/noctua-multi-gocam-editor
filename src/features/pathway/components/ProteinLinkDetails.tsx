@@ -43,7 +43,18 @@ interface ProteinLinkDetailsProps {
   models: GraphModel[]
 }
 
-/** Which unit has the protein as input, and where it is active. */
+const TEXTS: Record<ProteinLink['relation'], { about: string; sides: [string, string] }> = {
+  'has input': {
+    about: 'an input in one model and active in another',
+    sides: ['Input of', 'Active as'],
+  },
+  'part of complex': {
+    about: 'active in one model and part of a complex in another',
+    sides: ['Active as', 'Part of'],
+  },
+}
+
+/** Where the protein is active, and what it is an input or a part of. */
 const ProteinLinkDetails: React.FC<ProteinLinkDetailsProps> = ({ link, models }) => (
   <div className="flex flex-col gap-4">
     <h3
@@ -53,12 +64,12 @@ const ProteinLinkDetails: React.FC<ProteinLinkDetailsProps> = ({ link, models })
       <UnitName label={getTermLabel(link.protein)} />
     </h3>
     <p className="text-xs leading-relaxed text-ink-soft">
-      A protein link: an input in one model and active in another. It is not in any model, so it
-      can't be edited.
+      A protein link: {TEXTS[link.relation].about}. It is not in any model, so it can't be edited.
     </p>
     <div>
-      <Side title="Input of" units={link.users} models={models} />
-      <Side title="Active as" units={link.active} models={models} />
+      {TEXTS[link.relation].sides.map((title, index) => (
+        <Side key={title} title={title} units={link.units[index]} models={models} />
+      ))}
     </div>
   </div>
 )

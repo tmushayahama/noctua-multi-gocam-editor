@@ -23,8 +23,9 @@ specs. All are built except "Host and microbe", which waits for rules from the c
   (2026-12-23). See [research/collator-specs.md](research/collator-specs.md).
 - Units join when enabler and MF match, as the Collator specs decide (changed 2026-12-23; it was enabler,
   MF and BP). BP, or both, can be chosen instead. Rod and cone versions of a unit therefore become one box.
-- A chemical links models wherever it is, also outside the cell, unless it is a currency chemical. A protein that is
-  an input in one model and active in another links them too (answers from the curators, 2026-12-24).
+- A chemical links models wherever it is, also outside the cell, but never two cell types. A currency chemical only links
+  when it is used specifically. A protein that is active in one model links to a unit that has it as input in another, and
+  to a complex it is part of (answers from the curators, 2026-12-24).
 - When a shared box is edited, the curator ticks which models change.
 - When a term changes, the curator is asked every time what happens to its evidence.
 - Tens of models at once (about 40), drawn with JointJS.
@@ -276,3 +277,14 @@ that is an input in the host model.
 
 - [ ] Decide what links a host model to one with a microbe: chemicals, proteins or both
 - [ ] Decide how to tell which species a unit belongs to in a model that gives two
+
+---
+
+# Workspace: choose models, keep them, and look at them in other ways
+
+- [x] A popup to find models by gene, term, chemical, curator, group, species, state, date or title, with a preview that
+      says what a model shares with the open ones
+- [x] Lists of models under a name, kept in the browser, and downloaded or opened as a file
+- [x] Plain boxes like in the curators' prototype as the default, a network of models or units, and the cell drawing as an
+      option
+- [ ] Lists that are kept in Noctua, so they are there on another computer. Noctua has no place for them yet

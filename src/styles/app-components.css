@@ -8,18 +8,29 @@
    Hidden with `visibility`, because JointJS measures the text of arrow labels. */
 .graph-canvas [joint-selector^='far'],
 .graph-canvas.is-far
-  :is([joint-selector='label'], [joint-selector='count'], [joint-selector='place']),
+  :is(
+    [joint-selector='label'],
+    [joint-selector='function'],
+    [joint-selector='count'],
+    [joint-selector='place']
+  ),
 .graph-canvas.is-far
   [data-type='noctua.NodeCellList']
   :is([joint-selector='body'], [joint-selector='shadow'], [joint-selector='sheet']),
 .graph-canvas.is-far .joint-port,
-.graph-canvas.is-far .joint-link .labels {
+.graph-canvas.is-far .joint-link .labels,
+.graph-canvas.is-small .joint-link .labels {
   visibility: hidden;
 }
 
 .graph-canvas.is-far [joint-selector^='far'],
 .graph-canvas.is-far [data-type='noctua.CellBox'] [joint-selector='label'] {
   visibility: visible;
+}
+
+/* A model has its title in large letters too, a cell type does not. */
+.graph-canvas.is-far [data-type='noctua.CellBox'][model-id^='box of '] [joint-selector='label'] {
+  visibility: hidden;
 }
 
 /* From far away, thin things are drawn thicker, or they would disappear. */

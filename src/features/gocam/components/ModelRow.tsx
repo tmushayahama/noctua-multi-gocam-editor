@@ -12,6 +12,7 @@ import {
 import { getStateColor } from '../data/stateColors'
 import { ModelCell } from './ModelColors'
 import { getModelErrorMessage, useGetModelQuery } from '../slices/modelApiSlice'
+import { previewModel } from '../slices/modelDialogsSlice'
 import { useGetSpeciesNamesQuery } from '../slices/speciesApiSlice'
 
 interface ModelRowProps {
@@ -39,9 +40,14 @@ const ModelRow: React.FC<ModelRowProps> = ({ modelId, index, isLeftOut, onRemove
     >
       <ModelCell index={index} className={`mt-0.5 ${isNotDrawn ? 'opacity-30' : ''}`} />
       <div className={`min-w-0 flex-1 ${isNotDrawn ? 'opacity-50' : ''}`}>
-        <div className="line-clamp-2 text-[13px] leading-snug font-medium" title={name}>
+        <button
+          type="button"
+          className="line-clamp-2 text-left text-[13px] leading-snug font-medium hover:text-primary-600 hover:underline"
+          title={name}
+          onClick={() => dispatch(previewModel(modelId))}
+        >
           {name}
-        </div>
+        </button>
         {error ? (
           <div className="text-xs break-words text-red-700">{getModelErrorMessage(error)}</div>
         ) : !model ? (

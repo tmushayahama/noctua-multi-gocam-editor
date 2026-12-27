@@ -7,7 +7,11 @@ import type {
   JoinedGraph,
 } from '@/features/gocam/services/joinServices'
 import type { ChemicalLink } from '@/features/gocam/services/chemicalLinks'
-import { getLinkedMolecules } from '@/features/gocam/services/chemicalLinks'
+import {
+  getLinkedMolecules,
+  getPlaceLabel,
+  lacksLocation,
+} from '@/features/gocam/services/chemicalLinks'
 import type { ProteinLink } from '@/features/gocam/services/proteinLinks'
 import { getLinkedUnits } from '@/features/gocam/services/proteinLinks'
 import { getCountLabel, getModelIds } from '@/features/gocam/services/copies'
@@ -19,8 +23,12 @@ import {
   CHEMICAL_LINK_COLOR,
   getModelColor,
   getModelBead,
+  getModelChip,
   MOLECULE_COLOR,
   NEAR_MISS_COLOR,
+  PLAIN_MOLECULE_COLOR,
+  PLAIN_SHARED_COLOR,
+  PLAIN_UNIT_COLOR,
   PROTEIN_LINK_COLOR,
   NO_CELL_COLOR,
   SELECTED_COLOR,
@@ -30,16 +38,18 @@ import {
   UNIT_EDGE_COLOR,
 } from './colors'
 import { exportPng, exportSvg } from './exportPicture'
+import type { DrawOptions, GraphCanvas, GraphView } from './graphCanvas'
 import type { LayoutNode } from './layout'
 import { arrange, arrangeColumns, keepPositions } from './layout'
 import type { DrawnModel } from './modelBoxes'
 import { getGapIndex, getHome, getHomes, orderModels } from './modelBoxes'
+import { cellNamespace, MoleculeBox, UnitBox } from './plainShapes'
 import {
   CellBox,
-  cellNamespace,
   ChemicalNode,
   DashedLink,
   getCellFrame,
+  getPlainFrame,
   MODEL_FRAME,
   NodeCellList,
   NodeCellMolecule,
@@ -50,8 +60,10 @@ const MIN_SCALE = 0.05
 const MAX_SCALE = 3
 /** Below this the boxes show only their name, in large letters. */
 const FAR_SCALE = 0.4
+/** Below this the text on arrows is too small to read, and only in the way. */
+const LABELS_SCALE = 0.55
 /** The view opens on one model with at least this. */
-const READABLE_SCALE = 0.55
+const READABLE_SCALE = 0.5
 const FADED = 0.15
 
 export type GraphLayout = 'flow' | 'cells' | 'models'
@@ -72,21 +84,37 @@ export interface GraphStyle {
   modelIds: string[]
 }
 
-const createElement = (box: JoinedActivity, models: DrawnModel[]): dia.Element => {
+const createElement = (
+  box: JoinedActivity,
+  { view, models, showsTerms }: DrawOptions
+): dia.Element => {
+  const isPlain = view === 'boxes'
   const { uid, type, activities } = box
   if (type === ActivityType.MOLECULE) {
     const location = activities[0].nodes.find(isLocation)
     const place = location ? getTermLabel(location) : ''
-    return NodeCellMolecule.create(uid, getBoxLabel(box), place, getCountLabel(activities))
+    return (isPlain ? MoleculeBox : NodeCellMolecule).create(
+      uid,
+      getBoxLabel(box),
+      place,
+      getCountLabel(activities)
+    )
   }
   const modelIds = getModelIds(activities)
-  return NodeCellList.create({
+  const unit = {
     uid,
     label: getBoxLabel(box),
     rows: getBoxRows(box),
     count: getCountLabel(activities),
-    beads: models.filter(({ id }) => modelIds.includes(id)).map(({ index }) => getModelBead(index)),
-  })
+    chips: models
+      .filter(({ id }) => modelIds.includes(id))
+      .map(({ index }) => ({
+        number: index + 1,
+        color: getModelChip(index),
+        beadColor: getModelBead(index),
+      })),
+  }
+  return isPlain ? UnitBox.create(unit, showsTerms) : NodeCellList.create(unit)
 }
 
 const createLink = (edge: JoinedEdge, moleculeUids: Set<string>): NodeLink =>
@@ -99,6 +127,7 @@ const createLink = (edge: JoinedEdge, moleculeUids: Set<string>): NodeLink =>
 const createChemicalLines = ({ uid, made, used }: ChemicalLink) => {
   const madeUids = new Set(made.map(({ boxUid }) => boxUid))
   const usedUids = new Set(used.map(({ boxUid }) => boxUid))
+  const unlocated = [...made, ...used].filter(({ molecule }) => lacksLocation(molecule))
   return [...new Set([...madeUids, ...usedUids])].map(boxUid => {
     const isMade = madeUids.has(boxUid)
     return DashedLink.create({
@@ -106,19 +135,20 @@ const createChemicalLines = ({ uid, made, used }: ChemicalLink) => {
       sourceId: isMade ? boxUid : uid,
       targetId: isMade ? uid : boxUid,
       color: CHEMICAL_LINK_COLOR,
+      label: unlocated.some(end => end.boxUid === boxUid) ? 'location not stated' : undefined,
       hasSourceArrow: isMade && usedUids.has(boxUid),
       hasTargetArrow: true,
     })
   })
 }
 
-const createProteinLine = ({ uid, boxUids: [sourceId, targetId] }: ProteinLink) =>
+const createProteinLine = ({ uid, relation, boxUids: [sourceId, targetId] }: ProteinLink) =>
   DashedLink.create({
     uid,
     sourceId,
     targetId,
     color: PROTEIN_LINK_COLOR,
-    label: 'has input',
+    label: relation,
     hasTargetArrow: true,
   })
 
@@ -143,11 +173,10 @@ const getFill = (colors: string[]) =>
         ]),
       }
 
-/** The JointJS side of the canvas. Shows a joined graph and handles moving around in it. */
-export class CamCanvas {
-  /** Called with what is selected: boxes, by their first unit, or one arrow, chemical link or protein link. */
+/** Draws the graph with JointJS, as plain boxes or as a cell, and handles moving around in it. */
+export class CamCanvas implements GraphCanvas {
   onSelect: (uids: string[]) => void = () => {}
-  /** Called with the zoom, where 1 is life-size. */
+  onShowModel: (modelId: string) => void = () => {}
   onZoom: (scale: number) => void = () => {}
 
   private graph = new dia.Graph({}, { cellNamespace })
@@ -158,6 +187,7 @@ export class CamCanvas {
   /** The two boxes a line is between, or the link it stands for, by the ID of the line. */
   private dashedLines = new Map<dia.Cell.ID, string[]>()
   private selectedUids: string[] = []
+  private view: GraphView = 'boxes'
   private layout: GraphLayout = 'flow'
   /** How everything is stacked: cell boxes, organelle boxes, arrows, then units and molecules. */
   private stacking = new Map<dia.Cell.ID, number | undefined>()
@@ -211,13 +241,11 @@ export class CamCanvas {
     this.listenForSelecting()
   }
 
-  /** `isUpdate` is for a change in the models: what is still there stays where it is. */
   draw(
     { activities, edges, chemicalLinks, proteinLinks, nearMisses }: DrawnGraph,
-    layout: GraphLayout,
-    models: DrawnModel[],
-    isUpdate = false
+    options: DrawOptions
   ) {
+    const { view, layout, models, isUpdate = false } = options
     const isFirst = this.boxes.size === 0
     // A unit that is shared from now on, or no longer, has to leave its place in this layout.
     const isKept = isUpdate && (layout !== 'models' || !this.hasNewHomes(activities))
@@ -226,17 +254,26 @@ export class CamCanvas {
       { activities: [...this.boxes.values()], edges: [] },
       this.selectedUids
     ).flatMap(box => box.activities.map(({ uid }) => uid))
+    this.view = view
     this.layout = layout
+    // Boxes in frames are read best with straight lines, as in the curators' prototype.
+    this.paper.options.defaultConnector = { name: view === 'boxes' ? 'straight' : 'smooth' }
     this.boxes = new Map(activities.map(box => [box.uid, box]))
     this.edges = new Map(edges.map(edge => [edge.uid, edge]))
     this.chemicalLinks = chemicalLinks
     const moleculeUids = new Set(
       activities.filter(({ type }) => type === ActivityType.MOLECULE).map(({ uid }) => uid)
     )
-    const elements = activities.map(box => createElement(box, models))
-    const chemicalNodes = chemicalLinks.map(({ uid, chemical, location }): LayoutNode => ({
-      element: ChemicalNode.create(uid, getTermLabel(chemical), getTermLabel(location)),
-    }))
+    const elements = activities.map(box => createElement(box, options))
+    const chemicalNodes = chemicalLinks.map((link): LayoutNode => {
+      const element = ChemicalNode.create(
+        link.uid,
+        getTermLabel(link.chemical),
+        getPlaceLabel(link)
+      )
+      if (view === 'boxes') element.attr('body', { rx: 7, ry: 7, fill: PLAIN_SHARED_COLOR.fill })
+      return { element }
+    })
     const chemicalLines = chemicalLinks.map(createChemicalLines)
     const nearMissLines = nearMisses.map(createNearMissLine)
     this.dashedLines = new Map([
@@ -258,7 +295,7 @@ export class CamCanvas {
         ? this.groupByModel(elements, chemicalNodes, activities, proteinLinks, models)
         : null
     const nodes: LayoutNode[] =
-      columns?.flat() ??
+      columns?.flat(2) ??
       (layout === 'cells'
         ? this.groupByCell(elements, activities, edges)
         : elements.map(element => ({ element }))
@@ -297,6 +334,32 @@ export class CamCanvas {
       const element = this.graph.getCell(uid)
       const isUnit = type === ActivityType.ACTIVITY
       const modelIdsOfBox = getModelIds(activities)
+      if (this.view === 'boxes') {
+        const isShared = modelIdsOfBox.length > 1
+        const kind = isShared
+          ? PLAIN_SHARED_COLOR
+          : isUnit
+            ? PLAIN_UNIT_COLOR
+            : PLAIN_MOLECULE_COLOR
+        const isSelected = selectedUids.includes(uid)
+        element.attr({
+          root: { opacity: isFaded(activities) ? FADED : 1 },
+          body: {
+            fill:
+              colorBy === 'model'
+                ? getFill(modelIdsOfBox.map(id => modelColors.get(id) ?? SINGLE_COLOR))
+                : kind.fill,
+            stroke: isSelected
+              ? SELECTED_COLOR
+              : isShared || !isUnit
+                ? kind.stroke
+                : getModelBead(modelIds.indexOf(modelIdsOfBox[0])),
+            strokeWidth: isSelected ? 4 : isShared ? 2.5 : 1.5,
+            vectorEffect: isSelected ? 'non-scaling-stroke' : 'none',
+          },
+        })
+        continue
+      }
       const colors = {
         default: [isUnit ? UNIT_COLOR : MOLECULE_COLOR.fill],
         shared: [modelIdsOfBox.length > 1 ? SHARED_COLOR : SINGLE_COLOR],
@@ -433,16 +496,21 @@ export class CamCanvas {
     return home ? CellBox.getModelBoxId(home) : null
   }
 
-  /** The first view: the model that shares the most, or everything in the other layouts. */
+  /** The first view: everything, or when that is too small the model that shares the most. */
   private open(models: DrawnModel[]) {
-    if (this.layout !== 'models' || models.length === 0) return this.fit()
+    this.fit()
+    if (this.layout !== 'models' || models.length === 0) return
+    if (this.paper.scale().sx >= FAR_SCALE) return
     const shared = [...this.boxes.values()].filter(box => !getHome(box))
     const getShared = (modelId: string) =>
       shared.filter(({ activities }) => activities.some(unit => unit.modelId === modelId))
     const { id } = models.reduce((best, model) =>
       getShared(model.id).length > getShared(best.id).length ? model : best
     )
-    this.showArea(this.graph.getCell(CellBox.getModelBoxId(id)).getBBox(), READABLE_SCALE)
+    // With what it shares, which is what the curator came for.
+    const cells = [CellBox.getModelBoxId(id), ...getShared(id).map(({ uid }) => uid)]
+    const area = this.graph.getCellsBBox(cells.map(cellId => this.graph.getCell(cellId)))
+    this.showArea(area, READABLE_SCALE)
   }
 
   private getSelectedBoxes() {
@@ -480,29 +548,35 @@ export class CamCanvas {
     const { sx } = this.paper.scale()
     const isFar = sx < FAR_SCALE
     this.container.classList.toggle('is-far', isFar)
+    this.container.classList.toggle('is-small', sx < LABELS_SCALE)
     this.container.style.setProperty('--line-width', `${0.6 + 2 * sx}px`)
   }
 
-  /** Columns from left to right: a model, then what it shares with models further on, and so on. */
+  /** Two columns for each model: the model, then what it shares with models further on. */
   private groupByModel(
     elements: dia.Element[],
     chemicalNodes: LayoutNode[],
     activities: JoinedActivity[],
     proteinLinks: ProteinLink[],
     models: DrawnModel[]
-  ): LayoutNode[][] {
+  ): LayoutNode[][][] {
     const chemicals = this.chemicalLinks.map(link => ({ activities: getLinkedMolecules(link) }))
     const proteins = proteinLinks.map(link => ({ activities: getLinkedUnits(link) }))
     const ordered = orderModels(
       models.map(({ id }) => id),
       [...activities, ...chemicals, ...proteins]
     )
-    const columns = ordered.map((modelId, index): [LayoutNode[], LayoutNode[]] => {
+    return ordered.map((modelId, index) => {
       const own: LayoutNode[] = []
       const shared: LayoutNode[] = []
       activities.forEach((box, position) => {
         const home = getHome(box)
-        if (home === modelId) own.push({ element: elements[position] })
+        if (home === modelId) {
+          own.push({
+            element: elements[position],
+            isAside: this.view === 'boxes' && box.type === ActivityType.MOLECULE,
+          })
+        }
         if (!home && getGapIndex(box, ordered) === index)
           shared.push({ element: elements[position] })
       })
@@ -514,7 +588,6 @@ export class CamCanvas {
       const element = CellBox.createForModel(models.find(({ id }) => id === modelId)!)
       return [[{ element, children: own, frame: MODEL_FRAME }], shared]
     })
-    return columns.flat()
   }
 
   /** Units and molecules inside organelles inside cell types. */
@@ -536,10 +609,11 @@ export class CamCanvas {
     ) => {
       const existing = groups.get(key)
       if (existing) return existing.children!
+      const isPlain = this.view === 'boxes'
       const group = {
-        element: CellBox.create(label, kind),
+        element: isPlain ? CellBox.createPlain(label, kind) : CellBox.create(label, kind),
         children: [],
-        frame: getCellFrame(label, kind),
+        frame: (isPlain ? getPlainFrame : getCellFrame)(label, kind),
       }
       groups.set(key, group)
       siblings.push(group)
@@ -599,6 +673,13 @@ export class CamCanvas {
     this.paper.on('element:pointerclick', ({ model }: dia.ElementView, event: dia.Event) => {
       const uid = String(model.id)
       if (model instanceof ChemicalNode) return this.onSelect([uid])
+      if (model instanceof CellBox) {
+        const isTitle = (event.target as Element).closest(
+          '[joint-selector="label"], [joint-selector="farTitle"]'
+        )
+        const modelId = CellBox.getModelId(model.id)
+        if (isTitle && modelId) this.onShowModel(modelId)
+      }
       if (!this.boxes.has(uid)) return
       if (!event.shiftKey) return this.onSelect([uid])
       const others = this.getSelectedBoxes().filter(other => other !== uid)

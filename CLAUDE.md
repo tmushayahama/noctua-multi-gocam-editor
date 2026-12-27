@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Noctua Multi GO-CAM Editor — a React 19 + TypeScript SPA, embedded in Noctua as a workbench, for viewing and editing many GO-CAM models together. It follows the Noctua Visual Pathway Editor's stack: Vite, Tailwind CSS v4, Redux Toolkit + RTK Query, Mantine v9.
 
-So far it opens models from a list of IDs, draws them as one graph with matching units joined, and has tools to read that graph (join options, details, search, colors, layouts by cell type or model, checks) and dialogs to change it: single units and relations, or one term in many models.
+So far it opens models from a list of IDs, draws them as one graph with matching units joined, and has tools to read that graph (join options, details, search, colors, layouts by model or cell type, checks), popups to find models and keep lists of them, and dialogs to change it: single units and relations, or one term in many models.
 
 ### Directories to Ignore
 
@@ -21,7 +21,7 @@ So far it opens models from a list of IDs, draws them as one graph with matching
 - `npm run test` — Vitest (only `tests/**/*.test.{ts,tsx}`); single file: `npx vitest run tests/app/Toolbar.test.tsx`
 - `npm run test:e2e` — Playwright; stop any dev server on 4212 first, since it is reused
 - `npm run lint` / `lint:fix`, `npm run format`, `npm run type-check`
-- CI (`.github/workflows/ci.yml`) runs type-check, lint, unit tests and a build. The stricter checks wait until the repository moves to `geneontology`.
+- There is no CI until the repository moves to `geneontology`, so run type-check, lint, unit tests and a build before a pull request. The full CI to bring back then is `.github/workflows/` in commit `0f4dc1a`.
 
 Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `VITE_`. See `docs/workbench.md` for the build output, workbench type and what the Noctua host provides.
 
@@ -31,9 +31,9 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
 - `src/app/` — store (`store/store.ts`, `store/apiService.ts`), typed hooks (`hooks.ts`), layout, and the page (`MultiGocamEditor.tsx`).
 - `src/features/` — self-contained feature modules (components, hooks, models, services, slices):
   - `auth/` — Barista token (`?barista_token=`, then localStorage) and user info
-  - `gocam/` — open models (`?ids=`), reading them from Barista, the parser from Minerva JSON to activities, and joining activities across models (`joinServices.ts`). `chemicalLinks.ts`, `proteinLinks.ts` and `nearMisses.ts` work out links that are in no model. `noctuaSocket.ts` hears about changes made elsewhere. `ModelSearch.tsx`, in the top bar, finds models in all of Noctua (`GraphSearch.tsx` only looks in the open graph)
+  - `gocam/` — open models (`?ids=`), reading them from Barista, the parser from Minerva JSON to activities, and joining activities across models (`joinServices.ts`). `chemicalLinks.ts`, `proteinLinks.ts` and `nearMisses.ts` work out links that are in no model. `noctuaSocket.ts` hears about changes made elsewhere. `ModelPicker.tsx` is the popup to find models in all of Noctua, with filters and `ModelPreview.tsx` (`GraphSearch.tsx` only looks in the open graph). `useSavedLists.ts` keeps lists of models in the browser
   - `editing/` — dialogs that change units and relations. A form edits a draft; `operations.ts` turns the differences into Minerva requests; `saveApiSlice.ts` saves one model and undoes a failed save with `reset`. `bulkPlan.ts` is the same change in many models
-  - `pathway/` — the JointJS canvas (`@joint/core` 4, laid out with `dagre`), its toolbar and side panel. Join options and layout live in the page address (`?match=`, `?join=`, `?layout=`), the rest of the view in `viewSlice.ts`
+  - `pathway/` — the graph, its toolbar and side panel. Join options, layout and viewer live in the page address (`?match=`, `?join=`, `?layout=`, `?view=`), the rest of the view in `viewSlice.ts`
   - `search/` — ontology term search (GOlr, read as JSONP)
   - `users/` — contributor and group types, and the list of groups
 - `tests/` — Vitest specs mirroring `src/`; `e2e/` — Playwright specs.
@@ -42,9 +42,14 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
 A box can hold several units of one model (`copies.ts`), so a box and a model don't name one unit: pass
 its `uid`, and count models with `getModelIds`.
 
-The page is navy, pale blue and gold, and gold is where models meet. The graph is drawn as a cell: units are proteins, models are colored beads on them, cell types have a membrane. Shapes
-come from `blobs.ts`, colors from `graph/colors.ts` (`getModelBead` for a model) and `index.css`. The graph lies behind
-the panels, so fit and center it in the free part (`frame` in `camCanvas.ts`).
+Three viewers draw the same graph behind one interface, `GraphCanvas`. `camCanvas.ts` (`@joint/core` 4, laid out with
+`dagre`) draws "Boxes", the default, with `plainShapes.ts`, and "Cell drawing" with `shapes.ts` and `blobs.ts`.
+`networkCanvas.ts` (Cytoscape, loaded when needed) draws "Network". What is drawn, such as a new kind of link, has to
+be added to both.
+
+The page is navy, pale blue and gold, and gold is where models meet. The curators want it plain and professional, like
+their prototype: rounded shapes only in "Cell drawing". A model has the same number and color everywhere. Colors come
+from `graph/colors.ts` and `index.css`. The graph lies behind the panels, so fit and center it in the free part (`frame`).
 
 A save changes one model, and every request needs an ID from `createPacketId()`, or the page reports its own change as someone else's.
 
