@@ -39,7 +39,7 @@ common, or both give none. The location SHALL only have to match when "Same loca
 
 ### Requirement: Drawing chemical links
 
-The system SHALL draw one node per chemical and place, with a dashed line from each circle that is made
+The system SHALL draw one node per chemical and place, with a dotted line from each circle that is made
 and to each circle that is used. The node SHALL say where the chemical is, as far as the models do: the location, or how
 many there are, and the cell type. When models of different species make the chemical, each species SHALL have a node
 of its own. Its look MUST differ from units, molecules and relations. When the molecules are drawn as one circle

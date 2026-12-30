@@ -1,5 +1,4 @@
 import { dia } from '@joint/core'
-import { Relations } from '@/@noctua.core/models/relations'
 import { ActivityType } from '@/features/gocam/models/cam'
 import type {
   JoinedActivity,
@@ -44,10 +43,11 @@ import { arrange, arrangeColumns, keepPositions } from './layout'
 import type { DrawnModel } from './modelBoxes'
 import { getGapIndex, getHome, getHomes, orderModels } from './modelBoxes'
 import { cellNamespace, MoleculeBox, UnitBox } from './plainShapes'
+import { getMoleculeUids, isDrawnReversed } from './relationStyles'
 import {
   CellBox,
   ChemicalNode,
-  DashedLink,
+  DottedLink,
   getCellFrame,
   getPlainFrame,
   MODEL_FRAME,
@@ -118,8 +118,7 @@ const createElement = (
 }
 
 const createLink = (edge: JoinedEdge, moleculeUids: Set<string>): NodeLink =>
-  // An input reads better flowing into the unit, though the model states it the other way around.
-  edge.id === Relations.HAS_INPUT && moleculeUids.has(edge.targetId)
+  isDrawnReversed(edge, moleculeUids)
     ? NodeLink.create(edge, 'input of', edge.targetId, edge.sourceId)
     : NodeLink.create(edge, edge.label, edge.sourceId, edge.targetId)
 
@@ -130,7 +129,7 @@ const createChemicalLines = ({ uid, made, used }: ChemicalLink) => {
   const unlocated = [...made, ...used].filter(({ molecule }) => lacksLocation(molecule))
   return [...new Set([...madeUids, ...usedUids])].map(boxUid => {
     const isMade = madeUids.has(boxUid)
-    return DashedLink.create({
+    return DottedLink.create({
       uid: `${uid} ${boxUid}`,
       sourceId: isMade ? boxUid : uid,
       targetId: isMade ? uid : boxUid,
@@ -143,7 +142,7 @@ const createChemicalLines = ({ uid, made, used }: ChemicalLink) => {
 }
 
 const createProteinLine = ({ uid, relation, boxUids: [sourceId, targetId] }: ProteinLink) =>
-  DashedLink.create({
+  DottedLink.create({
     uid,
     sourceId,
     targetId,
@@ -153,7 +152,7 @@ const createProteinLine = ({ uid, relation, boxUids: [sourceId, targetId] }: Pro
   })
 
 const createNearMissLine = ({ uid, boxUids: [sourceId, targetId], reasons }: NearMiss) =>
-  DashedLink.create({
+  DottedLink.create({
     uid,
     sourceId,
     targetId,
@@ -185,7 +184,7 @@ export class CamCanvas implements GraphCanvas {
   private edges = new Map<string, JoinedEdge>()
   private chemicalLinks: ChemicalLink[] = []
   /** The two boxes a line is between, or the link it stands for, by the ID of the line. */
-  private dashedLines = new Map<dia.Cell.ID, string[]>()
+  private dottedLines = new Map<dia.Cell.ID, string[]>()
   private selectedUids: string[] = []
   private view: GraphView = 'boxes'
   private layout: GraphLayout = 'flow'
@@ -261,9 +260,7 @@ export class CamCanvas implements GraphCanvas {
     this.boxes = new Map(activities.map(box => [box.uid, box]))
     this.edges = new Map(edges.map(edge => [edge.uid, edge]))
     this.chemicalLinks = chemicalLinks
-    const moleculeUids = new Set(
-      activities.filter(({ type }) => type === ActivityType.MOLECULE).map(({ uid }) => uid)
-    )
+    const moleculeUids = getMoleculeUids({ activities })
     const elements = activities.map(box => createElement(box, options))
     const chemicalNodes = chemicalLinks.map((link): LayoutNode => {
       const element = ChemicalNode.create(
@@ -276,7 +273,7 @@ export class CamCanvas implements GraphCanvas {
     })
     const chemicalLines = chemicalLinks.map(createChemicalLines)
     const nearMissLines = nearMisses.map(createNearMissLine)
-    this.dashedLines = new Map([
+    this.dottedLines = new Map([
       ...chemicalLinks.flatMap(({ uid }, index) =>
         chemicalLines[index].map(({ id }): [dia.Cell.ID, string[]] => [id, [uid]])
       ),
@@ -402,7 +399,7 @@ export class CamCanvas implements GraphCanvas {
       node.setSelected(selectedUids.includes(link.uid))
     }
     for (const line of this.graph.getLinks()) {
-      if (!(line instanceof DashedLink)) continue
+      if (!(line instanceof DottedLink)) continue
       const ends = [line.source().id, line.target().id].flatMap(
         id => this.boxes.get(String(id))?.activities ?? []
       )
@@ -687,7 +684,7 @@ export class CamCanvas implements GraphCanvas {
     })
     this.paper.on('link:pointerclick', ({ model }: dia.LinkView) => {
       const edge = this.edges.get(String(model.id))?.edges[0]
-      this.onSelect(edge ? [edge.uid] : (this.dashedLines.get(model.id) ?? []))
+      this.onSelect(edge ? [edge.uid] : (this.dottedLines.get(model.id) ?? []))
     })
     this.paper.on('blank:pointerclick', (event: dia.Event) => {
       if (!event.shiftKey) this.onSelect([])

@@ -5,14 +5,12 @@ import { getBlobPath } from './blobs'
 import type { EdgeColor } from './colors'
 import {
   CHEMICAL_LINK_COLOR,
-  getEdgeColor,
   getModelBead,
   getModelColor,
   INK_COLOR,
   MEMBRANE_COLOR,
   MOLECULE_COLOR,
   MUTED_COLOR,
-  NEGATIVE_COLOR,
   ORGANELLE_COLOR,
   PLAIN_GROUP_COLORS,
   SELECTED_COLOR,
@@ -20,6 +18,7 @@ import {
   UNIT_EDGE_COLOR,
 } from './colors'
 import type { DrawnModel } from './modelBoxes'
+import { getRelationStyle, LINE_ENDS } from './relationStyles'
 
 /** Tells 1, l and I apart, and 0 and O, which matters in names like OPN1LW. */
 export const FONT_NAME = 'Atkinson Hyperlegible Next'
@@ -613,7 +612,9 @@ export class CellBox extends dia.Element {
 
 const LINE_WIDTH = 2.25
 const SELECTED_LINE_WIDTH = 5
-const ARROW = 'M 14 -7 0 0 14 7 11 0 Z'
+const DASHES = '8 5'
+/** With round ends, these are dots. */
+const DOTS = '0.1 6'
 
 const getFrame = (width: number, height: number) => ({
   x: -width / 2,
@@ -651,14 +652,14 @@ const createLineLabel = (label: string, { line, text }: EdgeColor): dia.Link.Lab
   },
 })
 
-/** A relation, colored by its effect. */
+/** A relation, drawn as in the GO-CAM viewer. */
 export class NodeLink extends shapes.standard.Link {
   override defaults() {
     return { ...super.defaults, type: 'noctua.NodeLink' }
   }
 
   static create({ uid, id }: JoinedEdge, label: string, sourceId: string, targetId: string) {
-    const color = getEdgeColor(id)
+    const { color, isDashed, end } = getRelationStyle(id)
     const link = new NodeLink({
       id: uid,
       source: { id: sourceId },
@@ -680,17 +681,8 @@ export class NodeLink extends shapes.standard.Link {
     link.attr('line', {
       stroke: color.line,
       strokeWidth: LINE_WIDTH,
-      // An inhibition ends in a bar, as in pathway diagrams, so it doesn't take color to see it.
-      targetMarker:
-        color === NEGATIVE_COLOR
-          ? {
-              type: 'path',
-              stroke: color.line,
-              strokeWidth: 4,
-              strokeLinecap: 'round',
-              d: 'M 7 -9 7 9',
-            }
-          : { type: 'path', stroke: 'none', fill: color.line, d: ARROW },
+      strokeDasharray: isDashed ? DASHES : 'none',
+      targetMarker: { type: 'path', stroke: 'none', fill: color.line, d: LINE_ENDS[end] },
     })
     link.appendLabel(createLineLabel(label, color))
     return link
@@ -702,7 +694,7 @@ export class NodeLink extends shapes.standard.Link {
   }
 }
 
-interface DashedLinkOptions {
+interface DottedLinkOptions {
   uid: string
   sourceId: string
   targetId: string
@@ -713,13 +705,13 @@ interface DashedLinkOptions {
 }
 
 /** A line for something that is not a relation in a model: a chemical or protein link, or a near-miss. */
-export class DashedLink extends shapes.standard.Link {
+export class DottedLink extends shapes.standard.Link {
   override defaults() {
-    return { ...super.defaults, type: 'noctua.DashedLink' }
+    return { ...super.defaults, type: 'noctua.DottedLink' }
   }
 
-  static create({ uid, sourceId, targetId, color, label, ...arrows }: DashedLinkOptions) {
-    const link = new DashedLink({
+  static create({ uid, sourceId, targetId, color, label, ...arrows }: DottedLinkOptions) {
+    const link = new DottedLink({
       id: uid,
       source: { id: sourceId },
       target: { id: targetId },
@@ -729,12 +721,13 @@ export class DashedLink extends shapes.standard.Link {
       type: 'path',
       stroke: 'none',
       fill: isShown ? color.line : 'none',
-      d: ARROW,
+      d: LINE_ENDS.arrow,
     })
     link.attr('line', {
       stroke: color.line,
       strokeWidth: LINE_WIDTH,
-      strokeDasharray: '6 4',
+      strokeDasharray: DOTS,
+      strokeLinecap: 'round',
       sourceMarker: getMarker(arrows.hasSourceArrow),
       targetMarker: getMarker(arrows.hasTargetArrow),
     })
