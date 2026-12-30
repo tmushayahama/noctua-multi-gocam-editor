@@ -16,6 +16,7 @@ import { INSIDE_COLOR, PLAIN_CANVAS_COLOR } from '../graph/colors'
 import type { GraphCanvas } from '../graph/graphCanvas'
 import type { DrawnModel } from '../graph/modelBoxes'
 import { useGraphOptions } from '../hooks/useGraphOptions'
+import { useTrace } from '../hooks/useTrace'
 import {
   selectColorBy,
   selectHighlightedModelId,
@@ -64,6 +65,7 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
   const selectedUids = useAppSelector(selectSelectedUids)
   const colorBy = useAppSelector(selectColorBy)
   const highlightedModelId = useAppSelector(selectHighlightedModelId)
+  const { focus } = useTrace(graph)
   const showsTerms = useAppSelector(selectShowsTerms)
   const [canvas, setCanvas] = useState<GraphCanvas | null>(null)
   const [hidesHint, setHidesHint] = useState(false)
@@ -141,6 +143,7 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
       colorBy,
       highlightedModelId,
       modelIds,
+      focus,
     })
   })
 

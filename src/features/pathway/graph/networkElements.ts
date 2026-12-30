@@ -2,8 +2,8 @@ import { ActivityType } from '@/features/gocam/models/cam'
 import { getLinkedMolecules } from '@/features/gocam/services/chemicalLinks'
 import { getModelIds } from '@/features/gocam/services/copies'
 import { getBoxLabel } from '@/features/gocam/services/joinServices'
+import { getModelPairs } from '@/features/gocam/services/modelPairs'
 import { splitName } from '@/features/gocam/services/names'
-import { getLinkedUnits } from '@/features/gocam/services/proteinLinks'
 import type { DrawnGraph } from './camCanvas'
 import { CHEMICAL_LINK_COLOR, NEAR_MISS_COLOR, PROTEIN_LINK_COLOR, SHARED_COLOR } from './colors'
 import type { DrawnModel } from './modelBoxes'
@@ -61,34 +61,12 @@ const shorten = (text: string) =>
 /** A circle per model, and a line between two that share units or have a link. */
 export function getModelNetwork(graph: DrawnGraph, models: DrawnModel[]): NetworkElements {
   const unitCounts = new Map<string, number>()
-  const shared: { uid: string; modelIds: string[] }[] = [
-    ...graph.activities.map(({ uid, activities }) => ({ uid, modelIds: getModelIds(activities) })),
-    ...graph.chemicalLinks.map(link => ({
-      uid: link.uid,
-      modelIds: getModelIds(getLinkedMolecules(link)),
-    })),
-    ...graph.proteinLinks.map(link => ({
-      uid: link.uid,
-      modelIds: getModelIds(getLinkedUnits(link)),
-    })),
-  ]
   for (const { type, activities } of graph.activities) {
     if (type !== ActivityType.ACTIVITY) continue
     for (const id of getModelIds(activities)) unitCounts.set(id, (unitCounts.get(id) ?? 0) + 1)
   }
 
-  const uidsByPair = new Map<string, { ends: [string, string]; uids: string[] }>()
-  for (const { uid, modelIds } of shared) {
-    const sorted = modelIds.toSorted()
-    sorted.forEach((source, index) => {
-      for (const target of sorted.slice(index + 1)) {
-        const key = `${source} ${target}`
-        const pair = uidsByPair.get(key) ?? { ends: [source, target], uids: [] }
-        pair.uids.push(uid)
-        uidsByPair.set(key, pair)
-      }
-    })
-  }
+  const pairs = getModelPairs(graph)
   return {
     nodes: models.map(({ id, title, index }) => ({
       id,
@@ -98,18 +76,21 @@ export function getModelNetwork(graph: DrawnGraph, models: DrawnModel[]): Networ
       size: Math.min(90, 34 + 9 * Math.sqrt(unitCounts.get(id) ?? 0)),
       modelIds: [id],
     })),
-    edges: [...uidsByPair].map(([key, { ends, uids }]) => ({
-      id: key,
-      source: ends[0],
-      target: ends[1],
-      label: String(uids.length),
-      color: SHARED_COLOR,
-      width: Math.min(14, 1 + 1.5 * uids.length),
-      line: 'solid',
-      end: 'none',
-      selects: uids,
-      modelIds: ends,
-    })),
+    edges: [...pairs].map(([key, { modelIds, boxUids, linkUids }]) => {
+      const uids = [...boxUids, ...linkUids]
+      return {
+        id: key,
+        source: modelIds[0],
+        target: modelIds[1],
+        label: String(uids.length),
+        color: SHARED_COLOR,
+        width: Math.min(14, 1 + 1.5 * uids.length),
+        line: 'solid',
+        end: 'none',
+        selects: uids,
+        modelIds,
+      }
+    }),
   }
 }
 

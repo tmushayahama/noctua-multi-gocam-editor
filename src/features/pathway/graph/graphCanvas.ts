@@ -1,8 +1,8 @@
 import type { DrawnGraph, GraphLayout, GraphStyle } from './camCanvas'
 import type { DrawnModel } from './modelBoxes'
 
-/** The viewers of the graph. The names are part of shared links. */
-export type GraphView = 'boxes' | 'network' | 'cell'
+/** The viewers of the graph. The names are part of shared links. The table is no drawing. */
+export type GraphView = 'boxes' | 'network' | 'cell' | 'table'
 
 export interface DrawOptions {
   view: GraphView

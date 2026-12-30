@@ -20,6 +20,7 @@ import { Molecule, Protein } from './CellShapes'
 import ChecksPanel from './ChecksPanel'
 import ChemicalLinkDetails from './ChemicalLinkDetails'
 import ChemicalNearMissDetails from './ChemicalNearMissDetails'
+import { WaySection } from './FlowSection'
 import NearMissDetails from './NearMissDetails'
 import Overview from './Overview'
 import ProteinLinkDetails from './ProteinLinkDetails'
@@ -28,9 +29,11 @@ interface SidePanelProps {
   graph: DrawnGraph
   models: GraphModel[]
   onShow: (uids: string[]) => void
+  /** Bring boxes into view without selecting them. */
+  onLook: (uids: string[]) => void
 }
 
-const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
+const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow, onLook }) => {
   const dispatch = useAppDispatch()
   const { joinRule } = useGraphOptions()
   const tab = useAppSelector(selectTab)
@@ -70,11 +73,17 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
         ) : proteinLink && selected.length === 0 ? (
           <ProteinLinkDetails link={proteinLink} models={models} />
         ) : selected.length === 0 ? (
-          <Overview graph={graph} onShow={onShow} />
+          <Overview graph={graph} models={models} onShow={onShow} />
         ) : (
           <div className="flex flex-col gap-4">
             {selected.length === 1 ? (
-              <BoxDetails key={first.uid} box={first} models={models} />
+              <BoxDetails
+                key={first.uid}
+                box={first}
+                graph={graph}
+                models={models}
+                onLook={onLook}
+              />
             ) : nearMiss ? (
               <NearMissDetails
                 boxes={[first, second]}
@@ -118,6 +127,9 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow }) => {
                   ))}
                 </ul>
               </>
+            )}
+            {selected.length === 2 && (
+              <WaySection selected={selected} graph={graph} onLook={onLook} />
             )}
           </div>
         )}

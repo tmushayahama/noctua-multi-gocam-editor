@@ -1,6 +1,7 @@
 import type { PayloadAction } from '@reduxjs/toolkit'
 import { createSlice } from '@reduxjs/toolkit'
 import type { JoinExceptions } from '@/features/gocam/models/joinOptions'
+import type { Direction } from '@/features/gocam/services/traceServices'
 import type { ColorBy } from '../graph/camCanvas'
 
 export type SidePanelTab = 'details' | 'checks'
@@ -8,6 +9,8 @@ export type SidePanelTab = 'details' | 'checks'
 interface ViewState {
   /** Boxes, by a unit in them, or an arrow, chemical link or protein link. */
   selectedUids: string[]
+  /** What is followed from the selected box, or the way between two. The rest is faded. */
+  trace: Direction | 'path' | null
   colorBy: ColorBy
   highlightedModelId: string | null
   sharedOnly: boolean
@@ -26,6 +29,7 @@ interface ViewState {
 
 const initialState: ViewState = {
   selectedUids: [],
+  trace: null,
   colorBy: 'default',
   highlightedModelId: null,
   sharedOnly: false,
@@ -46,6 +50,10 @@ export const viewSlice = createSlice({
   reducers: {
     setSelection: (state, action: PayloadAction<string[]>) => {
       state.selectedUids = action.payload
+      if (action.payload.length === 0) state.trace = null
+    },
+    setTrace: (state, action: PayloadAction<ViewState['trace']>) => {
+      state.trace = action.payload
     },
     setColorBy: (state, action: PayloadAction<ColorBy>) => {
       state.colorBy = action.payload
@@ -104,6 +112,7 @@ export const viewSlice = createSlice({
   },
   selectors: {
     selectSelectedUids: state => state.selectedUids,
+    selectTrace: state => state.trace,
     selectColorBy: state => state.colorBy,
     selectHighlightedModelId: state => state.highlightedModelId,
     selectSharedOnly: state => state.sharedOnly,
@@ -120,6 +129,7 @@ export const viewSlice = createSlice({
 
 export const {
   setSelection,
+  setTrace,
   setColorBy,
   toggleHighlightedModel,
   setSharedOnly,
@@ -137,6 +147,7 @@ export const {
 } = viewSlice.actions
 export const {
   selectSelectedUids,
+  selectTrace,
   selectColorBy,
   selectHighlightedModelId,
   selectSharedOnly,

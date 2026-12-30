@@ -289,4 +289,7 @@ that is an input in the host model.
       option
 - [x] Relations with the colors, dashes and ends of the GO-CAM viewer, as in the Alliance pathway preview
 - [x] Lines that go around the boxes, and a graph that opens as a whole when its names can be read
+- [x] Follow the flow from a unit through relations and links across models, and the way between two units
+- [x] A table of all units and molecules, to sort, filter and download
+- [x] How much every two models have in common, at a glance
 - [ ] Lists that are kept in Noctua, so they are there on another computer. Noctua has no place for them yet

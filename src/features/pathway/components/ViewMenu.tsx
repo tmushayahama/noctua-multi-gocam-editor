@@ -1,6 +1,13 @@
 import type React from 'react'
 import { Button, Menu } from '@mantine/core'
-import { TbCheck, TbChartDots3, TbChevronDown, TbDna2, TbLayoutBoard } from 'react-icons/tb'
+import {
+  TbCheck,
+  TbChartDots3,
+  TbChevronDown,
+  TbDna2,
+  TbLayoutBoard,
+  TbTable,
+} from 'react-icons/tb'
 import type { GraphView } from '../graph/graphCanvas'
 import { useGraphOptions } from '../hooks/useGraphOptions'
 
@@ -14,6 +21,11 @@ const VIEWS = {
     label: 'Network',
     description: 'A map of how the models or units connect',
     Icon: TbChartDots3,
+  },
+  table: {
+    label: 'Table',
+    description: 'A row for each unit, to sort, filter and download',
+    Icon: TbTable,
   },
   cell: {
     label: 'Cell drawing',

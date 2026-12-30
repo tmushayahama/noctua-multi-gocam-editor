@@ -95,6 +95,20 @@ export interface GraphStyle {
   highlightedModelId: string | null
   /** In list order, which decides their colors. */
   modelIds: string[]
+  /** What keeps its full color. Null when that is everything. */
+  focus: Focus | null
+}
+
+interface WatchedBox {
+  uid: string
+  /** Of its middle, on the screen. */
+  position: dia.Point
+}
+
+/** Boxes, arrows and links that the curator follows, and their models. */
+export interface Focus {
+  uids: Set<string>
+  modelIds: string[]
 }
 
 const createElement = (
@@ -208,6 +222,7 @@ export class CamCanvas implements GraphCanvas {
   private isArranging = false
   private view: GraphView = 'boxes'
   private layout: GraphLayout = 'flow'
+  private showsTerms = false
   /** How everything is stacked: cell boxes, organelle boxes, arrows, then units and molecules. */
   private stacking = new Map<dia.Cell.ID, number | undefined>()
   private stopListening = new AbortController()
@@ -267,7 +282,7 @@ export class CamCanvas implements GraphCanvas {
     { activities, edges, chemicalLinks, proteinLinks, nearMisses }: DrawnGraph,
     options: DrawOptions
   ) {
-    const { view, layout, models } = options
+    const { view, layout, models, showsTerms } = options
     // What is still being arranged is not on the page, so there is nothing to update.
     const isUpdate = (options.isUpdate ?? false) && !this.isArranging
     const isFirst = this.boxes.size === 0
@@ -329,8 +344,13 @@ export class CamCanvas implements GraphCanvas {
     }
 
     const show = (routed?: RoutedLayout) => {
+      const isResized =
+        this.view === view && this.layout === layout && this.showsTerms !== showsTerms
+      // Looked up while the old drawing is still there.
+      const watched = isResized ? this.getWatchedBox() : null
       this.view = view
       this.layout = layout
+      this.showsTerms = showsTerms
       // Boxes in frames are read best with straight lines, as in the curators' prototype.
       this.paper.options.defaultConnector = { name: view === 'boxes' ? 'straight' : 'smooth' }
       this.boxes = new Map(activities.map(box => [box.uid, box]))
@@ -355,6 +375,7 @@ export class CamCanvas implements GraphCanvas {
       this.setRoutes(links, routed?.routes ?? (isKept ? this.routes : new Map()))
       nodes.forEach(embed)
       if (this.style) this.setStyle(this.style)
+      if (watched && this.boxes.has(watched.uid)) return this.keepInPlace(watched)
       if (!isUpdate || isFirst) return this.open(models)
       if (!isKept) {
         // The unit a box is named after can be the one that was deleted.
@@ -400,12 +421,14 @@ export class CamCanvas implements GraphCanvas {
   }
 
   setStyle(style: GraphStyle) {
-    const { selectedUids, colorBy, highlightedModelId, modelIds } = style
+    const { selectedUids, colorBy, highlightedModelId, modelIds, focus } = style
     this.style = style
     this.selectedUids = selectedUids
     const modelColors = new Map(modelIds.map((id, index) => [id, getModelColor(index)]))
-    const isFaded = (items: { modelId: string }[]) =>
-      highlightedModelId !== null && !items.some(({ modelId }) => modelId === highlightedModelId)
+    const isFaded = (items: { modelId: string }[], uids: string[]) =>
+      (highlightedModelId !== null &&
+        !items.some(({ modelId }) => modelId === highlightedModelId)) ||
+      (focus !== null && !uids.every(uid => focus.uids.has(uid)))
 
     for (const { uid, type, activities } of this.boxes.values()) {
       const element = this.graph.getCell(uid)
@@ -420,7 +443,7 @@ export class CamCanvas implements GraphCanvas {
             : PLAIN_MOLECULE_COLOR
         const isSelected = selectedUids.includes(uid)
         element.attr({
-          root: { opacity: isFaded(activities) ? FADED : 1 },
+          root: { opacity: isFaded(activities, [uid]) ? FADED : 1 },
           body: {
             fill:
               colorBy === 'model'
@@ -459,31 +482,32 @@ export class CamCanvas implements GraphCanvas {
         vectorEffect: isSelected ? 'non-scaling-stroke' : 'none',
       }
       element.attr({
-        root: { opacity: isFaded(activities) ? FADED : 1 },
+        root: { opacity: isFaded(activities, [uid]) ? FADED : 1 },
         body: paint,
         ...(isUnit && { farBody: paint }),
       })
     }
     for (const modelId of modelIds) {
       const box = this.graph.getCell(CellBox.getModelBoxId(modelId))
-      box?.attr('root/opacity', isFaded([{ modelId }]) ? FADED : 1)
+      const isLeftOut = focus !== null && !focus.modelIds.includes(modelId)
+      box?.attr('root/opacity', isLeftOut || isFaded([{ modelId }], []) ? FADED : 1)
     }
     for (const { uid, edges } of this.edges.values()) {
       const link = this.graph.getCell(uid) as NodeLink
-      link.attr('root/opacity', isFaded(edges) ? FADED : 1)
+      link.attr('root/opacity', isFaded(edges, [uid]) ? FADED : 1)
       link.setSelected(selectedUids.includes(uid))
     }
     for (const link of this.chemicalLinks) {
       const node = this.graph.getCell(link.uid) as ChemicalNode
-      node.attr('root/opacity', isFaded(getLinkedMolecules(link)) ? FADED : 1)
+      node.attr('root/opacity', isFaded(getLinkedMolecules(link), [link.uid]) ? FADED : 1)
       node.setSelected(selectedUids.includes(link.uid))
     }
     for (const line of this.graph.getLinks()) {
       if (!(line instanceof DottedLink)) continue
-      const ends = [line.source().id, line.target().id].flatMap(
-        id => this.boxes.get(String(id))?.activities ?? []
-      )
-      line.attr('root/opacity', isFaded(ends) ? FADED : 1)
+      const ends = [line.source().id, line.target().id].map(String)
+      const units = ends.flatMap(id => this.boxes.get(id)?.activities ?? [])
+      const uids = [...ends, ...(this.dottedLines.get(line.id) ?? [])]
+      line.attr('root/opacity', isFaded(units, uids) ? FADED : 1)
       line.setSelected(selectedUids.includes(String(line.id)))
     }
   }
@@ -578,7 +602,10 @@ export class CamCanvas implements GraphCanvas {
   private open(models: DrawnModel[]) {
     this.fit()
     if (this.layout !== 'models' || models.length === 0) return
-    if (this.paper.scale().sx >= OPEN_SCALE[this.view === 'cell' ? 'cell' : 'boxes']) return
+    const scale = this.showsTerms
+      ? READABLE_SCALE
+      : OPEN_SCALE[this.view === 'cell' ? 'cell' : 'boxes']
+    if (this.paper.scale().sx >= scale) return
     const shared = [...this.boxes.values()].filter(box => !getHome(box))
     const getShared = (modelId: string) =>
       shared.filter(({ activities }) => activities.some(unit => unit.modelId === modelId))
@@ -616,6 +643,34 @@ export class CamCanvas implements GraphCanvas {
       right: outer.right - inner.right + 20,
       bottom: outer.bottom - inner.bottom + 20,
     }
+  }
+
+  /** The box the curator looks at: a selected one in view, or else the one nearest to the middle. */
+  private getWatchedBox(): WatchedBox | null {
+    const visible = this.getVisibleArea()
+    const boxes = [...this.boxes.keys()].map(uid => ({
+      uid,
+      area: this.graph.getCell(uid).getBBox(),
+    }))
+    const selected = boxes.filter(
+      ({ uid, area }) => this.selectedUids.includes(uid) && area.intersect(visible)
+    )
+    const middle = visible.center()
+    const distance = ({ area }: (typeof boxes)[number]) => area.center().squaredDistance(middle)
+    const [nearest] = (selected.length > 0 ? selected : boxes).toSorted(
+      (a, b) => distance(a) - distance(b)
+    )
+    return (
+      nearest && { uid: nearest.uid, position: this.paper.localToPaperPoint(nearest.area.center()) }
+    )
+  }
+
+  /** A box stays where it was on the screen, large enough to read its terms. */
+  private keepInPlace({ uid, position }: WatchedBox) {
+    const scale = Math.max(this.paper.scale().sx, this.showsTerms ? READABLE_SCALE : 0)
+    this.paper.scale(scale)
+    const center = this.paper.localToPaperPoint(this.graph.getCell(uid).getBBox().center())
+    this.pan(position.x - center.x, position.y - center.y)
   }
 
   private getVisibleArea() {

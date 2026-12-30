@@ -25,12 +25,14 @@ import {
   UNIT_FIELDS,
 } from '@/features/gocam/services/unitFields'
 import { getCrowdImage } from '../graph/blobs'
+import type { DrawnGraph } from '../graph/camCanvas'
 import { INSIDE_COLOR } from '../graph/colors'
 import { useGraphOptions } from '../hooks/useGraphOptions'
 import { splitBox } from '../slices/viewSlice'
 import { Molecule, Protein } from './CellShapes'
 import { Badge, DetailRow, Disclosure } from './DetailParts'
 import EvidenceList from './EvidenceList'
+import { FlowSection } from './FlowSection'
 
 const INSIDE = getCrowdImage(INSIDE_COLOR.crowd)
 
@@ -62,11 +64,14 @@ const groupByTerm = (box: JoinedActivity, field: UnitField): TermGroup[] => {
 
 interface BoxDetailsProps {
   box: JoinedActivity
+  graph: DrawnGraph
   models: GraphModel[]
+  /** Bring boxes into view without selecting them. */
+  onLook: (uids: string[]) => void
 }
 
 /** The models behind a box, and what each of them says. */
-const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
+const BoxDetails: React.FC<BoxDetailsProps> = ({ box, graph, models, onLook }) => {
   const dispatch = useAppDispatch()
   const { view } = useGraphOptions()
   const baristaToken = useAppSelector(selectBaristaToken)
@@ -114,6 +119,7 @@ const BoxDetails: React.FC<BoxDetailsProps> = ({ box, models }) => {
         </div>
       </header>
       <SelectionActions boxes={[box]} />
+      <FlowSection box={box} graph={graph} onLook={onLook} />
       <div>
         {(Object.keys(UNIT_FIELDS) as UnitField[]).map(field => {
           // The chemical of a molecule is its name, which is the heading.

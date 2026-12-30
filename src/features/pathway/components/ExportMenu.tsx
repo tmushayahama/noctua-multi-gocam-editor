@@ -57,15 +57,17 @@ const ExportMenu: React.FC<ExportMenuProps> = ({ graph, models, canvasRef }) => 
         </Button>
       </Menu.Target>
       <Menu.Dropdown>
-        <Menu.Item onClick={() => exportPicture(canvas => canvas.toPng(), 'gocam-models.png')}>
-          Picture (PNG)
-        </Menu.Item>
-        {view !== 'network' && (
+        {view !== 'table' && (
+          <Menu.Item onClick={() => exportPicture(canvas => canvas.toPng(), 'gocam-models.png')}>
+            Picture (PNG)
+          </Menu.Item>
+        )}
+        {view !== 'network' && view !== 'table' && (
           <Menu.Item onClick={() => exportPicture(canvas => canvas.toSvg?.(), 'gocam-models.svg')}>
             Picture (SVG)
           </Menu.Item>
         )}
-        <Menu.Divider />
+        {view !== 'table' && <Menu.Divider />}
         <Menu.Item
           disabled={countShared(graph) === 0}
           onClick={() =>
