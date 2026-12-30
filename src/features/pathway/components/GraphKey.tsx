@@ -4,17 +4,16 @@ import { useState } from 'react'
 import { SegmentedControl, Switch } from '@mantine/core'
 import { TbChevronDown } from 'react-icons/tb'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
-import type { ColorBy } from '../graph/camCanvas'
+import type { ColorBy, DrawnGraph } from '../graph/camCanvas'
+import type { LineEnd } from '../graph/relationStyles'
+import { getUsedStyles, LINE_ENDS } from '../graph/relationStyles'
 import { useGraphOptions } from '../hooks/useGraphOptions'
 import { Molecule, Protein } from './CellShapes'
 import {
   CHEMICAL_LINK_COLOR,
   getModelBead,
   NEAR_MISS_COLOR,
-  NEGATIVE_COLOR,
-  NEUTRAL_COLOR,
   NO_CELL_COLOR,
-  POSITIVE_COLOR,
   PROTEIN_LINK_COLOR,
   SHARED_COLOR,
   SINGLE_COLOR,
@@ -39,15 +38,22 @@ const HIGH_PAGE = 930
 
 interface LineSampleProps {
   color: string
-  end?: 'arrow' | 'bar'
-  isDashed?: boolean
+  end?: LineEnd
+  line?: 'solid' | 'dashed' | 'dotted'
 }
 
-const LineSample: React.FC<LineSampleProps> = ({ color, end, isDashed }) => (
-  <svg width="26" height="12" className="shrink-0" aria-hidden="true">
-    <path d="M1 6H24" stroke={color} strokeWidth="2" strokeDasharray={isDashed ? '5 3' : 'none'} />
-    {end === 'arrow' && <path d="M25 6 17 1.5 19 6 17 10.5Z" fill={color} />}
-    {end === 'bar' && <path d="M24 1V11" stroke={color} strokeWidth="3" />}
+const DASHES = { solid: 'none', dashed: '5 3', dotted: '0.1 4.5' }
+
+const LineSample: React.FC<LineSampleProps> = ({ color, end, line = 'solid' }) => (
+  <svg width="32" height="12" className="shrink-0" aria-hidden="true">
+    <path
+      d="M2 6H29"
+      stroke={color}
+      strokeWidth="2.25"
+      strokeDasharray={DASHES[line]}
+      strokeLinecap={line === 'dotted' ? 'round' : 'butt'}
+    />
+    {end && <path d={LINE_ENDS[end]} transform="translate(31 6) scale(-0.68 0.68)" fill={color} />}
   </svg>
 )
 
@@ -60,7 +66,7 @@ const Circle: React.FC<{ color: string }> = ({ color }) => (
 )
 
 const Beads: React.FC<{ count: number }> = ({ count }) => (
-  <span className="flex w-6.5 shrink-0 justify-center gap-0.5" aria-hidden="true">
+  <span className="flex w-8 shrink-0 justify-center gap-0.5" aria-hidden="true">
     {Array.from({ length: count }, (_, index) => (
       <span
         key={index}
@@ -103,8 +109,12 @@ const Toggle: React.FC<ToggleProps> = ({ label, title, sample, isOn, onChange })
   />
 )
 
+interface GraphKeyProps {
+  graph: DrawnGraph
+}
+
 /** What the colors and lines mean, and which of them are drawn. */
-const GraphKey: React.FC = () => {
+const GraphKey: React.FC<GraphKeyProps> = ({ graph }) => {
   const dispatch = useAppDispatch()
   const { view, layout } = useGraphOptions()
   const isModelNetwork = view === 'network' && layout === 'models'
@@ -115,13 +125,17 @@ const GraphKey: React.FC = () => {
   const showsChemicalLinks = useAppSelector(selectShowsChemicalLinks)
   const showsProteinLinks = useAppSelector(selectShowsProteinLinks)
   const showsNearMisses = useAppSelector(selectShowsNearMisses)
+  const relationStyles = getUsedStyles(graph.edges.map(({ id }) => id))
   const [isOpen, setIsOpen] = useState(() => window.innerHeight >= HIGH_PAGE)
 
   return (
-    <section aria-label="Key" className="shrink-0 rounded-[26px] bg-white text-[13px] shadow-panel">
+    <section
+      aria-label="Key"
+      className="flex min-h-14 flex-col rounded-[26px] bg-white text-[13px] shadow-panel"
+    >
       <button
         type="button"
-        className="flex w-full items-center justify-between px-5 py-3.5 font-display text-xl font-bold"
+        className="flex w-full shrink-0 items-center justify-between px-5 py-3.5 font-display text-xl font-bold"
         aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
       >
@@ -129,15 +143,15 @@ const GraphKey: React.FC = () => {
         <TbChevronDown className={`transition-transform ${isOpen ? '' : 'rotate-180'}`} />
       </button>
       {isOpen && (
-        <div className="flex flex-col gap-3 px-5 pb-5">
+        <div className="flex min-h-0 flex-col gap-2.5 overflow-y-auto px-5 pb-4">
           {!isModelNetwork && (
-            <>
-              <p className="-mb-1 text-ink-soft">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <p className="text-ink-soft">
                 {view === 'network' ? 'Color circles by' : 'Color boxes by'}
               </p>
               <SegmentedControl
                 size="xs"
-                fullWidth
+                className="flex-1"
                 aria-label="Color boxes by"
                 value={!isCell && colorBy === 'shared' ? 'default' : colorBy}
                 onChange={value => dispatch(setColorBy(value as ColorBy))}
@@ -154,9 +168,15 @@ const GraphKey: React.FC = () => {
                       ]
                 }
               />
-            </>
+            </div>
           )}
-          <ul className="grid grid-cols-2 gap-x-3 gap-y-2">
+          <ul
+            className={
+              isCell || isModelNetwork
+                ? 'grid grid-cols-2 gap-x-3 gap-y-2'
+                : 'flex flex-wrap justify-between gap-x-2 gap-y-1'
+            }
+          >
             {isModelNetwork && (
               <>
                 <Item sample={<Circle color={getModelBead(0)} />}>A model</Item>
@@ -194,35 +214,42 @@ const GraphKey: React.FC = () => {
                     </Item>
                   )
                 )}
-                <Item sample={<LineSample color={POSITIVE_COLOR.line} end="arrow" />}>
-                  Activates
-                </Item>
-                <Item sample={<LineSample color={NEGATIVE_COLOR.line} end="bar" />}>Inhibits</Item>
-                <Item sample={<LineSample color={NEUTRAL_COLOR.line} end="arrow" />}>
-                  Other relation
-                </Item>
               </>
             )}
           </ul>
-          <div className="flex flex-col gap-2 border-t border-line pt-2.5">
+          {!isModelNetwork && relationStyles.length > 0 && (
+            <ul aria-label="Relations" className="flex flex-col gap-0.5 border-t border-line pt-2">
+              {relationStyles.map(({ label, color, isDashed, end }) => (
+                <Item
+                  key={label}
+                  sample={
+                    <LineSample color={color.line} line={isDashed ? 'dashed' : 'solid'} end={end} />
+                  }
+                >
+                  {label}
+                </Item>
+              ))}
+            </ul>
+          )}
+          <div className="flex flex-col gap-1.5 border-t border-line pt-2.5">
             <Toggle
               label="Chemical links"
               title="Made in one model and used in another"
-              sample={<LineSample color={CHEMICAL_LINK_COLOR.line} isDashed end="arrow" />}
+              sample={<LineSample color={CHEMICAL_LINK_COLOR.line} line="dotted" end="arrow" />}
               isOn={showsChemicalLinks}
               onChange={isOn => dispatch(setShowsChemicalLinks(isOn))}
             />
             <Toggle
               label="Protein links"
               title="Active in one model, and an input or part of a complex in another"
-              sample={<LineSample color={PROTEIN_LINK_COLOR.line} isDashed end="arrow" />}
+              sample={<LineSample color={PROTEIN_LINK_COLOR.line} line="dotted" end="arrow" />}
               isOn={showsProteinLinks}
               onChange={isOn => dispatch(setShowsProteinLinks(isOn))}
             />
             <Toggle
               label="Near-misses"
               title="Boxes with the same enabler and function that the join options keep apart"
-              sample={<LineSample color={NEAR_MISS_COLOR.line} isDashed />}
+              sample={<LineSample color={NEAR_MISS_COLOR.line} line="dotted" />}
               isOn={showsNearMisses}
               onChange={isOn => dispatch(setShowsNearMisses(isOn))}
             />
@@ -237,7 +264,7 @@ const GraphKey: React.FC = () => {
               <Toggle
                 label="All terms"
                 title="Also shows process, location and the other terms in the boxes"
-                sample={<span className="w-6.5" />}
+                sample={<span className="w-8" />}
                 isOn={showsTerms}
                 onChange={isOn => dispatch(setShowsTerms(isOn))}
               />

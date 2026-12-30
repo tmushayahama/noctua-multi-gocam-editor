@@ -9,7 +9,7 @@ import {
   ChemicalNode,
   countLines,
   createRows,
-  DashedLink,
+  DottedLink,
   farLabel,
   FONT_FAMILY,
   measure,
@@ -230,6 +230,6 @@ export const cellNamespace = {
     ChemicalNode,
     CellBox,
     NodeLink,
-    DashedLink,
+    DottedLink,
   },
 }

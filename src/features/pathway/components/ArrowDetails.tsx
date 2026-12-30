@@ -5,7 +5,7 @@ import type { GraphModel } from '@/features/gocam/models/cam'
 import { getCopyDifference, getCopyName, getModelIds } from '@/features/gocam/services/copies'
 import type { JoinedEdge, JoinedGraph } from '@/features/gocam/services/joinServices'
 import { findBoxes, getBoxLabel } from '@/features/gocam/services/joinServices'
-import { getEdgeColor } from '../graph/colors'
+import { getRelationStyle } from '../graph/relationStyles'
 import EvidenceList from './EvidenceList'
 
 interface ArrowDetailsProps {
@@ -33,7 +33,7 @@ const ArrowDetails: React.FC<ArrowDetailsProps> = ({ arrow, graph, models }) => 
       <header className="flex flex-col gap-2">
         <h3
           className="border-l-4 pl-3 font-display text-xl leading-tight font-bold break-words"
-          style={{ borderColor: getEdgeColor(arrow.id).line }}
+          style={{ borderColor: getRelationStyle(arrow.id).color.line }}
         >
           {label}
         </h3>

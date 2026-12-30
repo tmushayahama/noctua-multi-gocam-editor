@@ -5,14 +5,9 @@ import { getBoxLabel } from '@/features/gocam/services/joinServices'
 import { splitName } from '@/features/gocam/services/names'
 import { getLinkedUnits } from '@/features/gocam/services/proteinLinks'
 import type { DrawnGraph } from './camCanvas'
-import {
-  CHEMICAL_LINK_COLOR,
-  getEdgeColor,
-  NEAR_MISS_COLOR,
-  PROTEIN_LINK_COLOR,
-  SHARED_COLOR,
-} from './colors'
+import { CHEMICAL_LINK_COLOR, NEAR_MISS_COLOR, PROTEIN_LINK_COLOR, SHARED_COLOR } from './colors'
 import type { DrawnModel } from './modelBoxes'
+import { getMoleculeUids, getRelationStyle, isDrawnReversed } from './relationStyles'
 
 export interface NetworkNode {
   id: string
@@ -32,12 +27,21 @@ export interface NetworkEdge {
   label: string
   color: string
   width: number
-  isDashed: boolean
-  hasArrow: boolean
+  line: 'solid' | 'dashed' | 'dotted'
+  /** The name Cytoscape has for it. */
+  end: 'none' | 'triangle' | 'tee' | 'circle' | 'circle-triangle' | 'square'
   /** What a click selects. */
   selects: string[]
   modelIds: string[]
 }
+
+const ENDS = {
+  arrow: 'triangle',
+  bar: 'tee',
+  circle: 'circle',
+  'circle-arrow': 'circle-triangle',
+  square: 'square',
+} as const
 
 export interface NetworkElements {
   nodes: NetworkNode[]
@@ -101,8 +105,8 @@ export function getModelNetwork(graph: DrawnGraph, models: DrawnModel[]): Networ
       label: String(uids.length),
       color: SHARED_COLOR,
       width: Math.min(14, 1 + 1.5 * uids.length),
-      isDashed: false,
-      hasArrow: false,
+      line: 'solid',
+      end: 'none',
       selects: uids,
       modelIds: ends,
     })),
@@ -123,8 +127,9 @@ export function getUnitNetwork(graph: DrawnGraph): NetworkElements {
       modelIds,
     }
   })
+  const moleculeUids = getMoleculeUids(graph)
   const modelIdsOfBox = new Map(nodes.map(({ id, modelIds }) => [id, modelIds]))
-  const createDashed = (
+  const createDotted = (
     [source, target]: string[],
     id: string,
     color: string,
@@ -137,8 +142,8 @@ export function getUnitNetwork(graph: DrawnGraph): NetworkElements {
     label: '',
     color,
     width: 2,
-    isDashed: true,
-    hasArrow,
+    line: 'dotted',
+    end: hasArrow ? 'triangle' : 'none',
     selects,
     modelIds: [source, target].flatMap(uid => modelIdsOfBox.get(uid) ?? []),
   })
@@ -156,21 +161,25 @@ export function getUnitNetwork(graph: DrawnGraph): NetworkElements {
       })),
     ],
     edges: [
-      ...graph.edges.map((edge): NetworkEdge => ({
-        id: edge.uid,
-        source: edge.sourceId,
-        target: edge.targetId,
-        label: '',
-        color: getEdgeColor(edge.id).line,
-        width: 2,
-        isDashed: false,
-        hasArrow: true,
-        selects: [edge.edges[0].uid],
-        modelIds: getModelIds(edge.edges),
-      })),
+      ...graph.edges.map((edge): NetworkEdge => {
+        const { color, isDashed, end } = getRelationStyle(edge.id)
+        const isReversed = isDrawnReversed(edge, moleculeUids)
+        return {
+          id: edge.uid,
+          source: isReversed ? edge.targetId : edge.sourceId,
+          target: isReversed ? edge.sourceId : edge.targetId,
+          label: '',
+          color: color.line,
+          width: 2,
+          line: isDashed ? 'dashed' : 'solid',
+          end: ENDS[end],
+          selects: [edge.edges[0].uid],
+          modelIds: getModelIds(edge.edges),
+        }
+      }),
       ...graph.chemicalLinks.flatMap(({ uid, made, used }) => [
         ...[...new Set(made.map(({ boxUid }) => boxUid))].map(boxUid =>
-          createDashed(
+          createDotted(
             [boxUid, uid],
             `made ${uid} ${boxUid}`,
             CHEMICAL_LINK_COLOR.line,
@@ -179,7 +188,7 @@ export function getUnitNetwork(graph: DrawnGraph): NetworkElements {
           )
         ),
         ...[...new Set(used.map(({ boxUid }) => boxUid))].map(boxUid =>
-          createDashed(
+          createDotted(
             [uid, boxUid],
             `used ${uid} ${boxUid}`,
             CHEMICAL_LINK_COLOR.line,
@@ -189,10 +198,10 @@ export function getUnitNetwork(graph: DrawnGraph): NetworkElements {
         ),
       ]),
       ...graph.proteinLinks.map(({ uid, boxUids }) =>
-        createDashed(boxUids, uid, PROTEIN_LINK_COLOR.line, [uid], true)
+        createDotted(boxUids, uid, PROTEIN_LINK_COLOR.line, [uid], true)
       ),
       ...graph.nearMisses.map(({ uid, boxUids }) =>
-        createDashed(boxUids, uid, NEAR_MISS_COLOR.line, boxUids, false)
+        createDotted(boxUids, uid, NEAR_MISS_COLOR.line, boxUids, false)
       ),
     ],
   }

@@ -13,9 +13,9 @@ import {
   getModelBead,
   INK_COLOR,
   PLAIN_CANVAS_COLOR,
-  PLAIN_MOLECULE_COLOR,
   SELECTED_COLOR,
   SHARED_COLOR,
+  MOLECULE_DOT_COLOR,
 } from './colors'
 import type { DrawOptions, GraphCanvas } from './graphCanvas'
 import type { NetworkElements } from './networkElements'
@@ -39,7 +39,7 @@ const STYLE: StylesheetJson = [
     style: {
       width: 'data(size)',
       height: 'data(size)',
-      'background-color': PLAIN_MOLECULE_COLOR.fill,
+      'background-color': MOLECULE_DOT_COLOR,
       'border-color': 'white',
       'border-width': 2,
       label: 'data(label)',
@@ -78,7 +78,9 @@ const STYLE: StylesheetJson = [
     style: {
       width: 'data(width)',
       'line-color': 'data(color)',
+      'line-style': 'data(line)' as 'solid',
       'target-arrow-color': 'data(color)',
+      'target-arrow-shape': 'data(end)' as 'triangle',
       'curve-style': 'bezier',
       label: 'data(label)',
       color: INK_COLOR,
@@ -93,8 +95,6 @@ const STYLE: StylesheetJson = [
     },
   },
   { selector: '.between-models', style: { opacity: 0.75, 'min-zoomed-font-size': 9 } },
-  { selector: 'edge[?isDashed]', style: { 'line-style': 'dashed' } },
-  { selector: 'edge[?hasArrow]', style: { 'target-arrow-shape': 'triangle' } },
   { selector: '.faded', style: { opacity: 0.15 } },
   { selector: 'node.selected', style: { 'border-color': SELECTED_COLOR, 'border-width': 5 } },
   {
@@ -222,7 +222,7 @@ export class NetworkCanvas implements GraphCanvas {
             isShared && !isPie
               ? SHARED_COLOR
               : kind === 'molecule' && colorBy !== 'model'
-                ? '#a9d5b5'
+                ? MOLECULE_DOT_COLOR
                 : colors[0],
           // Cytoscape draws at most 16 parts.
           ...Object.fromEntries(

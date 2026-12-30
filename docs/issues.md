@@ -287,4 +287,5 @@ that is an input in the host model.
 - [x] Lists of models under a name, kept in the browser, and downloaded or opened as a file
 - [x] Plain boxes like in the curators' prototype as the default, a network of models or units, and the cell drawing as an
       option
+- [x] Relations with the colors, dashes and ends of the GO-CAM viewer, as in the Alliance pathway preview
 - [ ] Lists that are kept in Noctua, so they are there on another computer. Noctua has no place for them yet

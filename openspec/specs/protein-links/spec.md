@@ -35,7 +35,7 @@ have a species in common, or both give none.
 
 ### Requirement: Drawing protein links
 
-The system SHALL draw a protein link as a dashed arrow. It SHALL be labeled "has input" from the unit that has the protein
+The system SHALL draw a protein link as a dotted arrow. It SHALL be labeled "has input" from the unit that has the protein
 as input to the box where the protein is active, and "part of complex" from the protein to the complex. Its color MUST
 differ from relations, chemical links and near-misses.
 

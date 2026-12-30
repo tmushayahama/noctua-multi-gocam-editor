@@ -40,7 +40,7 @@ const MultiGocamEditor: React.FC = () => {
     <div className="relative flex h-full gap-4 p-4" data-testid="multi-gocam-editor">
       <div className="relative z-10 flex w-66 shrink-0 flex-col gap-4 min-[1400px]:w-76">
         <ModelsPanel unlinkedModelIds={unlinkedModelIds} />
-        {openModels.length > 0 && <GraphKey />}
+        {openModels.length > 0 && <GraphKey graph={drawnGraph} />}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <GraphToolbar

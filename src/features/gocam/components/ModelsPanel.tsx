@@ -31,7 +31,7 @@ const ModelsPanel: React.FC<ModelsPanelProps> = ({ unlinkedModelIds }) => {
   }
 
   return (
-    <aside className="flex min-h-0 flex-1 flex-col rounded-[26px] bg-white shadow-panel">
+    <aside className="flex min-h-90 flex-1 flex-col rounded-[26px] bg-white shadow-panel">
       <div className="flex items-center gap-2 px-5 pt-4 pb-3">
         <h2 className="text-xl font-bold">Open models</h2>
         <span className="rounded-full bg-primary-500 px-2.5 py-0.5 text-xs font-bold text-white tabular-nums">

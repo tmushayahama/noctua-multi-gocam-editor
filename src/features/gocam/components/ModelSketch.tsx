@@ -2,12 +2,18 @@ import type React from 'react'
 import { useId, useMemo } from 'react'
 import * as dagre from 'dagre'
 import {
-  getEdgeColor,
   INK_COLOR,
   PLAIN_MOLECULE_COLOR,
   PLAIN_SHARED_COLOR,
   PLAIN_UNIT_COLOR,
 } from '@/features/pathway/graph/colors'
+import {
+  getMoleculeUids,
+  getRelationStyle,
+  getUsedStyles,
+  isDrawnReversed,
+  LINE_ENDS,
+} from '@/features/pathway/graph/relationStyles'
 import { ActivityType } from '../models/cam'
 import type { JoinedGraph } from '../services/joinServices'
 import { getBoxLabel } from '../services/joinServices'
@@ -21,23 +27,31 @@ const shorten = (text: string) =>
   text.length > MAX_LETTERS ? `${text.slice(0, MAX_LETTERS - 1)}…` : text
 
 /** Where everything goes, from top to bottom along the arrows. */
-const arrange = ({ activities, edges }: JoinedGraph) => {
+const arrange = (graph: JoinedGraph) => {
+  const { activities } = graph
+  const moleculeUids = getMoleculeUids(graph)
+  const edges = graph.edges.map(edge => ({
+    ...edge,
+    ends: isDrawnReversed(edge, moleculeUids)
+      ? ([edge.targetId, edge.sourceId] as const)
+      : ([edge.sourceId, edge.targetId] as const),
+  }))
   const layout = new dagre.graphlib.Graph({ multigraph: true })
   layout.setGraph({ rankdir: 'TB', ranksep: 34, nodesep: 16, marginx: 6, marginy: 6 })
   layout.setDefaultEdgeLabel(() => ({}))
   for (const { uid, type } of activities) {
     layout.setNode(uid, { ...(type === ActivityType.ACTIVITY ? UNIT : MOLECULE) })
   }
-  for (const { uid, sourceId, targetId } of edges) layout.setEdge(sourceId, targetId, {}, uid)
+  for (const { uid, ends } of edges) layout.setEdge(ends[0], ends[1], {}, uid)
   dagre.layout(layout)
   return {
     width: layout.graph().width ?? 0,
     height: layout.graph().height ?? 0,
     boxes: activities.map(box => ({ box, ...layout.node(box.uid) })),
-    lines: edges.map(({ uid, id, sourceId, targetId }) => ({
+    lines: edges.map(({ uid, id, ends }) => ({
       uid,
-      color: getEdgeColor(id).line,
-      points: layout.edge({ v: sourceId, w: targetId, name: uid }).points,
+      style: getRelationStyle(id),
+      points: layout.edge({ v: ends[0], w: ends[1], name: uid }).points,
     })),
   }
 }
@@ -53,7 +67,7 @@ interface ModelSketchProps {
 const ModelSketch: React.FC<ModelSketchProps> = ({ graph, sharedUids, className = '' }) => {
   const id = useId()
   const { width, height, boxes, lines } = useMemo(() => arrange(graph), [graph])
-  const colors = [...new Set(lines.map(({ color }) => color))]
+  const styles = getUsedStyles(graph.edges.map(({ id }) => id))
 
   return (
     <svg
@@ -65,29 +79,31 @@ const ModelSketch: React.FC<ModelSketchProps> = ({ graph, sharedUids, className 
       aria-label="Drawing of the model"
     >
       <defs>
-        {colors.map((color, index) => (
+        {styles.map(({ label, color, end }, index) => (
           <marker
-            key={color}
+            key={label}
             id={`${id}-${index}`}
-            viewBox="0 0 8 8"
-            refX="7"
-            refY="4"
-            markerWidth="5"
-            markerHeight="5"
+            viewBox="-24 -10 24 20"
+            refX="0"
+            refY="0"
+            markerWidth="13"
+            markerHeight="11"
+            markerUnits="userSpaceOnUse"
             orient="auto"
           >
-            <path d="M0 0 8 4 0 8Z" fill={color} />
+            <path d={LINE_ENDS[end]} transform="scale(-1 1)" fill={color.line} />
           </marker>
         ))}
       </defs>
-      {lines.map(({ uid, color, points }) => (
+      {lines.map(({ uid, style, points }) => (
         <polyline
           key={uid}
           points={points.map(({ x, y }) => `${x},${y}`).join(' ')}
           fill="none"
-          stroke={color}
+          stroke={style.color.line}
           strokeWidth="1.75"
-          markerEnd={`url(#${id}-${colors.indexOf(color)})`}
+          strokeDasharray={style.isDashed ? '6 4' : undefined}
+          markerEnd={`url(#${id}-${styles.indexOf(style)})`}
         />
       ))}
       {boxes.map(({ box, x, y, width, height }) => {
