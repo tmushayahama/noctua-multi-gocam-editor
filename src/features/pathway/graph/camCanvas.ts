@@ -1,4 +1,4 @@
-import { dia } from '@joint/core'
+import { connectors, dia } from '@joint/core'
 import { ActivityType } from '@/features/gocam/models/cam'
 import type {
   JoinedActivity,
@@ -44,17 +44,6 @@ import type { DrawnModel } from './modelBoxes'
 import { getGapIndex, getHome, getHomes, orderModels } from './modelBoxes'
 import { cellNamespace, getPlainFarLabel, MoleculeBox, UnitBox } from './plainShapes'
 import { getMoleculeUids, isDrawnReversed } from './relationStyles'
-import type { Route, RoutedLayout } from './routedLayout'
-import {
-  canRoute,
-  clearRoute,
-  getRoutedLayout,
-  loadElk,
-  moveRoute,
-  placeLabels,
-  placeNodes,
-  setRoute,
-} from './routedLayout'
 import {
   CellBox,
   ChemicalNode,
@@ -66,6 +55,8 @@ import {
   NodeCellMolecule,
   NodeLink,
 } from './shapes'
+import type { SoftLine } from './softLines'
+import { followBoxes, getSoftLines, placeLabels, setSoftLine, softConnector } from './softLines'
 
 const MIN_SCALE = 0.05
 const MAX_SCALE = 3
@@ -204,7 +195,6 @@ export class CamCanvas implements GraphCanvas {
   onSelect: (uids: string[]) => void = () => {}
   onShowModel: (modelId: string) => void = () => {}
   onZoom: (scale: number) => void = () => {}
-  onArrange: (isArranging: boolean) => void = () => {}
 
   private graph = new dia.Graph({}, { cellNamespace })
   private paper: dia.Paper
@@ -215,11 +205,8 @@ export class CamCanvas implements GraphCanvas {
   private dottedLines = new Map<dia.Cell.ID, string[]>()
   private selectedUids: string[] = []
   private style: GraphStyle | null = null
-  /** How the lines go around the boxes, for as long as both ends stay where they are. */
-  private routes = new Map<string, Route>()
-  /** Counts the drawings, to know which one an arrangement is for. */
-  private drawing = 0
-  private isArranging = false
+  /** How the lines between the boxes are drawn, by their ID. */
+  private softLines = new Map<string, SoftLine>()
   private view: GraphView = 'boxes'
   private layout: GraphLayout = 'flow'
   private showsTerms = false
@@ -247,6 +234,7 @@ export class CamCanvas implements GraphCanvas {
       clickThreshold: 5,
       defaultConnectionPoint: { name: 'boundary', args: { sticky: true } },
       defaultConnector: { name: 'smooth' },
+      connectorNamespace: { ...connectors, soft: softConnector },
       // Dragging a box only changes the drawing. Relations are edited in a dialog.
       interactive: {
         elementMove: true,
@@ -270,21 +258,17 @@ export class CamCanvas implements GraphCanvas {
     this.paper.on('translate', (x: number, y: number) => {
       this.container.style.backgroundPosition = `${x}px ${y}px`
     })
-    // If this fails, the graph is drawn with the other layout.
-    loadElk().catch(() => {})
     this.updateFar()
     this.listenForMoving()
     this.listenForSelecting()
   }
 
-  /** Lines go around the boxes in "Boxes". That takes a moment, and until then the old drawing stays. */
   draw(
     { activities, edges, chemicalLinks, proteinLinks, nearMisses }: DrawnGraph,
     options: DrawOptions
   ) {
     const { view, layout, models, showsTerms } = options
-    // What is still being arranged is not on the page, so there is nothing to update.
-    const isUpdate = (options.isUpdate ?? false) && !this.isArranging
+    const isUpdate = options.isUpdate ?? false
     const isFirst = this.boxes.size === 0
     // A unit that is shared from now on, or no longer, has to leave its place in this layout.
     const isKept = isUpdate && (layout !== 'models' || !this.hasNewHomes(activities))
@@ -343,81 +327,53 @@ export class CamCanvas implements GraphCanvas {
       element.embed(children.map(child => child.element))
     }
 
-    const show = (routed?: RoutedLayout) => {
-      const isResized =
-        this.view === view && this.layout === layout && this.showsTerms !== showsTerms
-      // Looked up while the old drawing is still there.
-      const watched = isResized ? this.getWatchedBox() : null
-      this.view = view
-      this.layout = layout
-      this.showsTerms = showsTerms
-      // Boxes in frames are read best with straight lines, as in the curators' prototype.
-      this.paper.options.defaultConnector = { name: view === 'boxes' ? 'straight' : 'smooth' }
-      this.boxes = new Map(activities.map(box => [box.uid, box]))
-      this.edges = new Map(edges.map(edge => [edge.uid, edge]))
-      this.chemicalLinks = chemicalLinks
-      this.dottedLines = new Map([
-        ...chemicalLinks.flatMap(({ uid }, index) =>
-          chemicalLines[index].map(({ id }): [dia.Cell.ID, string[]] => [id, [uid]])
-        ),
-        ...proteinLinks.map(({ uid }): [dia.Cell.ID, string[]] => [uid, [uid]]),
-        ...nearMisses.map(({ uid, boxUids }): [dia.Cell.ID, string[]] => [uid, boxUids]),
-      ])
-      this.graph.resetCells([...nodes.flatMap(flatten), ...links, ...nearMissLines])
-      this.stacking = new Map(this.graph.getCells().map(cell => [cell.id, cell.z()]))
-      if (routed) {
-        placeNodes(nodes, routed)
-      } else {
-        if (columns) arrangeColumns(columns, links)
-        else arrange(nodes, links)
-        keepPositions(nodes, oldPositions)
-      }
-      this.setRoutes(links, routed?.routes ?? (isKept ? this.routes : new Map()))
-      nodes.forEach(embed)
-      if (this.style) this.setStyle(this.style)
-      if (watched && this.boxes.has(watched.uid)) return this.keepInPlace(watched)
-      if (!isUpdate || isFirst) return this.open(models)
-      if (!isKept) {
-        // The unit a box is named after can be the one that was deleted.
-        const [boxes, boxesOfRest] = [this.selectedUids, selectedUnitUids].map(uids =>
-          findBoxes({ activities, edges }, uids).map(({ uid }) => uid)
-        )
-        this.reveal(boxes.length > 0 ? boxes : boxesOfRest, true)
-      }
+    const isResized =
+      !isFirst && this.view === view && this.layout === layout && this.showsTerms !== showsTerms
+    // Looked up while the old drawing is still there.
+    const watched = isResized ? this.getWatchedBox() : null
+    this.view = view
+    this.layout = layout
+    this.showsTerms = showsTerms
+    this.boxes = new Map(activities.map(box => [box.uid, box]))
+    this.edges = new Map(edges.map(edge => [edge.uid, edge]))
+    this.chemicalLinks = chemicalLinks
+    this.dottedLines = new Map([
+      ...chemicalLinks.flatMap(({ uid }, index) =>
+        chemicalLines[index].map(({ id }): [dia.Cell.ID, string[]] => [id, [uid]])
+      ),
+      ...proteinLinks.map(({ uid }): [dia.Cell.ID, string[]] => [uid, [uid]]),
+      ...nearMisses.map(({ uid, boxUids }): [dia.Cell.ID, string[]] => [uid, boxUids]),
+    ])
+    this.graph.resetCells([...nodes.flatMap(flatten), ...links, ...nearMissLines])
+    this.stacking = new Map(this.graph.getCells().map(cell => [cell.id, cell.z()]))
+    if (columns) arrangeColumns(columns, links)
+    else arrange(nodes, links)
+    keepPositions(nodes, oldPositions)
+    this.drawSoftLines(view === 'boxes' ? links : [])
+    nodes.forEach(embed)
+    if (this.style) this.setStyle(this.style)
+    if (watched && this.boxes.has(watched.uid)) return this.keepInPlace(watched)
+    if (!isUpdate || isFirst) return this.open(models)
+    if (!isKept) {
+      // The unit a box is named after can be the one that was deleted.
+      const [boxes, boxesOfRest] = [this.selectedUids, selectedUnitUids].map(uids =>
+        findBoxes({ activities, edges }, uids).map(({ uid }) => uid)
+      )
+      this.reveal(boxes.length > 0 ? boxes : boxesOfRest, true)
     }
-
-    const drawing = ++this.drawing
-    const setArranging = (isArranging: boolean) => {
-      this.isArranging = isArranging
-      this.onArrange(isArranging)
-    }
-    if (view !== 'boxes' || oldPositions.size > 0 || nodes.length === 0 || !canRoute(nodes)) {
-      setArranging(false)
-      return show()
-    }
-    setArranging(true)
-    const showIfWanted = (routed?: RoutedLayout) => {
-      if (drawing !== this.drawing) return
-      setArranging(false)
-      show(routed)
-    }
-    getRoutedLayout(nodes, links).then(showIfWanted, () => showIfWanted())
   }
 
-  private setRoutes(links: dia.Link[], routes: Map<string, Route>) {
-    this.routes = new Map()
+  private drawSoftLines(links: dia.Link[]) {
+    const boxes = this.graph
+      .getElements()
+      .filter(element => !(element instanceof CellBox))
+      .map(element => ({ id: element.id, area: element.getBBox() }))
+    this.softLines = getSoftLines(links, boxes)
     for (const link of links) {
-      const route = routes.get(String(link.id))
-      if (!route) continue
-      setRoute(link, route)
-      this.routes.set(String(link.id), route)
+      const line = this.softLines.get(String(link.id))
+      if (line) setSoftLine(link, line)
     }
-    const boxes = this.graph.getElements().filter(element => !(element instanceof CellBox))
-    placeLabels(
-      links,
-      this.routes,
-      boxes.map(box => box.getBBox())
-    )
+    placeLabels(links, this.softLines, boxes)
   }
 
   setStyle(style: GraphStyle) {
@@ -545,7 +501,6 @@ export class CamCanvas implements GraphCanvas {
   }
 
   destroy() {
-    this.drawing++
     this.stopListening.abort()
     this.paper.remove()
   }
@@ -783,28 +738,32 @@ export class CamCanvas implements GraphCanvas {
 
     // The other selected boxes follow the one that is dragged.
     let last = { x: 0, y: 0 }
-    /** The lines that move as a whole, or null when nothing has moved yet. */
-    let innerLines: dia.Link[] | null = null
+    /** Those to what stays where it is. Null when nothing has moved yet. */
+    let movedLines: dia.Link[] | null = null
     this.paper.on('element:pointerdown', ({ model }: dia.ElementView) => {
       last = model.position()
-      innerLines = null
+      movedLines = null
     })
     this.paper.on('element:pointermove', ({ model }: dia.ElementView) => {
       const { x, y } = model.position()
-      innerLines ??= this.releaseLines(model)
-      for (const line of innerLines) {
-        const id = String(line.id)
-        const route = this.routes.get(id)
-        if (!route) continue
-        const moved = moveRoute(route, { x: x - last.x, y: y - last.y })
-        this.routes.set(id, moved)
-        setRoute(line, moved)
-      }
       if (this.selectedUids.includes(String(model.id))) {
         for (const uid of this.selectedUids) {
           const element = this.graph.getCell(uid)
           if (element !== model && element?.isElement()) element.translate(x - last.x, y - last.y)
         }
+      }
+      movedLines ??= this.getLinesFrom(model)
+      for (const link of movedLines) {
+        const [line, source, target] = [
+          this.softLines.get(String(link.id)),
+          link.getSourceCell(),
+          link.getTargetCell(),
+        ]
+        if (!line || !source || !target) continue
+        const followed = followBoxes(line, source.getBBox(), target.getBBox())
+        if (followed === line) continue
+        this.softLines.set(String(link.id), followed)
+        setSoftLine(link, followed)
       }
       last = { x, y }
     })
@@ -814,8 +773,8 @@ export class CamCanvas implements GraphCanvas {
     })
   }
 
-  /** Lines from what is dragged to the rest are straight from now on. Gives those within what is dragged. */
-  private releaseLines(dragged: dia.Element) {
+  /** The lines from what is dragged to the rest. */
+  private getLinesFrom(dragged: dia.Element) {
     const isSelected = this.selectedUids.includes(String(dragged.id))
     const others = isSelected ? this.selectedUids.flatMap(uid => this.graph.getCell(uid) ?? []) : []
     const movedIds = new Set(
@@ -824,9 +783,8 @@ export class CamCanvas implements GraphCanvas {
         .map(({ id }) => id)
     )
     return this.graph.getLinks().filter(line => {
-      const count = [line.source().id, line.target().id].filter(id => id && movedIds.has(id)).length
-      if (count === 1 && this.routes.delete(String(line.id))) clearRoute(line)
-      return count === 2
+      const ends = [line.source().id, line.target().id]
+      return ends.filter(id => id && movedIds.has(id)).length === 1
     })
   }
 

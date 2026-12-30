@@ -285,7 +285,8 @@ const UnitTable: React.FC<UnitTableProps> = ({ graph, models }) => {
                   onClick={event => select(box.uid, event.shiftKey)}
                 >
                   {columns.map(({ key }) => {
-                    const className = `border-x-0 border-b border-line px-3 py-2 ${background}`
+                    // Lines at the top: a name covers the bottom of the one before it.
+                    const className = `border-x-0 border-t border-line px-3 py-2 group-first:border-t-0 ${background}`
                     if (key === 'name') {
                       return (
                         <th

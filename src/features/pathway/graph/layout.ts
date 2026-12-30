@@ -95,7 +95,12 @@ function arrangeWithAside(
  * Arrange from the inside out: what is in a box decides its size, then the boxes are arranged.
  * Things without a link all stand next to each other, unless `loosePerRow` puts them in rows.
  */
-function arrangeLevel(nodes: LayoutNode[], links: dia.Link[], loosePerRow = Infinity): Arrangement {
+function arrangeLevel(
+  nodes: LayoutNode[],
+  links: dia.Link[],
+  loosePerRow = Infinity,
+  rankdir: 'TB' | 'LR' = 'TB'
+): Arrangement {
   if (nodes.length === 0) return { width: 0, height: 0, place: () => {} }
   if (nodes.some(({ isAside }) => isAside) && nodes.some(({ isAside }) => !isAside)) {
     return arrangeWithAside(nodes, links, loosePerRow)
@@ -109,7 +114,7 @@ function arrangeLevel(nodes: LayoutNode[], links: dia.Link[], loosePerRow = Infi
   }
 
   const layout = new dagre.graphlib.Graph()
-  layout.setGraph({ rankdir: 'TB', ranksep: 60, nodesep: 40 })
+  layout.setGraph({ rankdir, ranksep: 60, nodesep: 40 })
   layout.setDefaultEdgeLabel(() => ({}))
   const contents = nodes.map(node => {
     const content = node.children && arrangeLevel(node.children, links, loosePerRow)
@@ -153,19 +158,37 @@ function arrangeLevel(nodes: LayoutNode[], links: dia.Link[], loosePerRow = Infi
   }
 }
 
-/** Place everything from top to bottom, following the links. */
-export const arrange = (nodes: LayoutNode[], links: dia.Link[]) =>
-  arrangeLevel(nodes, links).place(0, 0)
+/** What follows each other from left to right, in columns. */
+function getColumns(nodes: LayoutNode[], links: dia.Link[]) {
+  arrangeLevel(nodes, links, Infinity, 'LR').place(0, 0)
+  const getCenter = ({ element }: LayoutNode) => element.getBBox().center()
+  const columns = Map.groupBy(nodes, node => Math.round(getCenter(node).x))
+  return [...columns.entries()]
+    .toSorted(([a], [b]) => a - b)
+    .map(([, column]) => column.toSorted((a, b) => getCenter(a).y - getCenter(b).y))
+}
+
+/**
+ * Place everything from top to bottom, following the links. Boxes with things inside follow each other in
+ * rows, or they would make one long strip.
+ */
+export function arrange(nodes: LayoutNode[], links: dia.Link[]) {
+  if (!nodes.some(({ children }) => children)) return arrangeLevel(nodes, links).place(0, 0)
+  const groups = getColumns(nodes, links).map(column => [column])
+  arrangeColumns(groups, links, 1)
+}
 
 /**
  * Place groups of columns next to each other, in the number of rows that fills the page best. Every second row
  * goes from right to left, so what follows each other stays close.
  */
-export function arrangeColumns(groups: LayoutNode[][][], links: dia.Link[]) {
+export function arrangeColumns(
+  groups: LayoutNode[][][],
+  links: dia.Link[],
+  loosePerRow = LOOSE_PER_ROW
+) {
   const arranged = groups.map(columns =>
-    columns
-      .filter(({ length }) => length > 0)
-      .map(nodes => arrangeLevel(nodes, links, LOOSE_PER_ROW))
+    columns.filter(({ length }) => length > 0).map(nodes => arrangeLevel(nodes, links, loosePerRow))
   )
   const getWidth = (columns: Arrangement[]) => sum(columns.map(({ width }) => width + COLUMN_GAP))
   const getHeight = (columns: Arrangement[]) => Math.max(0, ...columns.map(({ height }) => height))
