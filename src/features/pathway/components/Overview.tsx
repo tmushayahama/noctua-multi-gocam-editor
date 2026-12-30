@@ -1,20 +1,24 @@
 import type React from 'react'
 import { ModelBeads, UnitName } from '@/features/gocam/components/ModelColors'
+import type { GraphModel } from '@/features/gocam/models/cam'
 import { ActivityType } from '@/features/gocam/models/cam'
 import { getModelIds } from '@/features/gocam/services/copies'
-import type { JoinedGraph } from '@/features/gocam/services/joinServices'
 import { getBoxLabel } from '@/features/gocam/services/joinServices'
+import type { DrawnGraph } from '../graph/camCanvas'
 import { Protein } from './CellShapes'
+import ModelMatrix from './ModelMatrix'
 
 const MAX_LISTED = 12
 
 interface OverviewProps {
-  graph: JoinedGraph
+  graph: DrawnGraph
+  /** The models in the graph. */
+  models: GraphModel[]
   onShow: (uids: string[]) => void
 }
 
 /** Shown while nothing is selected: how much is shared, and the units that most models have. */
-const Overview: React.FC<OverviewProps> = ({ graph, onShow }) => {
+const Overview: React.FC<OverviewProps> = ({ graph, models, onShow }) => {
   const units = graph.activities.filter(({ type }) => type === ActivityType.ACTIVITY)
   const shared = units
     .map(box => ({ box, modelIds: getModelIds(box.activities) }))
@@ -34,6 +38,7 @@ const Overview: React.FC<OverviewProps> = ({ graph, onShow }) => {
         {units.length} units {shared.length === 1 ? 'is' : 'are'} in more than one model
       </p>
       {hint}
+      <ModelMatrix graph={graph} models={models} onShow={onShow} />
       {shared.length > 0 && (
         <section>
           <h3 className="mb-1.5 font-display text-lg font-bold">Where models meet</h3>

@@ -53,8 +53,8 @@ from a single model and the arrows to it.
 ### Requirement: Readable when zoomed out
 
 The system SHALL replace the text of boxes and molecules by their name in large letters, and leave out
-arrow labels, when the view is zoomed out below 40%. The name of a gene MUST NOT be broken over two lines. Lines
-SHALL NOT get thinner than they can be seen.
+arrow labels, when the view is zoomed out below 40%. In "Boxes", names that fit SHALL have the same size. The name of a
+gene MUST NOT be broken over two lines. Lines SHALL NOT get thinner than they can be seen.
 
 #### Scenario: Whole graph in view
 
@@ -65,6 +65,11 @@ SHALL NOT get thinner than they can be seen.
 
 - **WHEN** the view is at 30%
 - **THEN** "CACNA1F" is on one line in its box
+
+#### Scenario: Short chemical name
+
+- **WHEN** the view is at 30% and a chemical link has a box for "cation"
+- **THEN** the box shows "cation"
 
 ### Requirement: Select several boxes
 
@@ -188,3 +193,15 @@ zoom at the middle of that part.
 
 - **WHEN** the curator clicks "Fit to window"
 - **THEN** every box can be seen, and none is under a panel
+
+### Requirement: How the models connect
+
+While nothing is selected, the system SHALL show for every two open models how many boxes they share, in a grid, stronger
+gold for more. Two models with only chemical or protein links SHALL have a dotted cell with the number of links. With more
+than 12 models it SHALL list the 10 pairs that share the most instead. Clicking a pair SHALL select what they share and
+their links, and bring it into view.
+
+#### Scenario: Two models that share four boxes
+
+- **WHEN** the curator clicks the cell of the second and the third model, which says 4
+- **THEN** the four boxes are selected and in view

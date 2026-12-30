@@ -34,12 +34,12 @@
 }
 
 /* From far away, thin things are drawn thicker, or they would disappear. */
-.graph-canvas.is-far .joint-link [joint-selector='line'] {
+.graph-canvas.is-small .joint-link [joint-selector='line'] {
   stroke-width: var(--line-width);
   vector-effect: non-scaling-stroke;
 }
 
-.graph-canvas.is-far .joint-link [joint-selector='line'][stroke-width='5'] {
+.graph-canvas.is-small .joint-link [joint-selector='line'][stroke-width='5'] {
   stroke-width: 3px;
 }
 

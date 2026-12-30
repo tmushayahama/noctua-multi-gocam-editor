@@ -13,7 +13,7 @@ const isGraphLayout = (name: string): name is GraphLayout =>
 const DEFAULT_LAYOUT: GraphLayout = 'models'
 
 const isGraphView = (name: string): name is GraphView =>
-  name === 'boxes' || name === 'network' || name === 'cell'
+  name === 'boxes' || name === 'network' || name === 'cell' || name === 'table'
 
 const DEFAULT_VIEW: GraphView = 'boxes'
 

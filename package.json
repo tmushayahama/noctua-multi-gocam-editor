@@ -33,6 +33,7 @@
     "cytoscape": "^3.35.1",
     "cytoscape-fcose": "^2.2.0",
     "dagre": "^0.8.5",
+    "elkjs": "^0.12.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-icons": "^5.5.0",

@@ -55,19 +55,32 @@ const createChips = (chips: UnitBoxOptions['chips'], count: string, width: numbe
   }
 }
 
+/** The same for all but long names, so no box seems to matter more than another. */
+const FAR_SIZE = { unit: 36, molecule: 25 }
+const MIN_FAR_SIZE = 20
+
 /**
- * The name shown when zoomed out, as large as fits the box in one or two lines. Plain boxes are lower than the
- * shapes of the cell drawing.
+ * The name shown when zoomed out, in one or two lines. Plain boxes are lower than the shapes of the cell
+ * drawing.
  */
-const getPlainFarLabel = (label: string, width: number, height: number) => {
-  const text = splitName(label).name
+export const getPlainFarLabel = (
+  label: string,
+  width: number,
+  height: number,
+  maxSize = FAR_SIZE.molecule
+) => {
+  const { name } = splitName(label)
   const getWidth = (words: string) => measure(words, '700 10px') / 10
+  // "L-glutamate(1-)" is hard to read from far away, "L-glutamate" is not.
+  const isLong = getWidth(name) * MIN_FAR_SIZE > width * 0.88
+  const text = isLong ? name.replace(/\(\d+[+-]\)$/, '') : name
   const longestWord = Math.max(...text.split(' ').map(getWidth))
   const inOneLine = Math.min(height * 0.7, (width * 0.88) / getWidth(text))
   const inTwoLines = Math.min(height * 0.38, (width * 0.88) / longestWord)
   return {
     text,
-    fontSize: Math.max(12, inOneLine, inTwoLines),
+    // A name that doesn't fit is cut, because smaller letters say nothing.
+    fontSize: Math.min(maxSize, Math.max(MIN_FAR_SIZE, inOneLine, inTwoLines)),
     textWrap: { width: '96%', height: '100%', maxLineCount: 2, ellipsis: true },
   }
 }
@@ -170,7 +183,7 @@ export class UnitBox extends dia.Element {
     }
     box.addPorts(ports)
     box.resize(width, bottom + 11)
-    box.attr('farLabel', getPlainFarLabel(label, width, bottom + 11))
+    box.attr('farLabel', getPlainFarLabel(label, width, bottom + 11, FAR_SIZE.unit))
     return box
   }
 }

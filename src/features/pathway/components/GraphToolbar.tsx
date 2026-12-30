@@ -46,21 +46,23 @@ const GraphToolbar: React.FC<GraphToolbarProps> = ({
     <div className="relative z-10 flex shrink-0 flex-wrap items-center gap-2 rounded-[26px] bg-white p-2.5 shadow-panel">
       <GraphSearch graph={graph} onShow={onShow} />
       <ViewMenu />
-      <SegmentedControl
-        size="xs"
-        aria-label="Layout"
-        value={isNetwork && layout === 'cells' ? 'flow' : layout}
-        onChange={value => setLayout(value as GraphLayout)}
-        data={(isNetwork ? NETWORK_LAYOUTS : LAYOUTS).map(({ value, label, Icon }) => ({
-          value,
-          label: (
-            <span className="flex items-center gap-1.5">
-              <Icon size={15} aria-hidden="true" />
-              <span>{label}</span>
-            </span>
-          ),
-        }))}
-      />
+      {view !== 'table' && (
+        <SegmentedControl
+          size="xs"
+          aria-label="Layout"
+          value={isNetwork && layout === 'cells' ? 'flow' : layout}
+          onChange={value => setLayout(value as GraphLayout)}
+          data={(isNetwork ? NETWORK_LAYOUTS : LAYOUTS).map(({ value, label, Icon }) => ({
+            value,
+            label: (
+              <span className="flex items-center gap-1.5">
+                <Icon size={15} aria-hidden="true" />
+                <span>{label}</span>
+              </span>
+            ),
+          }))}
+        />
+      )}
       <JoinOptionsMenu />
       <div className="ml-auto flex gap-2">
         <AddMenu isDisabled={!hasModels} />

@@ -130,6 +130,8 @@ export class NetworkCanvas implements GraphCanvas {
   private cy: Core
   private elements: NetworkElements = { nodes: [], edges: [] }
   private selectedUids: string[] = []
+  /** The circles are models, and not units. */
+  private isOfModels = false
 
   /** `frame` is the part of the container that no panel covers. */
   constructor(
@@ -181,6 +183,7 @@ export class NetworkCanvas implements GraphCanvas {
 
   draw(graph: DrawnGraph, { layout, models, isUpdate = false }: DrawOptions) {
     const isOfModels = layout === 'models'
+    this.isOfModels = isOfModels
     this.elements = isOfModels ? getModelNetwork(graph, models) : getUnitNetwork(graph)
     const { nodes, edges } = this.elements
     const oldPositions = new Map(this.cy.nodes().map(node => [node.id(), { ...node.position() }]))
@@ -206,7 +209,7 @@ export class NetworkCanvas implements GraphCanvas {
     }
   }
 
-  setStyle({ selectedUids, colorBy, highlightedModelId, modelIds }: GraphStyle) {
+  setStyle({ selectedUids, colorBy, highlightedModelId, modelIds, focus }: GraphStyle) {
     this.selectedUids = selectedUids
     const isFaded = (ids: string[]) =>
       highlightedModelId !== null && !ids.includes(highlightedModelId)
@@ -233,12 +236,22 @@ export class NetworkCanvas implements GraphCanvas {
           ),
           'pie-size': isPie ? '100%' : '0%',
         })
-        node.toggleClass('faded', isFaded(ids)).toggleClass('selected', selectedUids.includes(id))
+        const isLeftOut =
+          focus !== null && !(kind === 'model' ? focus.modelIds.includes(id) : focus.uids.has(id))
+        node
+          .toggleClass('faded', isLeftOut || isFaded(ids))
+          .toggleClass('selected', selectedUids.includes(id))
       }
-      for (const { id, selects, modelIds: ids } of this.elements.edges) {
+      for (const { id, source, target, selects, modelIds: ids } of this.elements.edges) {
+        const isLeftOut =
+          focus !== null &&
+          !(this.isOfModels
+            ? selects.some(uid => focus.uids.has(uid))
+            : [source, target].every(uid => focus.uids.has(uid)) &&
+              (focus.uids.has(id) || selects.every(uid => focus.uids.has(uid))))
         this.cy
           .getElementById(id)
-          .toggleClass('faded', isFaded(ids))
+          .toggleClass('faded', isLeftOut || isFaded(ids))
           .toggleClass(
             'selected',
             selects.some(uid => selectedUids.includes(uid))

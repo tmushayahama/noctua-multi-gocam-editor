@@ -31,7 +31,7 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
 - `src/app/` — store (`store/store.ts`, `store/apiService.ts`), typed hooks (`hooks.ts`), layout, and the page (`MultiGocamEditor.tsx`).
 - `src/features/` — self-contained feature modules (components, hooks, models, services, slices):
   - `auth/` — Barista token (`?barista_token=`, then localStorage) and user info
-  - `gocam/` — open models (`?ids=`), reading them from Barista, the parser from Minerva JSON to activities, and joining activities across models (`joinServices.ts`). `chemicalLinks.ts`, `proteinLinks.ts` and `nearMisses.ts` work out links that are in no model. `noctuaSocket.ts` hears about changes made elsewhere. `ModelPicker.tsx` is the popup to find models in all of Noctua, with filters and `ModelPreview.tsx` (`GraphSearch.tsx` only looks in the open graph). `useSavedLists.ts` keeps lists of models in the browser
+  - `gocam/` — open models (`?ids=`), reading them from Barista, the parser from Minerva JSON to activities, and joining activities across models (`joinServices.ts`). `chemicalLinks.ts`, `proteinLinks.ts` and `nearMisses.ts` work out links that are in no model. `traceServices.ts` follows all of these from box to box. `noctuaSocket.ts` hears about changes made elsewhere. `ModelPicker.tsx` is the popup to find models in all of Noctua, with filters and `ModelPreview.tsx` (`GraphSearch.tsx` only looks in the open graph). `useSavedLists.ts` keeps lists of models in the browser
   - `editing/` — dialogs that change units and relations. A form edits a draft; `operations.ts` turns the differences into Minerva requests; `saveApiSlice.ts` saves one model and undoes a failed save with `reset`. `bulkPlan.ts` is the same change in many models
   - `pathway/` — the graph, its toolbar and side panel. Join options, layout and viewer live in the page address (`?match=`, `?join=`, `?layout=`, `?view=`), the rest of the view in `viewSlice.ts`
   - `search/` — ontology term search (GOlr, read as JSONP)
@@ -42,11 +42,14 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
 A box can hold several units of one model (`copies.ts`), so a box and a model don't name one unit: pass
 its `uid`, and count models with `getModelIds`.
 
-Three viewers draw the same graph behind one interface, `GraphCanvas`. `camCanvas.ts` (`@joint/core` 4, laid out with
-`dagre`) draws "Boxes", the default, with `plainShapes.ts`, and "Cell drawing" with `shapes.ts` and `blobs.ts`.
+Three viewers draw the same graph behind one interface, `GraphCanvas`, and `UnitTable.tsx` shows it as a table. `camCanvas.ts` (`@joint/core` 4)
+draws "Boxes", the default, with `plainShapes.ts`, and "Cell drawing" with `shapes.ts` and `blobs.ts`.
 `networkCanvas.ts` (Cytoscape, loaded when needed) draws "Network". What is drawn, such as a new kind of link, has to
 be added to both. How a relation looks is in `relationStyles.ts`, copied from the GO-CAM viewer (`go-gocam-viewer`) so it
 matches the Alliance preview: solid or dashed is a relation, dotted is what the app works out itself.
+
+"Boxes" is laid out by ELK (`routedLayout.ts`), which routes the lines around the boxes. It runs in a worker, so a drawing
+comes later than `draw` is called. Above 130 boxes, in the cell drawing, and when ELK fails, `layout.ts` (`dagre`) does it.
 
 The page is navy, pale blue and gold, and gold is where models meet. The curators want it plain and professional, like
 their prototype: rounded shapes only in "Cell drawing". A model has the same number and color everywhere. Colors come

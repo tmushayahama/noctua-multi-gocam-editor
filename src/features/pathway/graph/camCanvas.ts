@@ -42,8 +42,19 @@ import type { LayoutNode } from './layout'
 import { arrange, arrangeColumns, keepPositions } from './layout'
 import type { DrawnModel } from './modelBoxes'
 import { getGapIndex, getHome, getHomes, orderModels } from './modelBoxes'
-import { cellNamespace, MoleculeBox, UnitBox } from './plainShapes'
+import { cellNamespace, getPlainFarLabel, MoleculeBox, UnitBox } from './plainShapes'
 import { getMoleculeUids, isDrawnReversed } from './relationStyles'
+import type { Route, RoutedLayout } from './routedLayout'
+import {
+  canRoute,
+  clearRoute,
+  getRoutedLayout,
+  loadElk,
+  moveRoute,
+  placeLabels,
+  placeNodes,
+  setRoute,
+} from './routedLayout'
 import {
   CellBox,
   ChemicalNode,
@@ -62,7 +73,9 @@ const MAX_SCALE = 3
 const FAR_SCALE = 0.4
 /** Below this the text on arrows is too small to read, and only in the way. */
 const LABELS_SCALE = 0.55
-/** The view opens on one model with at least this. */
+/** The view opens on everything when it fits at this size, so the names can be read. */
+const OPEN_SCALE = { boxes: 0.24, cell: FAR_SCALE }
+/** Otherwise it opens on one model with at least this. */
 const READABLE_SCALE = 0.5
 const FADED = 0.15
 
@@ -81,6 +94,20 @@ export interface GraphStyle {
   colorBy: ColorBy
   highlightedModelId: string | null
   /** In list order, which decides their colors. */
+  modelIds: string[]
+  /** What keeps its full color. Null when that is everything. */
+  focus: Focus | null
+}
+
+interface WatchedBox {
+  uid: string
+  /** Of its middle, on the screen. */
+  position: dia.Point
+}
+
+/** Boxes, arrows and links that the curator follows, and their models. */
+export interface Focus {
+  uids: Set<string>
   modelIds: string[]
 }
 
@@ -177,6 +204,7 @@ export class CamCanvas implements GraphCanvas {
   onSelect: (uids: string[]) => void = () => {}
   onShowModel: (modelId: string) => void = () => {}
   onZoom: (scale: number) => void = () => {}
+  onArrange: (isArranging: boolean) => void = () => {}
 
   private graph = new dia.Graph({}, { cellNamespace })
   private paper: dia.Paper
@@ -186,8 +214,15 @@ export class CamCanvas implements GraphCanvas {
   /** The two boxes a line is between, or the link it stands for, by the ID of the line. */
   private dottedLines = new Map<dia.Cell.ID, string[]>()
   private selectedUids: string[] = []
+  private style: GraphStyle | null = null
+  /** How the lines go around the boxes, for as long as both ends stay where they are. */
+  private routes = new Map<string, Route>()
+  /** Counts the drawings, to know which one an arrangement is for. */
+  private drawing = 0
+  private isArranging = false
   private view: GraphView = 'boxes'
   private layout: GraphLayout = 'flow'
+  private showsTerms = false
   /** How everything is stacked: cell boxes, organelle boxes, arrows, then units and molecules. */
   private stacking = new Map<dia.Cell.ID, number | undefined>()
   private stopListening = new AbortController()
@@ -235,16 +270,21 @@ export class CamCanvas implements GraphCanvas {
     this.paper.on('translate', (x: number, y: number) => {
       this.container.style.backgroundPosition = `${x}px ${y}px`
     })
+    // If this fails, the graph is drawn with the other layout.
+    loadElk().catch(() => {})
     this.updateFar()
     this.listenForMoving()
     this.listenForSelecting()
   }
 
+  /** Lines go around the boxes in "Boxes". That takes a moment, and until then the old drawing stays. */
   draw(
     { activities, edges, chemicalLinks, proteinLinks, nearMisses }: DrawnGraph,
     options: DrawOptions
   ) {
-    const { view, layout, models, isUpdate = false } = options
+    const { view, layout, models, showsTerms } = options
+    // What is still being arranged is not on the page, so there is nothing to update.
+    const isUpdate = (options.isUpdate ?? false) && !this.isArranging
     const isFirst = this.boxes.size === 0
     // A unit that is shared from now on, or no longer, has to leave its place in this layout.
     const isKept = isUpdate && (layout !== 'models' || !this.hasNewHomes(activities))
@@ -253,13 +293,6 @@ export class CamCanvas implements GraphCanvas {
       { activities: [...this.boxes.values()], edges: [] },
       this.selectedUids
     ).flatMap(box => box.activities.map(({ uid }) => uid))
-    this.view = view
-    this.layout = layout
-    // Boxes in frames are read best with straight lines, as in the curators' prototype.
-    this.paper.options.defaultConnector = { name: view === 'boxes' ? 'straight' : 'smooth' }
-    this.boxes = new Map(activities.map(box => [box.uid, box]))
-    this.edges = new Map(edges.map(edge => [edge.uid, edge]))
-    this.chemicalLinks = chemicalLinks
     const moleculeUids = getMoleculeUids({ activities })
     const elements = activities.map(box => createElement(box, options))
     const chemicalNodes = chemicalLinks.map((link): LayoutNode => {
@@ -268,18 +301,17 @@ export class CamCanvas implements GraphCanvas {
         getTermLabel(link.chemical),
         getPlaceLabel(link)
       )
-      if (view === 'boxes') element.attr('body', { rx: 7, ry: 7, fill: PLAIN_SHARED_COLOR.fill })
+      if (view === 'boxes') {
+        const { width, height } = element.size()
+        element.attr({
+          body: { rx: 7, ry: 7, fill: PLAIN_SHARED_COLOR.fill },
+          farLabel: getPlainFarLabel(link.chemical.label, width, height),
+        })
+      }
       return { element }
     })
     const chemicalLines = chemicalLinks.map(createChemicalLines)
     const nearMissLines = nearMisses.map(createNearMissLine)
-    this.dottedLines = new Map([
-      ...chemicalLinks.flatMap(({ uid }, index) =>
-        chemicalLines[index].map(({ id }): [dia.Cell.ID, string[]] => [id, [uid]])
-      ),
-      ...proteinLinks.map(({ uid }): [dia.Cell.ID, string[]] => [uid, [uid]]),
-      ...nearMisses.map(({ uid, boxUids }): [dia.Cell.ID, string[]] => [uid, boxUids]),
-    ])
     // Near-misses don't count for the layout, so showing them moves nothing.
     const links = [
       ...edges.map(edge => createLink(edge, moleculeUids)),
@@ -289,43 +321,114 @@ export class CamCanvas implements GraphCanvas {
 
     const columns =
       layout === 'models'
-        ? this.groupByModel(elements, chemicalNodes, activities, proteinLinks, models)
+        ? this.groupByModel(
+            elements,
+            chemicalNodes,
+            { activities, chemicalLinks, proteinLinks },
+            options
+          )
         : null
     const nodes: LayoutNode[] =
       columns?.flat(2) ??
       (layout === 'cells'
-        ? this.groupByCell(elements, activities, edges)
+        ? this.groupByCell(elements, activities, edges, view)
         : elements.map(element => ({ element }))
       ).concat(chemicalNodes)
     const flatten = (node: LayoutNode): dia.Element[] => [
       node.element,
       ...(node.children ?? []).flatMap(flatten),
     ]
-    this.graph.resetCells([...nodes.flatMap(flatten), ...links, ...nearMissLines])
-    this.stacking = new Map(this.graph.getCells().map(cell => [cell.id, cell.z()]))
-    if (columns) arrangeColumns(columns, links)
-    else arrange(nodes, links)
-    keepPositions(nodes, oldPositions)
     const embed = ({ element, children = [] }: LayoutNode) => {
       children.forEach(embed)
       element.embed(children.map(child => child.element))
     }
-    nodes.forEach(embed)
-    if (!isUpdate || isFirst) return this.open(models)
-    if (!isKept) {
-      // The unit a box is named after can be the one that was deleted.
-      const [boxes, boxesOfRest] = [this.selectedUids, selectedUnitUids].map(uids =>
-        findBoxes({ activities, edges }, uids).map(({ uid }) => uid)
-      )
-      this.reveal(boxes.length > 0 ? boxes : boxesOfRest, true)
+
+    const show = (routed?: RoutedLayout) => {
+      const isResized =
+        this.view === view && this.layout === layout && this.showsTerms !== showsTerms
+      // Looked up while the old drawing is still there.
+      const watched = isResized ? this.getWatchedBox() : null
+      this.view = view
+      this.layout = layout
+      this.showsTerms = showsTerms
+      // Boxes in frames are read best with straight lines, as in the curators' prototype.
+      this.paper.options.defaultConnector = { name: view === 'boxes' ? 'straight' : 'smooth' }
+      this.boxes = new Map(activities.map(box => [box.uid, box]))
+      this.edges = new Map(edges.map(edge => [edge.uid, edge]))
+      this.chemicalLinks = chemicalLinks
+      this.dottedLines = new Map([
+        ...chemicalLinks.flatMap(({ uid }, index) =>
+          chemicalLines[index].map(({ id }): [dia.Cell.ID, string[]] => [id, [uid]])
+        ),
+        ...proteinLinks.map(({ uid }): [dia.Cell.ID, string[]] => [uid, [uid]]),
+        ...nearMisses.map(({ uid, boxUids }): [dia.Cell.ID, string[]] => [uid, boxUids]),
+      ])
+      this.graph.resetCells([...nodes.flatMap(flatten), ...links, ...nearMissLines])
+      this.stacking = new Map(this.graph.getCells().map(cell => [cell.id, cell.z()]))
+      if (routed) {
+        placeNodes(nodes, routed)
+      } else {
+        if (columns) arrangeColumns(columns, links)
+        else arrange(nodes, links)
+        keepPositions(nodes, oldPositions)
+      }
+      this.setRoutes(links, routed?.routes ?? (isKept ? this.routes : new Map()))
+      nodes.forEach(embed)
+      if (this.style) this.setStyle(this.style)
+      if (watched && this.boxes.has(watched.uid)) return this.keepInPlace(watched)
+      if (!isUpdate || isFirst) return this.open(models)
+      if (!isKept) {
+        // The unit a box is named after can be the one that was deleted.
+        const [boxes, boxesOfRest] = [this.selectedUids, selectedUnitUids].map(uids =>
+          findBoxes({ activities, edges }, uids).map(({ uid }) => uid)
+        )
+        this.reveal(boxes.length > 0 ? boxes : boxesOfRest, true)
+      }
     }
+
+    const drawing = ++this.drawing
+    const setArranging = (isArranging: boolean) => {
+      this.isArranging = isArranging
+      this.onArrange(isArranging)
+    }
+    if (view !== 'boxes' || oldPositions.size > 0 || nodes.length === 0 || !canRoute(nodes)) {
+      setArranging(false)
+      return show()
+    }
+    setArranging(true)
+    const showIfWanted = (routed?: RoutedLayout) => {
+      if (drawing !== this.drawing) return
+      setArranging(false)
+      show(routed)
+    }
+    getRoutedLayout(nodes, links).then(showIfWanted, () => showIfWanted())
   }
 
-  setStyle({ selectedUids, colorBy, highlightedModelId, modelIds }: GraphStyle) {
+  private setRoutes(links: dia.Link[], routes: Map<string, Route>) {
+    this.routes = new Map()
+    for (const link of links) {
+      const route = routes.get(String(link.id))
+      if (!route) continue
+      setRoute(link, route)
+      this.routes.set(String(link.id), route)
+    }
+    const boxes = this.graph.getElements().filter(element => !(element instanceof CellBox))
+    placeLabels(
+      links,
+      this.routes,
+      boxes.map(box => box.getBBox())
+    )
+  }
+
+  setStyle(style: GraphStyle) {
+    const { selectedUids, colorBy, highlightedModelId, modelIds, focus } = style
+    this.style = style
     this.selectedUids = selectedUids
     const modelColors = new Map(modelIds.map((id, index) => [id, getModelColor(index)]))
-    const isFaded = (items: { modelId: string }[]) =>
-      highlightedModelId !== null && !items.some(({ modelId }) => modelId === highlightedModelId)
+    const isFaded = (items: { modelId: string }[], uids: string[]) =>
+      (highlightedModelId !== null &&
+        !items.some(({ modelId }) => modelId === highlightedModelId)) ||
+      (focus !== null && !uids.every(uid => focus.uids.has(uid)))
 
     for (const { uid, type, activities } of this.boxes.values()) {
       const element = this.graph.getCell(uid)
@@ -340,7 +443,7 @@ export class CamCanvas implements GraphCanvas {
             : PLAIN_MOLECULE_COLOR
         const isSelected = selectedUids.includes(uid)
         element.attr({
-          root: { opacity: isFaded(activities) ? FADED : 1 },
+          root: { opacity: isFaded(activities, [uid]) ? FADED : 1 },
           body: {
             fill:
               colorBy === 'model'
@@ -379,31 +482,32 @@ export class CamCanvas implements GraphCanvas {
         vectorEffect: isSelected ? 'non-scaling-stroke' : 'none',
       }
       element.attr({
-        root: { opacity: isFaded(activities) ? FADED : 1 },
+        root: { opacity: isFaded(activities, [uid]) ? FADED : 1 },
         body: paint,
         ...(isUnit && { farBody: paint }),
       })
     }
     for (const modelId of modelIds) {
       const box = this.graph.getCell(CellBox.getModelBoxId(modelId))
-      box?.attr('root/opacity', isFaded([{ modelId }]) ? FADED : 1)
+      const isLeftOut = focus !== null && !focus.modelIds.includes(modelId)
+      box?.attr('root/opacity', isLeftOut || isFaded([{ modelId }], []) ? FADED : 1)
     }
     for (const { uid, edges } of this.edges.values()) {
       const link = this.graph.getCell(uid) as NodeLink
-      link.attr('root/opacity', isFaded(edges) ? FADED : 1)
+      link.attr('root/opacity', isFaded(edges, [uid]) ? FADED : 1)
       link.setSelected(selectedUids.includes(uid))
     }
     for (const link of this.chemicalLinks) {
       const node = this.graph.getCell(link.uid) as ChemicalNode
-      node.attr('root/opacity', isFaded(getLinkedMolecules(link)) ? FADED : 1)
+      node.attr('root/opacity', isFaded(getLinkedMolecules(link), [link.uid]) ? FADED : 1)
       node.setSelected(selectedUids.includes(link.uid))
     }
     for (const line of this.graph.getLinks()) {
       if (!(line instanceof DottedLink)) continue
-      const ends = [line.source().id, line.target().id].flatMap(
-        id => this.boxes.get(String(id))?.activities ?? []
-      )
-      line.attr('root/opacity', isFaded(ends) ? FADED : 1)
+      const ends = [line.source().id, line.target().id].map(String)
+      const units = ends.flatMap(id => this.boxes.get(id)?.activities ?? [])
+      const uids = [...ends, ...(this.dottedLines.get(line.id) ?? [])]
+      line.attr('root/opacity', isFaded(units, uids) ? FADED : 1)
       line.setSelected(selectedUids.includes(String(line.id)))
     }
   }
@@ -441,6 +545,7 @@ export class CamCanvas implements GraphCanvas {
   }
 
   destroy() {
+    this.drawing++
     this.stopListening.abort()
     this.paper.remove()
   }
@@ -497,7 +602,10 @@ export class CamCanvas implements GraphCanvas {
   private open(models: DrawnModel[]) {
     this.fit()
     if (this.layout !== 'models' || models.length === 0) return
-    if (this.paper.scale().sx >= FAR_SCALE) return
+    const scale = this.showsTerms
+      ? READABLE_SCALE
+      : OPEN_SCALE[this.view === 'cell' ? 'cell' : 'boxes']
+    if (this.paper.scale().sx >= scale) return
     const shared = [...this.boxes.values()].filter(box => !getHome(box))
     const getShared = (modelId: string) =>
       shared.filter(({ activities }) => activities.some(unit => unit.modelId === modelId))
@@ -537,6 +645,34 @@ export class CamCanvas implements GraphCanvas {
     }
   }
 
+  /** The box the curator looks at: a selected one in view, or else the one nearest to the middle. */
+  private getWatchedBox(): WatchedBox | null {
+    const visible = this.getVisibleArea()
+    const boxes = [...this.boxes.keys()].map(uid => ({
+      uid,
+      area: this.graph.getCell(uid).getBBox(),
+    }))
+    const selected = boxes.filter(
+      ({ uid, area }) => this.selectedUids.includes(uid) && area.intersect(visible)
+    )
+    const middle = visible.center()
+    const distance = ({ area }: (typeof boxes)[number]) => area.center().squaredDistance(middle)
+    const [nearest] = (selected.length > 0 ? selected : boxes).toSorted(
+      (a, b) => distance(a) - distance(b)
+    )
+    return (
+      nearest && { uid: nearest.uid, position: this.paper.localToPaperPoint(nearest.area.center()) }
+    )
+  }
+
+  /** A box stays where it was on the screen, large enough to read its terms. */
+  private keepInPlace({ uid, position }: WatchedBox) {
+    const scale = Math.max(this.paper.scale().sx, this.showsTerms ? READABLE_SCALE : 0)
+    this.paper.scale(scale)
+    const center = this.paper.localToPaperPoint(this.graph.getCell(uid).getBBox().center())
+    this.pan(position.x - center.x, position.y - center.y)
+  }
+
   private getVisibleArea() {
     return this.paper.clientToLocalRect(this.frame.getBoundingClientRect())
   }
@@ -553,11 +689,10 @@ export class CamCanvas implements GraphCanvas {
   private groupByModel(
     elements: dia.Element[],
     chemicalNodes: LayoutNode[],
-    activities: JoinedActivity[],
-    proteinLinks: ProteinLink[],
-    models: DrawnModel[]
+    { activities, chemicalLinks, proteinLinks }: Omit<DrawnGraph, 'edges' | 'nearMisses'>,
+    { models, view }: DrawOptions
   ): LayoutNode[][][] {
-    const chemicals = this.chemicalLinks.map(link => ({ activities: getLinkedMolecules(link) }))
+    const chemicals = chemicalLinks.map(link => ({ activities: getLinkedMolecules(link) }))
     const proteins = proteinLinks.map(link => ({ activities: getLinkedUnits(link) }))
     const ordered = orderModels(
       models.map(({ id }) => id),
@@ -571,7 +706,7 @@ export class CamCanvas implements GraphCanvas {
         if (home === modelId) {
           own.push({
             element: elements[position],
-            isAside: this.view === 'boxes' && box.type === ActivityType.MOLECULE,
+            isAside: view === 'boxes' && box.type === ActivityType.MOLECULE,
           })
         }
         if (!home && getGapIndex(box, ordered) === index)
@@ -591,7 +726,8 @@ export class CamCanvas implements GraphCanvas {
   private groupByCell(
     elements: dia.Element[],
     activities: JoinedActivity[],
-    edges: JoinedEdge[]
+    edges: JoinedEdge[],
+    view: GraphView
   ): LayoutNode[] {
     const places = getCellPlaces(activities, edges)
     const outside: LayoutNode[] = []
@@ -606,7 +742,7 @@ export class CamCanvas implements GraphCanvas {
     ) => {
       const existing = groups.get(key)
       if (existing) return existing.children!
-      const isPlain = this.view === 'boxes'
+      const isPlain = view === 'boxes'
       const group = {
         element: isPlain ? CellBox.createPlain(label, kind) : CellBox.create(label, kind),
         children: [],
@@ -647,11 +783,23 @@ export class CamCanvas implements GraphCanvas {
 
     // The other selected boxes follow the one that is dragged.
     let last = { x: 0, y: 0 }
+    /** The lines that move as a whole, or null when nothing has moved yet. */
+    let innerLines: dia.Link[] | null = null
     this.paper.on('element:pointerdown', ({ model }: dia.ElementView) => {
       last = model.position()
+      innerLines = null
     })
     this.paper.on('element:pointermove', ({ model }: dia.ElementView) => {
       const { x, y } = model.position()
+      innerLines ??= this.releaseLines(model)
+      for (const line of innerLines) {
+        const id = String(line.id)
+        const route = this.routes.get(id)
+        if (!route) continue
+        const moved = moveRoute(route, { x: x - last.x, y: y - last.y })
+        this.routes.set(id, moved)
+        setRoute(line, moved)
+      }
       if (this.selectedUids.includes(String(model.id))) {
         for (const uid of this.selectedUids) {
           const element = this.graph.getCell(uid)
@@ -663,6 +811,22 @@ export class CamCanvas implements GraphCanvas {
     // JointJS raises what is dragged, with its arrows, and leaves it there.
     this.paper.on('element:pointerup', () => {
       for (const cell of this.graph.getCells()) cell.set('z', this.stacking.get(cell.id))
+    })
+  }
+
+  /** Lines from what is dragged to the rest are straight from now on. Gives those within what is dragged. */
+  private releaseLines(dragged: dia.Element) {
+    const isSelected = this.selectedUids.includes(String(dragged.id))
+    const others = isSelected ? this.selectedUids.flatMap(uid => this.graph.getCell(uid) ?? []) : []
+    const movedIds = new Set(
+      [dragged, ...others]
+        .flatMap(cell => [cell, ...cell.getEmbeddedCells({ deep: true })])
+        .map(({ id }) => id)
+    )
+    return this.graph.getLinks().filter(line => {
+      const count = [line.source().id, line.target().id].filter(id => id && movedIds.has(id)).length
+      if (count === 1 && this.routes.delete(String(line.id))) clearRoute(line)
+      return count === 2
     })
   }
 

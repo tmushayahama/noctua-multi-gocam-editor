@@ -10,7 +10,7 @@ import { getTermKey, getTermLabel, getUnitFields, UNIT_FIELDS } from './unitFiel
 import type { LinkedGraph } from './unlinkedModels'
 
 /** The terms of a box in one field, each once, with the models that give it. */
-function getTerms({ activities }: JoinedActivity, field: UnitField) {
+export function getTerms({ activities }: JoinedActivity, field: UnitField) {
   const terms = new Map<string, { node: GraphNode; modelIds: Set<string> }>()
   for (const activity of activities) {
     for (const { node } of getUnitFields(activity)[field]) {
@@ -22,34 +22,62 @@ function getTerms({ activities }: JoinedActivity, field: UnitField) {
   return [...terms.values()]
 }
 
-const TABLE_FIELDS: UnitField[] = ['enabler', 'function', 'process', 'location', 'cellType']
+const SHARED_FIELDS: UnitField[] = ['enabler', 'function', 'process', 'location', 'cellType']
 
-/** The shared boxes of units as tab-separated text, with a row for each. */
-export function getSharedTable(graph: JoinedGraph, models: GraphModel[]): string {
+/** The papers and other sources that a box gives as evidence. */
+export const getReferences = ({ activities }: JoinedActivity) => [
+  ...new Set(
+    activities
+      .flatMap(({ edges, connections }) => [...edges, ...connections])
+      .flatMap(({ evidence }) => evidence.map(({ reference }) => reference))
+      .filter(Boolean)
+  ),
+]
+
+/** Boxes as tab-separated text, with a row for each, and the name and ID of each term. */
+function getBoxTable(
+  boxes: JoinedActivity[],
+  models: GraphModel[],
+  fields: UnitField[],
+  hasReferences: boolean
+): string {
   const header = [
-    ...TABLE_FIELDS.flatMap(field => [UNIT_FIELDS[field], `${UNIT_FIELDS[field]} ID`]),
+    ...fields.flatMap(field => [UNIT_FIELDS[field], `${UNIT_FIELDS[field]} ID`]),
+    ...(hasReferences ? ['References'] : []),
     'Number of models',
     'Model IDs',
     'Models',
   ]
-  const rows = getSharedGraph(graph)
-    .activities.filter(({ type }) => type === ActivityType.ACTIVITY)
-    .map(box => {
-      const modelIds = getModelIds(box.activities)
-      return [
-        ...TABLE_FIELDS.flatMap(field => {
-          const nodes = getTerms(box, field).map(({ node }) => node)
-          return [nodes.map(getTermLabel), nodes.map(getTermKey)]
-        }),
-        [String(modelIds.length)],
-        modelIds,
-        modelIds.map(modelId => models.find(({ id }) => id === modelId)?.title || modelId),
-      ].map(values => values.join('; '))
-    })
+  const rows = boxes.map(box => {
+    const modelIds = getModelIds(box.activities)
+    return [
+      ...fields.flatMap(field => {
+        const nodes = getTerms(box, field).map(({ node }) => node)
+        return [nodes.map(getTermLabel), nodes.map(getTermKey)]
+      }),
+      ...(hasReferences ? [getReferences(box)] : []),
+      [String(modelIds.length)],
+      modelIds,
+      modelIds.map(modelId => models.find(({ id }) => id === modelId)?.title || modelId),
+    ].map(values => values.join('; '))
+  })
   return [header, ...rows]
     .map(cells => cells.map(cell => cell.replace(/\s+/g, ' ')).join('\t') + '\n')
     .join('')
 }
+
+/** The shared boxes of units. */
+export const getSharedTable = (graph: JoinedGraph, models: GraphModel[]) =>
+  getBoxTable(
+    getSharedGraph(graph).activities.filter(({ type }) => type === ActivityType.ACTIVITY),
+    models,
+    SHARED_FIELDS,
+    false
+  )
+
+/** Everything known about these boxes. */
+export const getFullTable = (boxes: JoinedActivity[], models: GraphModel[]) =>
+  getBoxTable(boxes, models, Object.keys(UNIT_FIELDS) as UnitField[], true)
 
 const toTerm = (node: GraphNode) => ({ id: getTermKey(node), label: getTermLabel(node) })
 

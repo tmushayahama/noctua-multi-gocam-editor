@@ -1,8 +1,8 @@
 import type { DrawnGraph, GraphLayout, GraphStyle } from './camCanvas'
 import type { DrawnModel } from './modelBoxes'
 
-/** The viewers of the graph. The names are part of shared links. */
-export type GraphView = 'boxes' | 'network' | 'cell'
+/** The viewers of the graph. The names are part of shared links. The table is no drawing. */
+export type GraphView = 'boxes' | 'network' | 'cell' | 'table'
 
 export interface DrawOptions {
   view: GraphView
@@ -22,6 +22,8 @@ export interface GraphCanvas {
   onShowModel: (modelId: string) => void
   /** Called with the zoom, where 1 is life-size. */
   onZoom: (scale: number) => void
+  /** Called when it starts and stops working out where everything goes. */
+  onArrange?: (isArranging: boolean) => void
 
   draw(graph: DrawnGraph, options: DrawOptions): void
   setStyle(style: GraphStyle): void
