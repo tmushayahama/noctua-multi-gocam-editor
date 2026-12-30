@@ -109,9 +109,12 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
     }
   }, [canvasRef, dispatch, isNetwork])
 
+  // With another viewer, the old canvas is destroyed before the effects below run, but still in the
+  // state. The ref is already empty then.
+
   // Once, when the last model is in, so the graph doesn't jump with each one.
   useEffect(() => {
-    if (isLoading || !canvas) return
+    if (isLoading || !canvas || canvas !== canvasRef.current) return
     canvas.draw(graph, {
       view,
       layout,
@@ -120,16 +123,17 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
       isUpdate: viewKey === drawnViewKey.current,
     })
     drawnViewKey.current = viewKey
-  }, [canvas, graph, view, layout, drawnModels, showsTerms, viewKey, isLoading])
+  }, [canvas, canvasRef, graph, view, layout, drawnModels, showsTerms, viewKey, isLoading])
 
   // After every render: a redraw makes new shapes, and unchanged ones cost nothing.
   useEffect(() => {
+    if (!canvas || canvas !== canvasRef.current) return
     const boxUids = findBoxes(graph, selectedUids).map(({ uid }) => uid)
     const arrowUid = findArrow(graph, selectedUids)?.uid ?? []
     const linkUids = [...graph.chemicalLinks, ...graph.proteinLinks]
       .map(({ uid }) => uid)
       .filter(uid => selectedUids.includes(uid))
-    canvas?.setStyle({
+    canvas.setStyle({
       selectedUids: boxUids.concat(arrowUid, linkUids),
       colorBy,
       highlightedModelId,
@@ -139,8 +143,8 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
 
   // A box that was just added can be anywhere.
   useEffect(() => {
-    canvas?.reveal(selectedUids)
-  }, [canvas, selectedUids])
+    if (canvas === canvasRef.current) canvas?.reveal(selectedUids)
+  }, [canvas, canvasRef, selectedUids])
 
   return (
     <>
