@@ -67,6 +67,7 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
   const showsTerms = useAppSelector(selectShowsTerms)
   const [canvas, setCanvas] = useState<GraphCanvas | null>(null)
   const [hidesHint, setHidesHint] = useState(false)
+  const [isArranging, setIsArranging] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const zoomRef = useRef<HTMLSpanElement>(null)
@@ -95,6 +96,7 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
         canvas.onZoom = scale => {
           if (zoomRef.current) zoomRef.current.textContent = `${Math.round(scale * 100)}%`
         }
+        canvas.onArrange = setIsArranging
         canvasRef.current = canvas
         drawnViewKey.current = ''
         setCanvas(canvas)
@@ -106,6 +108,7 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
       canvas?.destroy()
       canvasRef.current = null
       setCanvas(null)
+      setIsArranging(false)
     }
   }, [canvasRef, dispatch, isNetwork])
 
@@ -158,10 +161,10 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
         className="pointer-events-none relative min-h-0 flex-1 *:pointer-events-auto"
         ref={frameRef}
       >
-        {isLoading && (
+        {(isLoading || isArranging) && (
           <p className="absolute top-3 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-white px-4 py-2 text-[13px] font-medium shadow-panel">
             <Loader type="dots" size={26} />
-            Loading models...
+            {isLoading ? 'Loading models...' : 'Arranging the graph...'}
           </p>
         )}
         {!isLoading &&

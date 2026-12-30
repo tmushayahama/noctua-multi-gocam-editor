@@ -288,4 +288,5 @@ that is an input in the host model.
 - [x] Plain boxes like in the curators' prototype as the default, a network of models or units, and the cell drawing as an
       option
 - [x] Relations with the colors, dashes and ends of the GO-CAM viewer, as in the Alliance pathway preview
+- [x] Lines that go around the boxes, and a graph that opens as a whole when its names can be read
 - [ ] Lists that are kept in Noctua, so they are there on another computer. Noctua has no place for them yet

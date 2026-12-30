@@ -42,11 +42,14 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
 A box can hold several units of one model (`copies.ts`), so a box and a model don't name one unit: pass
 its `uid`, and count models with `getModelIds`.
 
-Three viewers draw the same graph behind one interface, `GraphCanvas`. `camCanvas.ts` (`@joint/core` 4, laid out with
-`dagre`) draws "Boxes", the default, with `plainShapes.ts`, and "Cell drawing" with `shapes.ts` and `blobs.ts`.
+Three viewers draw the same graph behind one interface, `GraphCanvas`. `camCanvas.ts` (`@joint/core` 4)
+draws "Boxes", the default, with `plainShapes.ts`, and "Cell drawing" with `shapes.ts` and `blobs.ts`.
 `networkCanvas.ts` (Cytoscape, loaded when needed) draws "Network". What is drawn, such as a new kind of link, has to
 be added to both. How a relation looks is in `relationStyles.ts`, copied from the GO-CAM viewer (`go-gocam-viewer`) so it
 matches the Alliance preview: solid or dashed is a relation, dotted is what the app works out itself.
+
+"Boxes" is laid out by ELK (`routedLayout.ts`), which routes the lines around the boxes. It runs in a worker, so a drawing
+comes later than `draw` is called. Above 130 boxes, in the cell drawing, and when ELK fails, `layout.ts` (`dagre`) does it.
 
 The page is navy, pale blue and gold, and gold is where models meet. The curators want it plain and professional, like
 their prototype: rounded shapes only in "Cell drawing". A model has the same number and color everywhere. Colors come
