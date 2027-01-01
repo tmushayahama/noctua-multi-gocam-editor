@@ -55,6 +55,9 @@ The page is navy, pale blue and gold, and gold is where models meet. The curator
 their prototype: rounded shapes only in "Cell drawing". A model has the same number and color everywhere. Colors come
 from `graph/colors.ts` and `index.css`. The graph lies behind the panels, so fit and center it in the free part (`frame`).
 
+At most 47 models can be open together (`limits.ts`), to protect the Noctua server. `useOpenModels` sees to it, so open
+models only through that hook.
+
 A save changes one model, and every request needs an ID from `createPacketId()`, or the page reports its own change as someone else's.
 
 RTK Query endpoints are injected into the one `apiService` and pass absolute URLs. New slices are registered in `store.ts`.

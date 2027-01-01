@@ -1,6 +1,7 @@
 import type React from 'react'
 import { useState } from 'react'
 import { Button, Checkbox } from '@mantine/core'
+import { MAX_OPEN_MODELS } from '../data/limits'
 import { getStateColor } from '../data/stateColors'
 import { useOpenModels } from '../hooks/useOpenModels'
 import { useUserNames } from '../hooks/useUserNames'
@@ -41,7 +42,10 @@ const FoundModels: React.FC<FoundModelsProps> = ({
   const { models, total } = data
   const isChosen = (id: string) => chosen.some(model => model.id === id)
   const free = models.filter(({ id }) => !openIds.includes(id))
-  const isAllChosen = free.length > 0 && free.every(({ id }) => isChosen(id))
+  const others = chosen.filter(({ id }) => free.every(model => model.id !== id))
+  const fitting = free.slice(0, MAX_OPEN_MODELS - others.length)
+  const isAllChosen = fitting.every(({ id }) => isChosen(id))
+  const isFull = chosen.length >= MAX_OPEN_MODELS
 
   return (
     <>
@@ -50,19 +54,23 @@ const FoundModels: React.FC<FoundModelsProps> = ({
           {total.toLocaleString()} {total === 1 ? 'model' : 'models'}
         </b>
         <span className="text-ink-soft">latest first</span>
-        {free.length > 1 && (
+        {fitting.length > 1 && (
           <Button
             size="compact-xs"
             variant="subtle"
             className="ml-auto"
             onClick={() =>
               onChosenChange([
-                ...chosen.filter(({ id }) => free.every(model => model.id !== id)),
-                ...(isAllChosen ? [] : free.map(({ id, title, state }) => ({ id, title, state }))),
+                ...others,
+                ...(isAllChosen
+                  ? []
+                  : fitting.map(({ id, title, state }) => ({ id, title, state }))),
               ])
             }
           >
-            {isAllChosen ? 'Select none of these' : `Select these ${free.length}`}
+            {isAllChosen
+              ? 'Select none of these'
+              : `Select ${fitting.length < free.length ? 'the first' : 'these'} ${fitting.length}`}
           </Button>
         )}
       </div>
@@ -80,7 +88,7 @@ const FoundModels: React.FC<FoundModelsProps> = ({
                 className="mt-2.5"
                 aria-label={title || id}
                 checked={isOpen || isChosen(id)}
-                disabled={isOpen}
+                disabled={isOpen || (isFull && !isChosen(id))}
                 onChange={({ currentTarget }) =>
                   onChosenChange(
                     currentTarget.checked

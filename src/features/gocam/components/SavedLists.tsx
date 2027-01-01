@@ -42,8 +42,9 @@ const SavedLists: React.FC<{ onOpened: () => void }> = ({ onOpened }) => {
       dispatch(showToast({ message: `No model IDs in ${file.name}.`, severity: 'error' }))
       return
     }
-    addModels(ids)
-    dispatch(showToast({ message: `Opened ${count(ids)} from ${file.name}.` }))
+    if (addModels(ids)) {
+      dispatch(showToast({ message: `Opened ${count(ids)} from ${file.name}.` }))
+    }
     onOpened()
   }
 

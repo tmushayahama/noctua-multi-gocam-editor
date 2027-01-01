@@ -5,6 +5,7 @@ import { useHotkeys } from '@mantine/hooks'
 import { TbBookmarks, TbSearch } from 'react-icons/tb'
 import SimpleDialog from '@/@noctua.core/components/dialog/SimpleDialog'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import { MAX_OPEN_MODELS } from '../data/limits'
 import { useOpenModels } from '../hooks/useOpenModels'
 import { useSavedLists } from '../hooks/useSavedLists'
 import type { ModelFilter } from '../models/modelFilters'
@@ -48,6 +49,8 @@ const ModelPicker: React.FC = () => {
   const [chosen, setChosen] = useState<ListedModel[]>([])
   const [previewedId, setPreviewedId] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
+  const room = MAX_OPEN_MODELS - modelIds.length
+  const isOverfull = chosen.filter(({ id }) => !modelIds.includes(id)).length > room
 
   useHotkeys([['mod+K', () => dispatch(openPicker('search'))]])
 
@@ -187,6 +190,19 @@ const ModelPicker: React.FC = () => {
                   </Popover.Dropdown>
                 </Popover>
               )}
+              {isOverfull ? (
+                <span role="status" className="font-medium text-accent-900">
+                  {room === 0 ? 'No more fit' : `Only ${room} more ${room === 1 ? 'fits' : 'fit'}`}{' '}
+                  next to the {modelIds.length} open ones. At most {MAX_OPEN_MODELS} can be open
+                  together.
+                </span>
+              ) : (
+                chosen.length === MAX_OPEN_MODELS && (
+                  <span role="status" className="font-medium text-accent-900">
+                    That is the most that can be open together.
+                  </span>
+                )
+              )}
               <div className="ml-auto flex gap-2">
                 <Popover
                   opened={isSaving}
@@ -219,7 +235,7 @@ const ModelPicker: React.FC = () => {
                     Open only these
                   </Button>
                 )}
-                <Button disabled={chosen.length === 0} onClick={() => open(false)}>
+                <Button disabled={chosen.length === 0 || isOverfull} onClick={() => open(false)}>
                   {chosen.length > 1 ? `Open ${chosen.length} models` : 'Open'}
                 </Button>
               </div>
