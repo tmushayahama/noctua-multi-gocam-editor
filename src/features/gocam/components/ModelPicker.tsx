@@ -7,7 +7,7 @@ import SimpleDialog from '@/@noctua.core/components/dialog/SimpleDialog'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { useOpenModels } from '../hooks/useOpenModels'
 import { useSavedLists } from '../hooks/useSavedLists'
-import type { FilterParam, ModelFilter } from '../models/modelFilters'
+import type { ModelFilter } from '../models/modelFilters'
 import { addFilter } from '../models/modelFilters'
 import type { ListedModel } from '../models/savedList'
 import type { PickerTab } from '../slices/modelDialogsSlice'
@@ -19,9 +19,6 @@ import ModelPreview from './ModelPreview'
 import ModelSearchField from './ModelSearchField'
 import SavedLists from './SavedLists'
 import SaveListForm from './SaveListForm'
-
-/** Chosen by typing, so not visible in the lists at the side. */
-const TYPED: FilterParam[] = ['title', 'gp', 'term', 'pmid']
 
 const FIRST_PAGE = 25
 
@@ -51,7 +48,6 @@ const ModelPicker: React.FC = () => {
   const [chosen, setChosen] = useState<ListedModel[]>([])
   const [previewedId, setPreviewedId] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
-  const typedFilters = filters.filter(({ param }) => TYPED.includes(param))
 
   useHotkeys([['mod+K', () => dispatch(openPicker('search'))]])
 
@@ -59,7 +55,6 @@ const ModelPicker: React.FC = () => {
   const changeFilters = (changed: ModelFilter[]) => {
     setFilters(changed)
     setPreviewedId(null)
-    if (!changed.some(({ param }) => param === 'term')) setIsExact(false)
   }
   const open = (isReplacing: boolean) => {
     if (isReplacing) {
@@ -93,7 +88,7 @@ const ModelPicker: React.FC = () => {
         </Tabs>
       }
     >
-      <div className="flex h-[78vh] min-h-0 flex-col">
+      <div className="flex h-[82vh] min-h-0 flex-col">
         {tab === 'lists' ? (
           <SavedLists onOpened={close} />
         ) : (
@@ -106,39 +101,43 @@ const ModelPicker: React.FC = () => {
                   close()
                 }}
               />
-              {filters.length > 0 && (
+              {(filters.length > 0 || isExact) && (
                 <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                  {typedFilters.map((filter, index) => (
-                    <span
-                      key={`${filter.param} ${filter.value}`}
-                      className="flex items-center gap-1.5"
+                  <span className="text-ink-soft">Filtered by</span>
+                  {filters.map(filter => (
+                    <Pill
+                      key={`${filter.field} ${filter.value}`}
+                      size="md"
+                      withRemoveButton
+                      className="bg-accent-200 font-medium text-accent-900"
+                      // Mantine leaves it out for the keyboard and screen readers.
+                      removeButtonProps={{
+                        'aria-label': `Remove ${filter.label}`,
+                        'aria-hidden': false,
+                        tabIndex: 0,
+                      }}
+                      onRemove={() => changeFilters(filters.filter(other => other !== filter))}
                     >
-                      {index > 0 && <span className="text-ink-soft">and</span>}
-                      <Pill
-                        size="md"
-                        withRemoveButton
-                        className="bg-accent-200 font-medium text-accent-900"
-                        // Mantine leaves it out for the keyboard and screen readers.
-                        removeButtonProps={{
-                          'aria-label': `Remove ${filter.label}`,
-                          'aria-hidden': false,
-                          tabIndex: 0,
-                        }}
-                        onRemove={() => changeFilters(filters.filter(other => other !== filter))}
-                      >
-                        {filter.param === 'title' && 'Title: '}
-                        {filter.label}
-                      </Pill>
-                    </span>
+                      {filter.field === 'title' && 'Title: '}
+                      {filter.label}
+                    </Pill>
                   ))}
-                  <Button size="compact-xs" variant="subtle" onClick={() => changeFilters([])}>
+                  {isExact && <span className="text-ink-soft">exact terms only</span>}
+                  <Button
+                    size="compact-xs"
+                    variant="subtle"
+                    onClick={() => {
+                      changeFilters([])
+                      setIsExact(false)
+                    }}
+                  >
                     Clear all filters
                   </Button>
                 </div>
               )}
             </div>
             <div className="flex min-h-0 flex-1">
-              <div className="w-60 shrink-0 overflow-y-auto border-r border-line p-5">
+              <div className="w-72 shrink-0 overflow-y-auto border-r border-line px-5 py-3.5">
                 <ModelFilters
                   filters={filters}
                   onChange={changeFilters}

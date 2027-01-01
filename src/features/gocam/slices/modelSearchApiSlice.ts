@@ -1,6 +1,6 @@
 import { ENVIRONMENT } from '@/@noctua.core/data/constants'
 import apiService from '@/app/store/apiService'
-import type { ModelFilter } from '../models/modelFilters'
+import type { FilterField, ModelFilter } from '../models/modelFilters'
 
 export interface FoundModel {
   id: string
@@ -22,18 +22,37 @@ interface ModelSearchArg {
 
 const SEARCH_URL = `${ENVIRONMENT.globalBaristaLocation}/search/models`
 
+/** Where the name of a field is not the name that the search of Noctua has for it. */
+const SEARCH_PARAMS: Partial<Record<FilterField, string>> = { obsolete: 'term', chemical: 'term' }
+
+/** The day before or after this one. */
+const moveDay = (date: string, days: number) => {
+  const moved = new Date(`${date}T00:00:00Z`)
+  moved.setUTCDate(moved.getUTCDate() + days)
+  return moved.toISOString().slice(0, 10)
+}
+
+/** Noctua leaves out the first and the last day of a period. */
+const toSearchValue = ({ field, value }: ModelFilter) => {
+  if (field === 'date') return moveDay(value, -1)
+  return field === 'dateend' ? moveDay(value, 1) : value
+}
+
 const modelSearchApi = apiService.injectEndpoints({
   endpoints: builder => ({
     /** The latest models that match, and how many there are in all. */
     searchModels: builder.query<{ models: FoundModel[]; total: number }, ModelSearchArg>({
       async queryFn({ filters, isExact, limit }, _api, _extraOptions, baseQuery) {
         const hasOnlyEnd =
-          filters.some(({ param }) => param === 'dateend') &&
-          !filters.some(({ param }) => param === 'date')
+          filters.some(({ field }) => field === 'dateend') &&
+          !filters.some(({ field }) => field === 'date')
         const search = (params: Record<string, string>) =>
           baseQuery(
             `${SEARCH_URL}?${new URLSearchParams([
-              ...filters.map(({ param, value }) => [param, value]),
+              ...filters.map(filter => [
+                SEARCH_PARAMS[filter.field] ?? filter.field,
+                toSearchValue(filter),
+              ]),
               // Noctua ignores the end of a period without a start.
               ...(hasOnlyEnd ? [['date', '1900-01-01']] : []),
               ...(isExact ? [] : [['expand', '']]),

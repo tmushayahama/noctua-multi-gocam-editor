@@ -1,11 +1,8 @@
 import type React from 'react'
 import { useState } from 'react'
 import { Select } from '@mantine/core'
-import { useDebouncedValue } from '@mantine/hooks'
 import type { Entity, Term } from '@/features/gocam/models/cam'
-import { useSearchTermsQuery } from '../slices/termSearchApiSlice'
-
-const MIN_LENGTH = 3
+import { useTermSearch } from '../hooks/useTermSearch'
 
 interface TermSearchProps {
   label: string
@@ -28,15 +25,10 @@ const TermSearch: React.FC<TermSearchProps> = ({
   ...rest
 }) => {
   const [text, setText] = useState(value?.label ?? '')
-  const [searched] = useDebouncedValue(text.trim(), 300)
-  const isShort = searched.length < MIN_LENGTH
-  const {
-    currentData: results = [],
-    isFetching,
-    isError,
-  } = useSearchTermsQuery(
-    { text: searched, rootTypeIds, excludedRootTypeIds },
-    { skip: isShort || searched === value?.label }
+  const { results, message } = useTermSearch(
+    text,
+    { rootTypeIds, excludedRootTypeIds },
+    value?.label
   )
   const options = results.map(({ id, label, isDisabled }) => ({
     value: id,
@@ -65,15 +57,7 @@ const TermSearch: React.FC<TermSearchProps> = ({
       }}
       allowDeselect={false}
       maxDropdownHeight={280}
-      nothingFoundMessage={
-        isShort
-          ? `Type at least ${MIN_LENGTH} letters.`
-          : isFetching || searched !== text.trim()
-            ? 'Searching...'
-            : isError
-              ? "Couldn't search."
-              : 'Nothing found.'
-      }
+      nothingFoundMessage={message}
       renderOption={({ option }) => (
         <div>
           {option.label} <span className="text-xs text-ink-soft">{option.value}</span>

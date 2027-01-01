@@ -282,8 +282,8 @@ that is an input in the host model.
 
 # Workspace: choose models, keep them, and look at them in other ways
 
-- [x] A popup to find models by gene, term, chemical, curator, group, species, state, date or title, with a preview that
-      says what a model shares with the open ones
+- [x] A popup to find models, with the fields of the landing page (such as gene, term, model ID, title and contributor),
+      one field for all of them, and a preview that says what a model shares with the open ones
 - [x] Lists of models under a name, kept in the browser, and downloaded or opened as a file
 - [x] Plain boxes like in the curators' prototype as the default, a network of models or units, and the cell drawing as an
       option

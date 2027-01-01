@@ -13,6 +13,7 @@ export enum RootTypes {
   CHEMICAL_ENTITY = 'CHEBI:24431',
   EVIDENCE = 'ECO:0000000',
   ANATOMICAL_ENTITY = 'UBERON:0001062',
+  LIFE_CYCLE_STAGE = 'UBERON:0000105',
 }
 
 /** A term or a relation. */

@@ -4,7 +4,7 @@ import { Combobox, TextInput, useCombobox } from '@mantine/core'
 import { TbSearch } from 'react-icons/tb'
 import { useSearchSuggestions } from '../hooks/useSearchSuggestions'
 import { useUserNames } from '../hooks/useUserNames'
-import type { FilterParam, ModelFilter } from '../models/modelFilters'
+import type { FilterField, ModelFilter } from '../models/modelFilters'
 import { readModelIds, readReference } from '../services/modelSearchText'
 
 interface SuggestionGroup {
@@ -15,7 +15,7 @@ interface SuggestionGroup {
 const OPEN_IDS = 'open'
 const MAX_NAMES = 5
 
-const getKey = ({ param, value }: ModelFilter) => `${param} ${value}`
+const getKey = ({ field, value }: ModelFilter) => `${field} ${value}`
 
 interface ModelSearchFieldProps {
   onChoose: (filter: ModelFilter) => void
@@ -34,7 +34,7 @@ const ModelSearchField: React.FC<ModelSearchFieldProps> = ({ onChoose, onOpenIds
   const { groups, isSearching, isError } = useSearchSuggestions(modelIds.length > 0 ? '' : text)
 
   const findNames = (
-    param: FilterParam,
+    field: FilterField,
     choices: { value: string; label?: string; other?: string }[]
   ) =>
     typed.length < 2
@@ -44,20 +44,20 @@ const ModelSearchField: React.FC<ModelSearchFieldProps> = ({ onChoose, onOpenIds
             `${label} ${other}`.toLowerCase().includes(typed.toLowerCase())
           )
           .slice(0, MAX_NAMES)
-          .map(({ value, label = value }) => ({ filter: { param, value, label } }))
+          .map(({ value, label = value }) => ({ filter: { field, value, label } }))
 
   const allGroups: SuggestionGroup[] = [
     {
       label: 'Models',
       suggestions: [
         ...(reference
-          ? [{ filter: { param: 'pmid' as const, value: reference, label: reference } }]
+          ? [{ filter: { field: 'pmid' as const, value: reference, label: reference } }]
           : []),
-        { filter: { param: 'title', value: typed, label: `“${typed}”` }, hint: 'in the title' },
+        { filter: { field: 'title', value: typed, label: `“${typed}”` }, hint: 'in the title' },
       ],
     },
     {
-      label: 'Curators',
+      label: 'Contributors',
       suggestions: findNames(
         'contributor',
         contributors.map(({ uri, name }) => ({ value: uri, label: name }))
@@ -70,10 +70,10 @@ const ModelSearchField: React.FC<ModelSearchFieldProps> = ({ onChoose, onOpenIds
         userGroups.map(({ id, label, shorthand }) => ({ value: id, label, other: shorthand }))
       ),
     },
-    ...groups.map(({ label, param, terms }) => ({
+    ...groups.map(({ label, field, terms }) => ({
       label,
       suggestions: terms.map(term => ({
-        filter: { param, value: term.id, label: term.label },
+        filter: { field, value: term.id, label: term.label },
         hint: term.id,
       })),
     })),
@@ -116,7 +116,7 @@ const ModelSearchField: React.FC<ModelSearchFieldProps> = ({ onChoose, onOpenIds
           radius="xl"
           data-autofocus
           aria-label="Find models"
-          placeholder="Gene, term, chemical, curator, group, title, PMID or model IDs"
+          placeholder="Gene, term, chemical, contributor, group, title, PMID or model IDs"
           leftSection={<TbSearch size={19} className="text-accent-700" />}
           value={text}
           onChange={event => {

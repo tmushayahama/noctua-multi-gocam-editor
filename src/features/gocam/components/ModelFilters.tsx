@@ -1,20 +1,53 @@
 import type React from 'react'
-import { Button, Checkbox, MultiSelect, TextInput } from '@mantine/core'
+import type { ReactNode } from 'react'
+import { useState } from 'react'
+import { Button, Checkbox } from '@mantine/core'
 import { useAppSelector } from '@/app/hooks'
 import { selectAuthUser } from '@/features/auth/slices/authSlice'
 import { useUserNames } from '../hooks/useUserNames'
-import type { FilterParam, ModelFilter } from '../models/modelFilters'
+import type { FilterField, ModelFilter } from '../models/modelFilters'
 import { addFilter } from '../models/modelFilters'
+import { parseModelIds } from '../services/addressParams'
+import { readReference } from '../services/modelSearchText'
 import { useGetSpeciesNamesQuery } from '../slices/speciesApiSlice'
+import type { Choice } from './ModelFilterFields'
+import { DateField, ListField, TermField, TextField } from './ModelFilterFields'
 
-const STATES = ['production', 'review', 'development', 'internal_test', 'template']
+const STATES: Choice[] = [
+  { value: 'development', label: 'Development' },
+  { value: 'production', label: 'Production' },
+  { value: 'review', label: 'Review' },
+  { value: 'delete', label: 'Delete' },
+  { value: 'template', label: 'Template' },
+  { value: 'internal_test', label: 'Internal test' },
+]
 
-interface Choice {
-  value: string
-  label: string
-}
+const DATES: FilterField[] = ['exactdate', 'date', 'dateend']
 
 const toSorted = (choices: Choice[]) => choices.sort((a, b) => a.label.localeCompare(b.label))
+
+const toIds = (text: string) => parseModelIds(text).map(id => ({ value: id, label: id }))
+
+const toReference = (text: string) => {
+  const reference = readReference(text) ?? text.trim()
+  return [{ value: reference, label: reference }]
+}
+
+const toTitle = (text: string) => [{ value: text.trim(), label: `“${text.trim()}”` }]
+
+const Section: React.FC<{ title: string; setting?: ReactNode; children: ReactNode }> = ({
+  title,
+  setting,
+  children,
+}) => (
+  <section aria-label={title}>
+    <div className="mb-2 flex items-center justify-between gap-2">
+      <h3 className="font-display text-sm font-semibold">{title}</h3>
+      {setting}
+    </div>
+    <div className="flex flex-col gap-2">{children}</div>
+  </section>
+)
 
 interface ModelFiltersProps {
   filters: ModelFilter[]
@@ -23,7 +56,7 @@ interface ModelFiltersProps {
   onExactChange: (isExact: boolean) => void
 }
 
-/** Lists to narrow the search with. What is typed is a filter too, and shown above the results. */
+/** A field for everything that models can be found by, in the groups of the landing page of Noctua. */
 const ModelFilters: React.FC<ModelFiltersProps> = ({
   filters,
   onChange,
@@ -33,118 +66,140 @@ const ModelFilters: React.FC<ModelFiltersProps> = ({
   const user = useAppSelector(selectAuthUser)
   const { data: speciesNames = {} } = useGetSpeciesNamesQuery()
   const { contributors, groups } = useUserNames()
+  const hasPeriod = filters.some(({ field }) => field === 'date' || field === 'dateend')
+  const [isPeriodWanted, setIsPeriodWanted] = useState(false)
+  const isPeriod = isPeriodWanted || hasPeriod
 
-  const getChosen = (param: FilterParam) => filters.filter(filter => filter.param === param)
-  const without = (param: FilterParam) => filters.filter(filter => filter.param !== param)
-
-  const lists: { param: FilterParam; label: string; choices: Choice[]; combined: string }[] = [
-    {
-      param: 'contributor',
-      label: 'Curator',
-      choices: toSorted(contributors.map(({ uri, name }) => ({ value: uri, label: name ?? uri }))),
-      combined: 'any of these',
-    },
-    {
-      param: 'group',
-      label: 'Group',
-      choices: toSorted(groups.map(({ id, label }) => ({ value: id, label }))),
-      combined: 'any of these',
-    },
-    {
-      param: 'taxon',
-      label: 'Species',
-      choices: toSorted(
-        Object.entries(speciesNames).map(([value, label]) => ({ value, label: label ?? value }))
-      ),
-      combined: 'all of these',
-    },
-    {
-      param: 'state',
-      label: 'State',
-      choices: STATES.map(state => ({ value: state, label: state.replace('_', ' ') })),
-      combined: 'any of these',
-    },
-  ]
-  const dates: { param: 'date' | 'dateend'; label: string }[] = [
-    { param: 'date', label: 'Changed from' },
-    { param: 'dateend', label: 'Changed until' },
-  ]
+  const shared = { filters, onChange }
   const mine: ModelFilter | null = user && {
-    param: 'contributor',
+    field: 'contributor',
     value: user.uri,
     label: user.name ?? user.uri,
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-3.5">
       {mine && (
         <Button
           variant="light"
           fullWidth
-          onClick={() => onChange(addFilter(without('contributor'), mine))}
+          onClick={() =>
+            onChange(
+              addFilter(
+                filters.filter(({ field }) => field !== 'contributor'),
+                mine
+              )
+            )
+          }
         >
           My models
         </Button>
       )}
-      {lists.map(({ param, label, choices, combined }) => {
-        const chosen = getChosen(param)
-        // Someone can be chosen who is not in the list of Noctua.
-        const others = chosen.filter(({ value }) => choices.every(choice => choice.value !== value))
-        return (
-          <MultiSelect
-            key={param}
+      <Section
+        title="Annotations"
+        setting={
+          <Checkbox
             size="xs"
-            searchable
-            clearable
-            hidePickedOptions
-            label={
-              <>
-                {label}
-                {chosen.length > 1 && (
-                  <span className="font-normal text-ink-soft"> · {combined}</span>
-                )}
-              </>
-            }
-            aria-label={label}
-            placeholder={chosen.length > 0 ? undefined : 'Any'}
-            nothingFoundMessage="Nothing found"
-            limit={100}
-            data={[...choices, ...others.map(({ value, label }) => ({ value, label }))]}
-            value={chosen.map(({ value }) => value)}
-            onChange={values =>
-              onChange([
-                ...without(param),
-                ...values.map(value => ({
-                  param,
-                  value,
-                  label: [...choices, ...others].find(choice => choice.value === value)!.label,
-                })),
-              ])
-            }
+            label="Exact term"
+            title="Leave out models that only have a more specific term"
+            checked={isExact}
+            onChange={({ currentTarget }) => onExactChange(currentTarget.checked)}
           />
-        )
-      })}
-      <div className="flex flex-col gap-3">
-        {dates.map(({ param, label }) => (
-          <TextInput
-            key={param}
-            type="date"
-            label={label}
-            value={getChosen(param)[0]?.value ?? ''}
-            onChange={({ currentTarget: { value } }) =>
-              onChange(value ? addFilter(filters, { param, value, label }) : without(param))
-            }
-          />
-        ))}
-      </div>
-      {getChosen('term').length > 0 && (
-        <Checkbox
-          size="xs"
-          label="Only this exact term, not more specific ones"
-          checked={isExact}
-          onChange={event => onExactChange(event.currentTarget.checked)}
+        }
+      >
+        <TermField field="term" label="Any ontology term" {...shared} />
+        <TermField field="obsolete" label="Obsolete GO term" {...shared} />
+        <TermField field="gp" label="Gene product" {...shared} />
+        <TermField field="chemical" label="Chemical" {...shared} />
+        <TextField
+          field="pmid"
+          label="Reference"
+          hint="PMID, DOI or GO_REF"
+          splitChars={[',']}
+          toChoices={toReference}
+          {...shared}
         />
-      )}
+        <ListField
+          field="taxon"
+          label="Organism"
+          choices={toSorted(
+            Object.entries(speciesNames).map(([value, label]) => ({ value, label: label ?? value }))
+          )}
+          {...shared}
+        />
+      </Section>
+      <Section title="Contributor">
+        <ListField
+          field="contributor"
+          label="Contributor"
+          choices={toSorted(
+            contributors.map(({ uri, name }) => ({ value: uri, label: name ?? uri }))
+          )}
+          {...shared}
+        />
+        <ListField
+          field="group"
+          label="Group"
+          choices={toSorted(groups.map(({ id, label }) => ({ value: id, label })))}
+          {...shared}
+        />
+      </Section>
+      <Section
+        title="Date last modified"
+        setting={
+          <Checkbox
+            size="xs"
+            label="Date range"
+            checked={isPeriod}
+            onChange={({ currentTarget }) => {
+              setIsPeriodWanted(currentTarget.checked)
+              // Only the dates that can be seen count.
+              if (filters.some(({ field }) => DATES.includes(field))) {
+                onChange(filters.filter(({ field }) => !DATES.includes(field)))
+              }
+            }}
+          />
+        }
+      >
+        {isPeriod ? (
+          <>
+            <DateField field="date" label="Start date" toLabel={day => `From ${day}`} {...shared} />
+            <DateField
+              field="dateend"
+              label="End date"
+              toLabel={day => `Until ${day}`}
+              {...shared}
+            />
+          </>
+        ) : (
+          <DateField
+            field="exactdate"
+            label="Exact date"
+            toLabel={day => `On ${day}`}
+            {...shared}
+          />
+        )}
+      </Section>
+      <Section title="Model">
+        <TextField
+          field="id"
+          label="Model IDs"
+          hint="One or more IDs"
+          splitChars={[',', ' ', '\n', '\t']}
+          toChoices={toIds}
+          {...shared}
+        />
+        <TextField
+          field="title"
+          label="Title"
+          hint="Words in the title"
+          splitChars={[]}
+          toChoices={toTitle}
+          isSingle
+          {...shared}
+        />
+        <ListField field="state" label="State" choices={STATES} {...shared} />
+      </Section>
     </div>
   )
 }
