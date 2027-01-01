@@ -14,6 +14,9 @@ export interface DrawOptions {
   isUpdate?: boolean
 }
 
+/** A place in the window, such as where the pointer is. */
+export type WindowPoint = Pick<MouseEvent, 'clientX' | 'clientY'>
+
 /** What every viewer can do, so the rest of the page doesn't know which one it has. */
 export interface GraphCanvas {
   /** Called with what is selected: boxes, by their first unit, or an arrow or link. */
@@ -25,8 +28,8 @@ export interface GraphCanvas {
 
   draw(graph: DrawnGraph, options: DrawOptions): void
   setStyle(style: GraphStyle): void
-  /** Zoom in or out around the middle of the view. */
-  zoomBy(factor: number): void
+  /** Zoom in or out around this place in the window, or else the middle of the view. */
+  zoomBy(factor: number, at?: WindowPoint): void
   fit(): void
   /** Bring boxes into view, as large as fits but not larger than life. */
   showBoxes(uids: string[]): void

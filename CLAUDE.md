@@ -51,6 +51,9 @@ matches the Alliance preview: solid or dashed is a relation, dotted is what the 
 `layout.ts` (`dagre`) places everything. In "Boxes", `softLines.ts` then draws each line as one curve that stays out of other
 boxes where it can. Right-angled lines were tried and looked bad, so keep them smooth, also while dragging.
 
+Scrolling zooms in every viewer (`wheelZoom.ts`), and dragging anything empty moves the view. The inside of a cell or model
+box counts as empty, so such a box moves by its title.
+
 The page is navy, pale blue and gold, and gold is where models meet. The curators want it plain and professional, like
 their prototype: rounded shapes only in "Cell drawing". A model has the same number and color everywhere. Colors come
 from `graph/colors.ts` and `index.css`. The graph lies behind the panels, so fit and center it in the free part (`frame`).

@@ -489,12 +489,12 @@ export class CellBox extends dia.Element {
       ...super.defaults,
       type: 'noctua.CellBox',
       attrs: {
-        root: { cursor: 'move' },
         body: { fill: 'none' },
-        lipids: { fill: 'none' },
-        outerHeads: { fill: 'none', strokeLinecap: 'round' },
-        innerHeads: { fill: 'none', strokeLinecap: 'round' },
+        lipids: { fill: 'none', cursor: 'move' },
+        outerHeads: { fill: 'none', strokeLinecap: 'round', cursor: 'move' },
+        innerHeads: { fill: 'none', strokeLinecap: 'round', cursor: 'move' },
         label: {
+          cursor: 'move',
           x: MODEL_FRAME.padding,
           y: MODEL_FRAME.titleHeight / 2 + 4,
           fontFamily: FONT_FAMILY,
