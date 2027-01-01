@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const PORT = 4212
+const PORT = 4205
 const baseURL = `http://localhost:${PORT}`
 
 export default defineConfig({

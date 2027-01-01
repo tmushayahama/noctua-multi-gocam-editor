@@ -7,6 +7,7 @@ import {
   selectHidesUnlinked,
   setHidesUnlinked,
 } from '@/features/pathway/slices/viewSlice'
+import { MAX_OPEN_MODELS } from '../data/limits'
 import { useOpenModels } from '../hooks/useOpenModels'
 import { parseModelIds } from '../services/addressParams'
 import ModelRow from './ModelRow'
@@ -21,7 +22,7 @@ interface ModelsPanelProps {
 const ModelsPanel: React.FC<ModelsPanelProps> = ({ unlinkedModelIds }) => {
   const dispatch = useAppDispatch()
   const hidesUnlinked = useAppSelector(selectHidesUnlinked)
-  const { modelIds, addModels, removeModel } = useOpenModels()
+  const { modelIds, leftOutCount, addModels, removeModel } = useOpenModels()
   const [text, setText] = useState('')
   const enteredIds = parseModelIds(text)
 
@@ -65,6 +66,15 @@ const ModelsPanel: React.FC<ModelsPanelProps> = ({ unlinkedModelIds }) => {
           Open
         </Button>
       </form>
+      {leftOutCount > 0 && (
+        <p
+          role="status"
+          className="mx-3 mb-3 rounded-lg bg-accent-100 px-3 py-2 text-xs leading-relaxed"
+        >
+          At most {MAX_OPEN_MODELS} models can be open together, so the last {leftOutCount} of this
+          link {leftOutCount === 1 ? 'is' : 'are'} left out.
+        </p>
+      )}
       <SpeciesNotice />
       {modelIds.length > 1 && (
         <Switch

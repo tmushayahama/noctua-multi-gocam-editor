@@ -8,14 +8,20 @@ export interface TermResult extends Term {
   isDisabled: boolean
 }
 
-interface TermSearchArg {
-  text: string
+/** Which terms are searched. */
+export interface TermScope {
   /** Terms below any of these. */
-  rootTypeIds: string[]
+  rootTypeIds?: string[]
   /** But not below any of these. */
   excludedRootTypeIds?: string[]
+  /** Only obsolete terms. These are below nothing. */
+  isObsolete?: boolean
   /** For genes, as thousands of species have one of the same name. */
   putsModelOrganismsFirst?: boolean
+}
+
+interface TermSearchArg extends TermScope {
+  text: string
 }
 
 interface GolrResponse {
@@ -44,7 +50,13 @@ const MODEL_ORGANISMS = 'Hsap Mmus Rnor Drer Dmel Cele Scer Spom Atha'
 const termSearchApi = apiService.injectEndpoints({
   endpoints: builder => ({
     searchTerms: builder.query<TermResult[], TermSearchArg>({
-      async queryFn({ text, rootTypeIds, excludedRootTypeIds = [], putsModelOrganismsFirst }) {
+      async queryFn({
+        text,
+        rootTypeIds = [],
+        excludedRootTypeIds = [],
+        isObsolete,
+        putsModelOrganismsFirst,
+      }) {
         const params = new URLSearchParams({
           q: toQuery(text),
           defType: 'edismax',
@@ -54,7 +66,9 @@ const termSearchApi = apiService.injectEndpoints({
         })
         const filters = [
           'document_category:"ontology_class"',
-          rootTypeIds.map(id => `isa_closure:"${id}"`).join(' OR '),
+          isObsolete
+            ? 'is_obsolete:true'
+            : rootTypeIds.map(id => `isa_closure:"${id}"`).join(' OR '),
           ...excludedRootTypeIds.map(id => `-isa_closure:"${id}"`),
         ]
         for (const filter of filters) params.append('fq', filter)

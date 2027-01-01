@@ -14,12 +14,12 @@ So far it opens models from a list of IDs, draws them as one graph with matching
 
 ## Commands
 
-- `npm run dev` — dev server on port **4212**, under `/workbench/noctua-multi-gocam-editor/`
+- `npm run dev` — dev server on port **4205**, under `/workbench/noctua-multi-gocam-editor/`
 - `npm run start` — same on host `0.0.0.0` (variants: `start:development`, `start:staging`, `start:production`)
 - `npm run build` — type-check, then build into `workbenches/noctua-multi-gocam-editor/public`
 - `npm run build:beta-test` — same into `workbenches/noctua-multi-gocam-editor-beta/public`, in `staging` mode
 - `npm run test` — Vitest (only `tests/**/*.test.{ts,tsx}`); single file: `npx vitest run tests/app/Toolbar.test.tsx`
-- `npm run test:e2e` — Playwright; stop any dev server on 4212 first, since it is reused
+- `npm run test:e2e` — Playwright; stop any dev server on 4205 first, since it is reused
 - `npm run lint` / `lint:fix`, `npm run format`, `npm run type-check`
 - There is no CI until the repository moves to `geneontology`, so run type-check, lint, unit tests and a build before a pull request. The full CI to bring back then is `.github/workflows/` in commit `0f4dc1a`.
 
@@ -48,12 +48,15 @@ draws "Boxes", the default, with `plainShapes.ts`, and "Cell drawing" with `shap
 be added to both. How a relation looks is in `relationStyles.ts`, copied from the GO-CAM viewer (`go-gocam-viewer`) so it
 matches the Alliance preview: solid or dashed is a relation, dotted is what the app works out itself.
 
-"Boxes" is laid out by ELK (`routedLayout.ts`), which routes the lines around the boxes. It runs in a worker, so a drawing
-comes later than `draw` is called. Above 130 boxes, in the cell drawing, and when ELK fails, `layout.ts` (`dagre`) does it.
+`layout.ts` (`dagre`) places everything. In "Boxes", `softLines.ts` then draws each line as one curve that stays out of other
+boxes where it can. Right-angled lines were tried and looked bad, so keep them smooth, also while dragging.
 
 The page is navy, pale blue and gold, and gold is where models meet. The curators want it plain and professional, like
 their prototype: rounded shapes only in "Cell drawing". A model has the same number and color everywhere. Colors come
 from `graph/colors.ts` and `index.css`. The graph lies behind the panels, so fit and center it in the free part (`frame`).
+
+At most 47 models can be open together (`limits.ts`), to protect the Noctua server. `useOpenModels` sees to it, so open
+models only through that hook.
 
 A save changes one model, and every request needs an ID from `createPacketId()`, or the page reports its own change as someone else's.
 

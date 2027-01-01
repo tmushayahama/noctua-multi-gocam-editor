@@ -22,8 +22,6 @@ export interface GraphCanvas {
   onShowModel: (modelId: string) => void
   /** Called with the zoom, where 1 is life-size. */
   onZoom: (scale: number) => void
-  /** Called when it starts and stops working out where everything goes. */
-  onArrange?: (isArranging: boolean) => void
 
   draw(graph: DrawnGraph, options: DrawOptions): void
   setStyle(style: GraphStyle): void
