@@ -7,7 +7,7 @@ import fs from 'fs'
 import tsChecker from 'vite-plugin-checker'
 import { visualizer } from 'rollup-plugin-visualizer'
 
-const PORT = 4212
+const PORT = 4205
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')

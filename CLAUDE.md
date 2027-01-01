@@ -14,12 +14,12 @@ So far it opens models from a list of IDs, draws them as one graph with matching
 
 ## Commands
 
-- `npm run dev` — dev server on port **4212**, under `/workbench/noctua-multi-gocam-editor/`
+- `npm run dev` — dev server on port **4205**, under `/workbench/noctua-multi-gocam-editor/`
 - `npm run start` — same on host `0.0.0.0` (variants: `start:development`, `start:staging`, `start:production`)
 - `npm run build` — type-check, then build into `workbenches/noctua-multi-gocam-editor/public`
 - `npm run build:beta-test` — same into `workbenches/noctua-multi-gocam-editor-beta/public`, in `staging` mode
 - `npm run test` — Vitest (only `tests/**/*.test.{ts,tsx}`); single file: `npx vitest run tests/app/Toolbar.test.tsx`
-- `npm run test:e2e` — Playwright; stop any dev server on 4212 first, since it is reused
+- `npm run test:e2e` — Playwright; stop any dev server on 4205 first, since it is reused
 - `npm run lint` / `lint:fix`, `npm run format`, `npm run type-check`
 - There is no CI until the repository moves to `geneontology`, so run type-check, lint, unit tests and a build before a pull request. The full CI to bring back then is `.github/workflows/` in commit `0f4dc1a`.
 

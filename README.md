@@ -9,7 +9,7 @@ the Noctua Visual Pathway Editor).
 
 ```bash
 npm install
-npm run dev        # http://localhost:4212/workbench/noctua-multi-gocam-editor/
+npm run dev        # http://localhost:4205/workbench/noctua-multi-gocam-editor/
 ```
 
 The app reads the Barista and Minerva locations from globals that the Noctua host injects.
