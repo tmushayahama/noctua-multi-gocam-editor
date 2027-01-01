@@ -1,4 +1,5 @@
 import { dia, shapes } from '@joint/core'
+import type { BoxRow } from '@/features/gocam/services/joinServices'
 import { splitName } from '@/features/gocam/services/names'
 import { INK_COLOR, MUTED_COLOR, PLAIN_MOLECULE_COLOR, PLAIN_UNIT_COLOR } from './colors'
 import type { UnitBoxOptions } from './shapes'
@@ -18,6 +19,7 @@ import {
   NodeLink,
   ROWS,
   rowGroup,
+  rowMarkup,
 } from './shapes'
 
 /** Narrow without all terms, so more of the graph fits. */
@@ -85,6 +87,29 @@ export const getPlainFarLabel = (
   }
 }
 
+/** The enabler, with its species in smaller letters, in the middle of `height` from the top. */
+const getNameAttrs = (label: string, textWidth: number, height: number) => {
+  const { name, code } = splitName(label)
+  return {
+    text: label,
+    y: 10 + height / 2,
+    textWrap: { width: textWidth, maxLineCount: 2, ellipsis: true },
+    annotations: code
+      ? [
+          {
+            start: name.length,
+            end: label.length,
+            attrs: { 'font-weight': 400, 'font-size': 11.5, fill: MUTED_COLOR },
+          },
+        ]
+      : [],
+  }
+}
+
+/** The rows without a relation are the functions. */
+const getFunctions = (rows: BoxRow[]) =>
+  rows.flatMap(({ relation, term }) => (relation ? [] : [term])).join(', ')
+
 /** A unit as a plain box: the enabler, the function or all terms, and the models that share it. */
 export class UnitBox extends dia.Element {
   override defaults() {
@@ -142,31 +167,14 @@ export class UnitBox extends dia.Element {
     const box = new UnitBox({ id: uid })
     const width = showsTerms ? BOX_WIDTH : WIDTH
     const textWidth = width - 2 * MARGIN
-    const { name, code } = splitName(label)
     const labelHeight = countLines(label, textWidth, '700 14.5px') * LABEL_LINE
-    box.attr({
-      label: {
-        text: label,
-        y: 10 + labelHeight / 2,
-        textWrap: { width: textWidth, maxLineCount: 2, ellipsis: true },
-        annotations: code
-          ? [
-              {
-                start: name.length,
-                end: label.length,
-                attrs: { 'font-weight': 400, 'font-size': 11.5, fill: MUTED_COLOR },
-              },
-            ]
-          : [],
-      },
-    })
+    box.attr('label', getNameAttrs(label, textWidth, labelHeight))
 
     let bottom = 12 + labelHeight
     let ports: dia.Element.Port[] = []
     if (showsTerms) ({ ports, bottom } = createRows(rows, bottom))
     else {
-      // The rows without a relation are the functions.
-      const text = rows.flatMap(({ relation, term }) => (relation ? [] : [term])).join(', ')
+      const text = getFunctions(rows)
       const height = countLines(text, textWidth, '400 12px') * FUNCTION_LINE
       box.attr('function', {
         text,
@@ -185,6 +193,108 @@ export class UnitBox extends dia.Element {
     box.resize(width, bottom + 11)
     box.attr('farLabel', getPlainFarLabel(label, width, bottom + 11, FAR_SIZE.unit))
     return box
+  }
+}
+
+const CARD_WIDTH = 232
+const SHEET_MARGIN = 8
+/** The terms of a card are this small, so that all of them fit in a box that is not much larger. */
+const DETAIL_SCALE = 0.66
+const DETAILS = 'details'
+const DETAIL_SIZES = {
+  width: (CARD_WIDTH - 2 * SHEET_MARGIN) / DETAIL_SCALE,
+  margin: 12,
+  termLeft: 98,
+}
+const SUMMARY_LINE = 18
+const CARD_FAR_SIZE = 46
+const CARD_NAME = { fontSize: 18, lineHeight: 21 }
+
+/**
+ * A unit that says more the closer it is, in a box that keeps its size: from far away its name, then its
+ * function too, and up close every term in small letters in place of the function.
+ */
+export class CardBox extends UnitBox {
+  override defaults() {
+    const { attrs, ports, ...defaults } = super.defaults()
+    return {
+      ...defaults,
+      type: 'noctua.CardBox',
+      attrs: {
+        ...attrs,
+        label: { ...attrs.label, ...CARD_NAME },
+        summary: { ...centered, fontSize: 15, lineHeight: SUMMARY_LINE },
+        nearSheet: {
+          x: SHEET_MARGIN,
+          width: `calc(w-${2 * SHEET_MARGIN})`,
+          rx: 5,
+          ry: 5,
+          fill: 'white',
+        },
+      },
+      ports: {
+        ...ports,
+        groups: {
+          ...ports.groups,
+          [DETAILS]: {
+            position: rowGroup.position,
+            markup: [{ tagName: 'g', selector: 'nearRow', children: rowMarkup }],
+            attrs: {
+              ...rowGroup.attrs,
+              nearRow: { transform: `translate(${SHEET_MARGIN} 0) scale(${DETAIL_SCALE})` },
+            },
+          },
+        },
+      },
+    }
+  }
+
+  override preinitialize() {
+    this.markup = [
+      { tagName: 'rect', selector: 'body' },
+      { tagName: 'text', selector: 'label' },
+      { tagName: 'text', selector: 'summary' },
+      { tagName: 'rect', selector: 'nearSheet' },
+      { tagName: 'text', selector: 'count' },
+      { tagName: 'text', selector: 'farLabel' },
+    ]
+  }
+
+  static createCard({ uid, label, rows, count, chips }: UnitBoxOptions): CardBox {
+    const card = new CardBox({ id: uid })
+    const textWidth = CARD_WIDTH - 2 * MARGIN
+    const labelHeight =
+      countLines(label, textWidth, `700 ${CARD_NAME.fontSize}px`) * CARD_NAME.lineHeight
+    const top = 14 + labelHeight
+    const details = createRows(rows, 0, DETAIL_SIZES)
+    const sheetHeight = Math.max(2 * SUMMARY_LINE, details.bottom * DETAIL_SCALE) + 6
+    const rowsTop = top + (sheetHeight - details.bottom * DETAIL_SCALE) / 2
+    card.attr({
+      label: getNameAttrs(label, textWidth, labelHeight),
+      summary: {
+        text: getFunctions(rows),
+        y: top + sheetHeight / 2,
+        textWrap: { width: textWidth, height: sheetHeight, maxLineCount: 3, ellipsis: true },
+      },
+      nearSheet: { y: top, height: sheetHeight },
+    })
+    card.addPorts(
+      details.ports.map(port => ({
+        ...port,
+        group: DETAILS,
+        args: { y: rowsTop + port.args.y * DETAIL_SCALE },
+      }))
+    )
+    let bottom = top + sheetHeight
+    if (chips.length > 1 || count) {
+      const row = createChips(chips.length > 1 ? chips : [], count, CARD_WIDTH, bottom + 15)
+      card.attr('count', row.count)
+      card.addPorts(row.ports)
+      bottom += 20
+    }
+    card.resize(CARD_WIDTH, bottom + 10)
+    card.attr('farLabel', getPlainFarLabel(label, CARD_WIDTH, bottom + 10, CARD_FAR_SIZE))
+    return card
   }
 }
 
@@ -239,6 +349,7 @@ export const cellNamespace = {
     NodeCellList,
     NodeCellMolecule,
     UnitBox,
+    CardBox,
     MoleculeBox,
     ChemicalNode,
     CellBox,

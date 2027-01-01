@@ -48,7 +48,9 @@ export async function exportSvg(paper: dia.Paper, scale = 1): Promise<Blob> {
   // The view is moved and zoomed with a transform on this group.
   svg.querySelector('.joint-layers')?.removeAttribute('transform')
   // The style sheet that hides these does not come along.
-  svg.querySelectorAll('[joint-selector^="far"]').forEach(shape => shape.remove())
+  svg
+    .querySelectorAll('[joint-selector^="far"], [joint-selector="summary"]')
+    .forEach(shape => shape.remove())
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style')
   style.textContent = await getFontFaces()
   svg.prepend(style)

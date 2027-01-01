@@ -2,7 +2,7 @@ import type { DrawnGraph, GraphLayout, GraphStyle } from './camCanvas'
 import type { DrawnModel } from './modelBoxes'
 
 /** The viewers of the graph. The names are part of shared links. The table is no drawing. */
-export type GraphView = 'boxes' | 'network' | 'cell' | 'table'
+export type GraphView = 'cards' | 'boxes' | 'network' | 'cell' | 'table'
 
 export interface DrawOptions {
   view: GraphView
@@ -31,7 +31,7 @@ export interface GraphCanvas {
   /** Zoom in or out around this place in the window, or else the middle of the view. */
   zoomBy(factor: number, at?: WindowPoint): void
   fit(): void
-  /** Bring boxes into view, as large as fits but not larger than life. */
+  /** Bring boxes into view, as large as fits but no larger than needed to read all they say. */
   showBoxes(uids: string[]): void
   /** Move these boxes into view if none of them is, without zooming. */
   reveal(uids: string[]): void

@@ -4,32 +4,35 @@
 
 @import './print.css';
 
-/* Graph canvas: when zoomed out, boxes show their name in large letters instead of all their text.
-   Hidden with `visibility`, because JointJS measures the text of arrow labels. */
-.graph-canvas [joint-selector^='far'],
+/* Graph canvas: when zoomed out, boxes show their name in large letters instead of all their text. A card shows
+   its function, and up close every term instead. Without `display`, hidden text would make zooming slow. */
+.graph-canvas:not(.is-far) [joint-selector^='far'],
+.graph-canvas.is-far .joint-port,
 .graph-canvas.is-far
   :is(
     [joint-selector='label'],
     [joint-selector='function'],
     [joint-selector='count'],
-    [joint-selector='place']
+    [joint-selector='place'],
+    [joint-selector='summary']
   ),
-.graph-canvas.is-far
-  [data-type='noctua.NodeCellList']
-  :is([joint-selector='body'], [joint-selector='shadow'], [joint-selector='sheet']),
-.graph-canvas.is-far .joint-port,
-.graph-canvas.is-far .joint-link .labels,
-.graph-canvas.is-small .joint-link .labels {
-  visibility: hidden;
-}
-
-.graph-canvas.is-far [joint-selector^='far'],
-.graph-canvas.is-far [data-type='noctua.CellBox'] [joint-selector='label'] {
-  visibility: visible;
+.graph-canvas:not(.is-near) [joint-selector^='near'],
+.graph-canvas.is-near [joint-selector='summary'] {
+  display: none;
 }
 
 /* A model has its title in large letters too, a cell type does not. */
-.graph-canvas.is-far [data-type='noctua.CellBox'][model-id^='box of '] [joint-selector='label'] {
+.graph-canvas.is-far
+  [data-type='noctua.CellBox']:not([model-id^='box of '])
+  [joint-selector='label'] {
+  display: inline;
+}
+
+/* With `visibility`, because JointJS measures the text on lines, and where a line meets a shape. */
+.graph-canvas.is-far
+  [data-type='noctua.NodeCellList']
+  :is([joint-selector='body'], [joint-selector='shadow'], [joint-selector='sheet']),
+.graph-canvas.is-small .joint-link .labels {
   visibility: hidden;
 }
 

@@ -7,14 +7,20 @@ import {
   TbDna2,
   TbLayoutBoard,
   TbTable,
+  TbZoomScan,
 } from 'react-icons/tb'
 import type { GraphView } from '../graph/graphCanvas'
 import { useGraphOptions } from '../hooks/useGraphOptions'
 
 const VIEWS = {
+  cards: {
+    label: 'Cards',
+    description: 'Names from far away, every term when you zoom in',
+    Icon: TbZoomScan,
+  },
   boxes: {
     label: 'Boxes',
-    description: 'Models side by side, gold where they meet',
+    description: 'Smaller boxes, with lines that go around them',
     Icon: TbLayoutBoard,
   },
   network: {
