@@ -137,5 +137,6 @@ export function transformGraphData(data: MinervaModel): GraphModel {
     groupIds: getAnnotations(data.annotations, 'providedBy'),
     speciesIds: getAnnotations(data.annotations, IN_TAXON).sort(),
     activities,
+    edges,
   }
 }

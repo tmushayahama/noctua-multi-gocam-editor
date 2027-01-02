@@ -5,6 +5,7 @@ import {
   createTerm,
   getAllTerms,
   getSharedUids,
+  isUnreadable,
   setEvidenceChoice,
   setTerm,
   updateDraft,
@@ -45,6 +46,9 @@ const planUnit = (activity: Activity, model: GraphModel, slot: BulkSlot, term: T
     return { activity, skipReason: 'Has more than one, so edit it on its own' }
   }
   const [oldTerm = null] = current
+  if (oldTerm && isUnreadable(oldTerm)) {
+    return { activity, skipReason: "Has a term that can't be read, so remove it first" }
+  }
   if (oldTerm?.term?.id === term.id) return { activity, skipReason: 'Already has this term' }
   const parent = getParent(draft, slot)
   if (!parent) {
@@ -52,7 +56,7 @@ const planUnit = (activity: Activity, model: GraphModel, slot: BulkSlot, term: T
     return { activity, skipReason: `Has no location to put the ${name} on` }
   }
   if (getSharedUids(model, activity).has((oldTerm ?? parent).uid)) {
-    return { activity, skipReason: 'Another unit uses the same term, so edit it on its own' }
+    return { activity, skipReason: 'Something else uses the same term, so edit it on its own' }
   }
   return { activity, oldTerm, hasEvidence: Boolean(oldTerm?.evidence.length) }
 }

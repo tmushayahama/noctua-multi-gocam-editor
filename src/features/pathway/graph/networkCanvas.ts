@@ -103,13 +103,24 @@ const STYLE: StylesheetJson = [
   },
 ]
 
+/** Runs this with the same random numbers every time, so the same graph always looks the same. */
+const withFixedChance = (run: () => void) => {
+  const { random } = Math
+  let last = 1
+  Math.random = () => (last = (last * 16807) % 2147483647) / 2147483647
+  try {
+    run()
+  } finally {
+    Math.random = random
+  }
+}
+
 /** Pulls together what is connected. What models share more is closer. */
 const createLayout = (isOfModels: boolean) =>
   ({
     name: 'fcose',
     animate: false,
     fit: false,
-    // The same graph always looks the same.
     randomize: true,
     quality: 'proof',
     nodeSeparation: isOfModels ? 200 : 80,
@@ -198,7 +209,7 @@ export class NetworkCanvas implements GraphCanvas {
       this.cy.edges().addClass('between-models')
     }
     if (!isKept) {
-      this.cy.layout(createLayout(isOfModels)).run()
+      withFixedChance(() => this.cy.layout(createLayout(isOfModels)).run())
       return this.fit()
     }
     // What is new goes next to what it is connected to.
@@ -254,7 +265,9 @@ export class NetworkCanvas implements GraphCanvas {
           .toggleClass('faded', isLeftOut || isFaded(ids))
           .toggleClass(
             'selected',
-            selects.some(uid => selectedUids.includes(uid))
+            this.isOfModels
+              ? selects.some(uid => selectedUids.includes(uid))
+              : selectedUids.includes(id) || selects.every(uid => selectedUids.includes(uid))
           )
       }
     })

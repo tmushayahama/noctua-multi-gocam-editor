@@ -1,4 +1,5 @@
 import { connectors, dia } from '@joint/core'
+import type { g } from '@joint/core'
 import { ActivityType } from '@/features/gocam/models/cam'
 import type {
   JoinedActivity,
@@ -37,7 +38,7 @@ import {
   UNIT_EDGE_COLOR,
 } from './colors'
 import { exportPng, exportSvg } from './exportPicture'
-import type { DrawOptions, GraphCanvas, GraphView, WindowPoint } from './graphCanvas'
+import type { DrawOptions, GraphCanvas, GraphView, Opening, WindowPoint } from './graphCanvas'
 import type { LayoutNode } from './layout'
 import { arrange, arrangeColumns, keepPositions } from './layout'
 import type { DrawnModel } from './modelBoxes'
@@ -68,10 +69,11 @@ const LABELS_SCALE = 0.55
 const NEAR_SCALE = 1.1
 /** The largest that boxes are brought into view: life-size, or for cards where their small terms are easy to read. */
 const MAX_OPEN_SCALE = { card: 1.3, other: 1 }
-/** The view opens on everything when it fits at this size, so the names can be read. */
-const OPEN_SCALE = { boxes: 0.24, cell: FAR_SCALE }
-/** Otherwise it opens on one model with at least this. */
-const READABLE_SCALE = 0.5
+/** The functions and terms in the boxes are easy to read at the one, and can just be read at the other. */
+const READABLE_SCALE = 0.7
+const MIN_READABLE_SCALE = 0.55
+/** Around what is brought into view. */
+const MARGIN = 20
 const FADED = 0.15
 /** Cards are low, so a line that ends near a corner would run along their side. These meet it straight. */
 const LINES = {
@@ -113,8 +115,8 @@ export interface Focus {
   modelIds: string[]
 }
 
-/** The inside of a cell or model box, so the view can be moved from anywhere. Its title moves the box. */
-const isBackground = ({ model }: dia.ElementView, { target }: dia.Event) =>
+/** An empty place in a cell or model box. */
+const isInside = ({ model }: dia.ElementView, { target }: dia.Event) =>
   model instanceof CellBox && (target as Element).matches('[joint-selector="body"]')
 
 const createElement = (
@@ -226,9 +228,11 @@ export class CamCanvas implements GraphCanvas {
   private view: GraphView = 'cards'
   private layout: GraphLayout = 'flow'
   private showsTerms = false
+  private opening: Opening = 'auto'
   /** How everything is stacked: cell boxes, organelle boxes, arrows, then units and molecules. */
   private stacking = new Map<dia.Cell.ID, number | undefined>()
   private stopListening = new AbortController()
+  private hovered: dia.ElementView | null = null
   private pressedAt: WindowPoint = { clientX: 0, clientY: 0 }
 
   /** `frame` is the part of the container that no panel covers. */
@@ -271,6 +275,7 @@ export class CamCanvas implements GraphCanvas {
     })
     this.paper.on('scale', () => {
       this.updateFar()
+      this.updateCursor()
       this.onZoom(this.paper.scale().sx)
     })
     // The cytoplasm moves along with what is in it.
@@ -286,7 +291,7 @@ export class CamCanvas implements GraphCanvas {
     { activities, edges, chemicalLinks, proteinLinks, nearMisses }: DrawnGraph,
     options: DrawOptions
   ) {
-    const { view, layout, models } = options
+    const { view, layout, models, opening } = options
     const showsTerms = view === 'boxes' && options.showsTerms
     const isUpdate = options.isUpdate ?? false
     const isFirst = this.boxes.size === 0
@@ -354,6 +359,8 @@ export class CamCanvas implements GraphCanvas {
     this.view = view
     this.layout = layout
     this.showsTerms = showsTerms
+    const isOpenedAnew = this.opening !== opening
+    this.opening = opening
     this.boxes = new Map(activities.map(box => [box.uid, box]))
     this.edges = new Map(edges.map(edge => [edge.uid, edge]))
     this.chemicalLinks = chemicalLinks
@@ -374,7 +381,7 @@ export class CamCanvas implements GraphCanvas {
     nodes.forEach(embed)
     if (this.style) this.setStyle(this.style)
     if (watched && this.boxes.has(watched.uid)) return this.keepInPlace(watched)
-    if (!isUpdate || isFirst) return this.open(models)
+    if (!isUpdate || isFirst || isOpenedAnew) return this.open(models)
     if (!isKept) {
       // The unit a box is named after can be the one that was deleted.
       const [boxes, boxesOfRest] = [this.selectedUids, selectedUnitUids].map(uids =>
@@ -576,39 +583,89 @@ export class CamCanvas implements GraphCanvas {
     return home ? CellBox.getModelBoxId(home) : null
   }
 
-  /** The first view: everything, or when that is too small the model that shares the most. */
+  /** The first view: everything, or when that is too small to read, the part that connects the most. */
   private open(models: DrawnModel[]) {
     this.fit()
-    if (this.layout !== 'models' || models.length === 0) return
-    const scale = this.showsTerms
-      ? READABLE_SCALE
-      : OPEN_SCALE[this.view === 'cell' ? 'cell' : 'boxes']
-    if (this.paper.scale().sx >= scale) return
+    if (this.opening === 'whole' || models.length === 0) return
+    if (this.paper.scale().sx >= MIN_READABLE_SCALE) return
+    const [start, ...others] = (
+      this.layout === 'models' ? this.getMostShared(models) : this.getBusiestUnit()
+    ).map(id => this.graph.getCell(id).getBBox())
+    if (!start) return
+    // As much of what it is connected to as can be read with it, the nearest first.
+    const { width, height } = this.frame.getBoundingClientRect()
+    const fits = (area: g.Rect) =>
+      area.width * MIN_READABLE_SCALE <= width - 2 * MARGIN &&
+      area.height * MIN_READABLE_SCALE <= height - 2 * MARGIN
+    const middle = start.center()
+    const area = others
+      .toSorted((a, b) => middle.squaredDistance(a.center()) - middle.squaredDistance(b.center()))
+      .reduce((area, other) => (fits(area.union(other)) ? area.union(other) : area), start)
+    this.showArea(area, MIN_READABLE_SCALE, READABLE_SCALE)
+    this.stayInside()
+  }
+
+  /** The model that shares the most, and then what it shares. */
+  private getMostShared(models: DrawnModel[]): dia.Cell.ID[] {
     const shared = [...this.boxes.values()].filter(box => !getHome(box))
     const getShared = (modelId: string) =>
       shared.filter(({ activities }) => activities.some(unit => unit.modelId === modelId))
     const { id } = models.reduce((best, model) =>
       getShared(model.id).length > getShared(best.id).length ? model : best
     )
-    // With what it shares, which is what the curator came for.
-    const cells = [CellBox.getModelBoxId(id), ...getShared(id).map(({ uid }) => uid)]
-    const area = this.graph.getCellsBBox(cells.map(cellId => this.graph.getCell(cellId)))
-    this.showArea(area, READABLE_SCALE)
+    return [CellBox.getModelBoxId(id), ...getShared(id).map(({ uid }) => uid)]
+  }
+
+  /** The unit of the most models, and of those the one with the most lines, and then what these lead to. */
+  private getBusiestUnit(): dia.Cell.ID[] {
+    const [busiest] = [...this.boxes.values()]
+      .filter(({ type }) => type === ActivityType.ACTIVITY)
+      .map(({ uid, activities }) => {
+        const element = this.graph.getCell(uid) as dia.Element
+        return {
+          ids: [element, ...this.graph.getNeighbors(element)].map(({ id }) => id),
+          models: getModelIds(activities).length,
+          lines: this.graph.getConnectedLinks(element).length,
+        }
+      })
+      .toSorted((a, b) => b.models - a.models || b.lines - a.lines)
+    return busiest?.ids ?? []
+  }
+
+  /** Past the edge of the graph is nothing to see, so the view goes back to it. */
+  private stayInside() {
+    const all = this.graph.getBBox()
+    if (!all) return
+    const visible = this.getVisibleArea()
+    const { sx } = this.paper.scale()
+    const getShift = (from: number, size: number, start: number, length: number) =>
+      size >= length
+        ? start + length / 2 - (from + size / 2)
+        : Math.min(Math.max(from, start - MARGIN), start + length + MARGIN - size) - from
+    const x = getShift(visible.x, visible.width, all.x, all.width)
+    const y = getShift(visible.y, visible.height, all.y, all.height)
+    this.pan(-x * sx, -y * sx)
   }
 
   private getSelectedBoxes() {
     return this.selectedUids.filter(uid => this.boxes.has(uid))
   }
 
-  private showArea(area: dia.BBox | null, minScale = MIN_SCALE) {
+  private showArea(
+    area: dia.BBox | null,
+    minScale = MIN_SCALE,
+    maxScale = MAX_OPEN_SCALE[this.view === 'cards' ? 'card' : 'other']
+  ) {
     if (!area) return
+    const isTooHigh = area.height * minScale > this.frame.clientHeight - 2 * MARGIN
     this.paper.transformToFitContent({
       contentArea: area,
       padding: this.getPadding(),
       minScale,
-      maxScale: MAX_OPEN_SCALE[this.view === 'cards' ? 'card' : 'other'],
+      maxScale,
       horizontalAlign: 'middle',
-      verticalAlign: 'middle',
+      // The title of a model is at its top.
+      verticalAlign: isTooHigh ? 'top' : 'middle',
     })
   }
 
@@ -616,10 +673,10 @@ export class CamCanvas implements GraphCanvas {
     const outer = this.container.getBoundingClientRect()
     const inner = this.frame.getBoundingClientRect()
     return {
-      left: inner.left - outer.left + 20,
-      top: inner.top - outer.top + 20,
-      right: outer.right - inner.right + 20,
-      bottom: outer.bottom - inner.bottom + 20,
+      left: inner.left - outer.left + MARGIN,
+      top: inner.top - outer.top + MARGIN,
+      right: outer.right - inner.right + MARGIN,
+      bottom: outer.bottom - inner.bottom + MARGIN,
     }
   }
 
@@ -748,6 +805,10 @@ export class CamCanvas implements GraphCanvas {
 
   private listenForMoving() {
     this.paper.on('blank:pointerdown', event => this.dragBackground(event))
+    this.paper.on('element:mouseenter', (elementView: dia.ElementView) => {
+      this.hovered = elementView
+      this.updateCursor()
+    })
 
     // The other selected boxes follow the one that is dragged.
     let last = { x: 0, y: 0 }
@@ -756,7 +817,8 @@ export class CamCanvas implements GraphCanvas {
     this.paper.on('element:pointerdown', (elementView: dia.ElementView, event: dia.Event) => {
       last = elementView.model.position()
       movedLines = null
-      if (!isBackground(elementView, event)) return
+      if (!isInside(elementView, event)) return
+      if (!event.shiftKey && !this.canFillView(elementView.model)) return
       elementView.preventDefaultInteraction(event)
       this.dragBackground(event)
     })
@@ -806,7 +868,7 @@ export class CamCanvas implements GraphCanvas {
 
   private listenForSelecting() {
     this.paper.on('element:pointerclick', (elementView: dia.ElementView, event: dia.Event) => {
-      if (isBackground(elementView, event)) return this.clickBackground(event)
+      if (isInside(elementView, event)) return this.clickBackground(event)
       const { model } = elementView
       const uid = String(model.id)
       if (model instanceof ChemicalNode) return this.onSelect([uid])
@@ -827,6 +889,19 @@ export class CamCanvas implements GraphCanvas {
       this.onSelect(edge ? [edge.uid] : (this.dottedLines.get(model.id) ?? []))
     })
     this.paper.on('blank:pointerclick', (event: dia.Event) => this.clickBackground(event))
+  }
+
+  /** Whether a cell or model box can fill the view. Then it moves the view, or there would be no way out of it. */
+  private canFillView(box: dia.Element) {
+    const { width, height } = box.size()
+    const { sx } = this.paper.scale()
+    return width * sx >= this.frame.clientWidth && height * sx >= this.frame.clientHeight
+  }
+
+  /** Shows what dragging an empty place in a box will move. */
+  private updateCursor() {
+    if (!(this.hovered?.model instanceof CellBox)) return
+    this.hovered.el.classList.toggle('cursor-move', !this.canFillView(this.hovered.model))
   }
 
   private hasDragged({ clientX, clientY }: dia.Event) {

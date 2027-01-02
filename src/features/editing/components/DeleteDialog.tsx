@@ -21,7 +21,7 @@ const DeleteDialog: React.FC<DeleteDialogProps> = ({
   remainingUids,
   children,
 }) => {
-  const { save, isSaving, errorMessage } = useSave()
+  const { save, isSaving, errorMessage, clearError } = useSave()
   return (
     <EditFrame
       title={title}
@@ -31,6 +31,7 @@ const DeleteDialog: React.FC<DeleteDialogProps> = ({
       saveColor="red"
       isSaving={isSaving}
       errorMessage={errorMessage}
+      onReload={clearError}
       size="sm"
     >
       <div className="text-sm">{children}</div>

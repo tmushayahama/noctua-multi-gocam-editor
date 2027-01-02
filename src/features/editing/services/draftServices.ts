@@ -37,6 +37,12 @@ export const createTerm = (slot: SlotId, children: TermDraft[] = []): TermDraft 
   children,
 })
 
+/** Equal when the relation has the same evidence as before. */
+export const getEvidenceContent = ({ evidence }: Edge) =>
+  JSON.stringify(
+    evidence.map(({ uid, id, reference, with: withFrom }) => [uid, id, reference, withFrom]).sort()
+  )
+
 /** An empty form with the terms a unit or molecule usually has. */
 export const createNewDraft = (type: ActivityType): TermDraft =>
   type === ActivityType.MOLECULE
@@ -53,20 +59,21 @@ const getSlot = (parentSlot: SlotId, edge: Edge): SlotId => {
   )
 }
 
+/** The relation a term is shown with in the form. It can have more, and then this is the nearest to the unit. */
+export const getEdge = (original: Activity | null, uid: string) =>
+  original?.edges.find(({ targetId }) => targetId === uid)
+
 /** The unit as it is in the model. */
 export function createDraft(activity: Activity): TermDraft {
-  const visited = new Set([activity.uid])
   const toTerm = (node: GraphNode, slot: SlotId, edge: Edge | null): TermDraft => {
-    const children = activity.edges.flatMap(child => {
-      if (child.sourceId !== node.uid || visited.has(child.targetId)) return []
-      visited.add(child.targetId)
-      return toTerm(child.target, getSlot(slot, child), child)
-    })
+    const children = activity.edges
+      .filter(child => child.sourceId === node.uid && getEdge(activity, child.targetId) === child)
+      .map(child => toTerm(child.target, getSlot(slot, child), child))
     return {
       uid: node.uid,
       slot,
       relation: edge && { id: edge.id, label: edge.label },
-      term: node.id ? { id: node.id, label: node.label, rootTypes: node.rootTypes } : null,
+      term: { id: node.id, label: node.label, rootTypes: node.rootTypes },
       isComplement: node.isComplement,
       evidence: edge?.evidence.map(toEvidenceDraft) ?? [],
       evidenceChoice: null,
@@ -97,18 +104,41 @@ export const getAllTerms = (draft: TermDraft): TermDraft[] => [
   ...draft.children.flatMap(getAllTerms),
 ]
 
-/** The terms of a unit that another unit or molecule of the model uses too. */
+/** Equal for a unit that is the same as before. Noctua can give everything in another order. */
+export const getUnitContent = ({ nodes, edges }: Activity) =>
+  JSON.stringify([
+    nodes.map(({ uid, id, isComplement }) => [uid, id, isComplement].join(' ')).sort(),
+    edges.map(edge => `${edge.uid} ${getEvidenceContent(edge)}`).sort(),
+  ])
+
+/** A term that is in the model, but that this app can't show or change. */
+export const isUnreadable = ({ term }: TermDraft) => term?.id === ''
+
+/** These, and everything the relations lead to from them. */
+export const follow = (uids: Iterable<string>, edges: Edge[]) => {
+  const found = new Set(uids)
+  // It grows while this runs, so what is found is followed too.
+  for (const uid of found) {
+    for (const { sourceId, targetId } of edges) if (sourceId === uid) found.add(targetId)
+  }
+  return found
+}
+
+/** The terms of a unit that anything else in the model uses too, with what is attached to them. */
 export const getSharedUids = (model: GraphModel, activity: Activity) => {
-  const others = model.activities.filter(({ uid }) => uid !== activity.uid)
-  const usedUids = new Set(others.flatMap(({ nodes }) => nodes.map(({ uid }) => uid)))
-  return new Set(activity.nodes.map(({ uid }) => uid).filter(uid => usedUids.has(uid)))
+  const ownUids = new Set(activity.nodes.map(({ uid }) => uid))
+  const usedUids = model.edges
+    .filter(({ sourceId, targetId }) => !ownUids.has(sourceId) && ownUids.has(targetId))
+    .map(({ targetId }) => targetId)
+  // Relations to the unit itself are not about its terms.
+  return follow(
+    usedUids.filter(uid => uid !== activity.uid),
+    activity.edges
+  )
 }
 
 export const getEnabler = (draft: TermDraft) =>
   draft.children.find(({ slot }) => slot === 'enabler')
-
-export const getEdge = (original: Activity | null, uid: string) =>
-  original?.edges.find(({ targetId }) => targetId === uid)
 
 export const isTermChanged = (term: TermDraft, original: Activity | null) => {
   const node = original?.nodes.find(({ uid }) => uid === term.uid)

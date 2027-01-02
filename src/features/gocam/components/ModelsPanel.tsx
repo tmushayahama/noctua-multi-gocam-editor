@@ -1,9 +1,9 @@
 import type React from 'react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button, Switch, Textarea } from '@mantine/core'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import {
-  forgetModel,
+  keepModels,
   selectHidesUnlinked,
   setHidesUnlinked,
 } from '@/features/pathway/slices/viewSlice'
@@ -25,6 +25,11 @@ const ModelsPanel: React.FC<ModelsPanelProps> = ({ unlinkedModelIds }) => {
   const { modelIds, leftOutCount, addModels, removeModel } = useOpenModels()
   const [text, setText] = useState('')
   const enteredIds = parseModelIds(text)
+
+  // Models are also closed by opening a list, or with the browser's Back button.
+  useEffect(() => {
+    dispatch(keepModels(modelIds))
+  }, [dispatch, modelIds])
 
   const open = () => {
     addModels(enteredIds)
@@ -93,10 +98,7 @@ const ModelsPanel: React.FC<ModelsPanelProps> = ({ unlinkedModelIds }) => {
               modelId={modelId}
               index={index}
               isLeftOut={hidesUnlinked && unlinkedModelIds.includes(modelId)}
-              onRemove={() => {
-                removeModel(modelId)
-                dispatch(forgetModel(modelId))
-              }}
+              onRemove={() => removeModel(modelId)}
             />
           ))}
         </ul>

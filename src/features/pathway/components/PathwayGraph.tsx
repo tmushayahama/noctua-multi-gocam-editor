@@ -17,6 +17,7 @@ import type { GraphCanvas } from '../graph/graphCanvas'
 import type { DrawnModel } from '../graph/modelBoxes'
 import { getWheelFactor } from '../graph/wheelZoom'
 import { useGraphOptions } from '../hooks/useGraphOptions'
+import { useOpening } from '../hooks/useOpening'
 import { useTrace } from '../hooks/useTrace'
 import {
   selectColorBy,
@@ -68,6 +69,7 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
   const highlightedModelId = useAppSelector(selectHighlightedModelId)
   const { focus } = useTrace(graph)
   const showsTerms = useAppSelector(selectShowsTerms)
+  const { opening } = useOpening()
   const [canvas, setCanvas] = useState<GraphCanvas | null>(null)
   const [hidesHint, setHidesHint] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -138,10 +140,11 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
       layout,
       models: drawnModels,
       showsTerms,
+      opening,
       isUpdate: viewKey === drawnViewKey.current,
     })
     drawnViewKey.current = viewKey
-  }, [canvas, canvasRef, graph, view, layout, drawnModels, showsTerms, viewKey, isLoading])
+  }, [canvas, canvasRef, graph, view, layout, drawnModels, showsTerms, opening, viewKey, isLoading])
 
   // After every render: a redraw makes new shapes, and unchanged ones cost nothing.
   useEffect(() => {

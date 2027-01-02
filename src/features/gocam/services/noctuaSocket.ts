@@ -18,9 +18,20 @@ export const createPacketId = () => {
   return packetId
 }
 
+interface ChangeListeners {
+  onChange: (modelId: string) => void
+  /** Connected again after a while without notices. */
+  onReconnect: () => void
+}
+
 /** Listen for changes this page did not make. Gives the function to stop. */
-export const listenForChanges = (onChange: (modelId: string) => void) => {
+export const listenForChanges = ({ onChange, onReconnect }: ChangeListeners) => {
   const socket = io(ENVIRONMENT.globalBaristaLocation)
+  let wasConnected = false
+  socket.on('connect', () => {
+    if (wasConnected) onReconnect()
+    wasConnected = true
+  })
   socket.on('relay', (message: RelayMessage) => {
     // The same channel carries chat and cursor messages, which have other classes.
     if (message.class !== 'merge' && message.class !== 'rebuild') return

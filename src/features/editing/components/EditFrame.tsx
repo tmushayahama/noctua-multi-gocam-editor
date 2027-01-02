@@ -1,13 +1,17 @@
 import type React from 'react'
 import type { ReactNode } from 'react'
+import { useState } from 'react'
 import { Button, Select } from '@mantine/core'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import SimpleDialog from '@/@noctua.core/components/dialog/SimpleDialog'
 import { selectAuthUser } from '@/features/auth/slices/authSlice'
+import { useReloadModel } from '@/features/gocam/hooks/useReloadModel'
 import type { GraphModel } from '@/features/gocam/models/cam'
 import { selectChangedModelIds } from '@/features/gocam/slices/changesSlice'
 import { useGetGroupsQuery } from '@/features/users/slices/groupsApiSlice'
 import { closeEditDialog } from '../slices/editSlice'
+
+export const CHANGED_MESSAGE = 'This model may have changed in Noctua. Reload it before saving.'
 
 export const Notice: React.FC<{ children: ReactNode }> = ({ children }) => (
   <div className="rounded-lg bg-accent-100 px-3 py-2 text-[13px] leading-relaxed">{children}</div>
@@ -34,6 +38,8 @@ interface EditFrameProps {
   saveColor?: string
   isSaving: boolean
   errorMessage?: string
+  /** Called with the model after it was read again. */
+  onReload: (model: GraphModel) => void
   size?: 'sm' | 'md'
   children: ReactNode
 }
@@ -49,11 +55,20 @@ const EditFrame: React.FC<EditFrameProps> = ({
   saveColor,
   isSaving,
   errorMessage,
+  onReload,
   size = 'md',
   children,
 }) => {
   const dispatch = useAppDispatch()
   const isChanged = useAppSelector(selectChangedModelIds).includes(model?.id ?? '')
+  const reloadModel = useReloadModel()
+  const [isReloading, setIsReloading] = useState(false)
+  const reload = async (modelId: string) => {
+    setIsReloading(true)
+    const fresh = await reloadModel(modelId)
+    setIsReloading(false)
+    if (fresh) onReload(fresh)
+  }
   const close = () => {
     if (!isSaving) dispatch(closeEditDialog())
   }
@@ -81,10 +96,18 @@ const EditFrame: React.FC<EditFrameProps> = ({
       </div>
       <div className="sticky bottom-0 z-10 flex items-center justify-end gap-2 border-t border-line bg-white px-4 py-3">
         <div className="mr-auto text-sm text-red-700" role="alert">
-          {isChanged
-            ? 'Someone changed this model. Reload it before editing.'
-            : errorMessage && `Couldn't save. ${errorMessage}`}
+          {errorMessage ? `Couldn't save. ${errorMessage}` : isChanged && CHANGED_MESSAGE}
         </div>
+        {model && isChanged && (
+          <Button
+            variant="light"
+            loading={isReloading}
+            disabled={isSaving}
+            onClick={() => reload(model.id)}
+          >
+            Reload
+          </Button>
+        )}
         <Button variant="default" onClick={close} disabled={isSaving}>
           Cancel
         </Button>

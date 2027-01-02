@@ -17,7 +17,7 @@ export const getSaveErrorMessage = (error: SaveError) =>
 /** Save a change to one model, then close the dialog and select what was changed. */
 export const useSave = () => {
   const dispatch = useAppDispatch()
-  const [saveModel, { isLoading, error }] = useSaveModelMutation()
+  const [saveModel, { isLoading, error, reset }] = useSaveModelMutation()
 
   const save = async (
     model: GraphModel,
@@ -36,5 +36,6 @@ export const useSave = () => {
     save,
     isSaving: isLoading,
     errorMessage: error && getSaveErrorMessage(error as SaveError),
+    clearError: reset,
   }
 }

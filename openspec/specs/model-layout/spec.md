@@ -32,21 +32,6 @@ In the "Models" layout, the system SHALL draw what models share outside every mo
 - **WHEN** two of the open models share RHO
 - **THEN** RHO is between the model boxes, with two beads in their colors
 
-### Requirement: Opening on a model
-
-The system SHALL open the "Models" layout on the whole graph when its names can be read at that size. If they can't, it
-SHALL open on the model that shares the most boxes, at a size that can be read.
-
-#### Scenario: Few models
-
-- **WHEN** the curator opens five models of about eight boxes each
-- **THEN** all five are in view, between the panels, and the gene names can be read
-
-#### Scenario: Many models
-
-- **WHEN** 41 models are open and the curator chooses "Models"
-- **THEN** one model is in view, and its title and terms can be read
-
 ### Requirement: After an edit
 
 In the "Models" layout, everything SHALL stay in place after an edit, unless a unit becomes shared or is no
@@ -64,8 +49,13 @@ longer shared. Then the system SHALL arrange the models again and keep the selec
 
 ### Requirement: Dragging in the models layout
 
-The system SHALL let the curator move a model box by its title, with everything in it. A unit dropped on the box of another model MUST NOT
-become part of it, in the drawing or in the model.
+The system SHALL let the curator move a model box by its title or an empty place in it, with everything in it. A unit
+dropped on the box of another model MUST NOT become part of it, in the drawing or in the model.
+
+#### Scenario: Drag a model
+
+- **WHEN** the curator drags an empty place in the box of a model that does not fill the view
+- **THEN** the box moves with everything in it, and the other models stay
 
 #### Scenario: Drop on another model
 

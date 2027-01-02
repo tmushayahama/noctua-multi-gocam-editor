@@ -9,8 +9,9 @@ import {
   TbTable,
   TbZoomScan,
 } from 'react-icons/tb'
-import type { GraphView } from '../graph/graphCanvas'
+import type { GraphView, Opening } from '../graph/graphCanvas'
 import { useGraphOptions } from '../hooks/useGraphOptions'
+import { useOpening } from '../hooks/useOpening'
 
 const VIEWS = {
   cards: {
@@ -40,10 +41,20 @@ const VIEWS = {
   },
 }
 
-/** Changes how the graph is drawn. */
+const OPENINGS: Record<Opening, { label: string; description: string }> = {
+  auto: {
+    label: 'Automatic',
+    description: 'Everything, or the busiest part if that is too small to read',
+  },
+  whole: { label: 'The whole graph', description: 'Everything, however small' },
+}
+
+/** Changes how the graph is drawn, and what it opens on. */
 const ViewMenu: React.FC = () => {
   const { view, setView } = useGraphOptions()
+  const { opening, setOpening } = useOpening()
   const { label, Icon } = VIEWS[view]
+  const hasOpening = view !== 'network' && view !== 'table'
 
   return (
     <Menu position="bottom-start" width={300}>
@@ -73,6 +84,22 @@ const ViewMenu: React.FC = () => {
             </Menu.Item>
           )
         })}
+        {hasOpening && (
+          <>
+            <Menu.Divider />
+            <Menu.Label>When it opens</Menu.Label>
+            {(Object.keys(OPENINGS) as Opening[]).map(name => (
+              <Menu.Item
+                key={name}
+                rightSection={name === opening && <TbCheck aria-label="Chosen" />}
+                onClick={() => setOpening(name)}
+              >
+                <span className="block font-bold">{OPENINGS[name].label}</span>
+                <span className="block text-xs text-ink-soft">{OPENINGS[name].description}</span>
+              </Menu.Item>
+            ))}
+          </>
+        )}
       </Menu.Dropdown>
     </Menu>
   )

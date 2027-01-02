@@ -33,7 +33,8 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
   - `auth/` — Barista token (`?barista_token=`, then localStorage) and user info
   - `gocam/` — open models (`?ids=`), reading them from Barista, the parser from Minerva JSON to activities, and joining activities across models (`joinServices.ts`). `chemicalLinks.ts`, `proteinLinks.ts` and `nearMisses.ts` work out links that are in no model. `traceServices.ts` follows all of these from box to box. `noctuaSocket.ts` hears about changes made elsewhere. `ModelPicker.tsx` is the popup to find models in all of Noctua, with filters and `ModelPreview.tsx` (`GraphSearch.tsx` only looks in the open graph). `useSavedLists.ts` keeps lists of models in the browser
   - `editing/` — dialogs that change units and relations. A form edits a draft; `operations.ts` turns the differences into Minerva requests; `saveApiSlice.ts` saves one model and undoes a failed save with `reset`. `bulkPlan.ts` is the same change in many models
-  - `pathway/` — the graph, its toolbar and side panel. Join options, layout and viewer live in the page address (`?match=`, `?join=`, `?layout=`, `?view=`), the rest of the view in `viewSlice.ts`
+  - `pathway/` — the graph, its toolbar and side panel. Join options, layout and viewer live in the page address (`?match=`, `?join=`, `?layout=`, `?view=`), the rest of the view in `viewSlice.ts`.
+    What the graph opens on is a setting kept in the browser (`useOpening.ts`)
   - `search/` — ontology term search (GOlr, read as JSONP)
   - `users/` — contributor and group types, and the list of groups
 - `tests/` — Vitest specs mirroring `src/`; `e2e/` — Playwright specs.
@@ -54,8 +55,8 @@ boxes where it can. Right-angled lines were tried and looked bad, so keep them s
 A card keeps its size and says more the closer it is: CSS classes on the canvas (`is-far`, `is-near`) hide and show its parts.
 Hidden text has to be `display: none`, and nothing may change a style of the whole canvas at every step, or zooming gets slow.
 
-Scrolling zooms in every viewer (`wheelZoom.ts`), and dragging anything empty moves the view. The inside of a cell or model
-box counts as empty, so such a box moves by its title.
+Scrolling zooms in every viewer (`wheelZoom.ts`), and dragging anything empty moves the view. Dragging the
+inside of a cell or model box moves that box, or the view when the box is large enough to fill it. Its title always moves it.
 
 The page is navy, pale blue and gold, and gold is where models meet. The curators want it plain and professional, like
 their prototype: rounded shapes only in "Cell drawing". A model has the same number and color everywhere. Colors come
@@ -63,6 +64,9 @@ from `graph/colors.ts` and `index.css`. The graph lies behind the panels, so fit
 
 At most 47 models can be open together (`limits.ts`), to protect the Noctua server. `useOpenModels` sees to it, so open
 models only through that hook.
+
+`GraphModel.edges` has every relation of a model, also of what is in no unit. Decide from those what can be deleted: a term
+only goes when nothing else leads to it (`operations.ts`).
 
 A save changes one model, and every request needs an ID from `createPacketId()`, or the page reports its own change as someone else's.
 

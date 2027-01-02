@@ -51,6 +51,16 @@ units that will be skipped, with the reason.
 - **WHEN** a unit already has the chosen term
 - **THEN** it is listed as skipped with "Already has this term"
 
+#### Scenario: Term that something else uses
+
+- **WHEN** the term of a unit is also used by anything else in its model
+- **THEN** it is listed as skipped with "Something else uses the same term, so edit it on its own"
+
+#### Scenario: Term that can't be read
+
+- **WHEN** Noctua gives no ID for the term of a unit
+- **THEN** it is listed as skipped with "Has a term that can't be read, so remove it first"
+
 ### Requirement: Limit
 
 The system SHALL change at most 13 units of a model in one save. For a model with more it SHALL say

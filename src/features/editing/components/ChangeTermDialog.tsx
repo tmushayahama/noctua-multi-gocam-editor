@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Button, Checkbox, SegmentedControl } from '@mantine/core'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import SimpleDialog from '@/@noctua.core/components/dialog/SimpleDialog'
+import { useReloadModel } from '@/features/gocam/hooks/useReloadModel'
 import type { Activity, GraphModel, Term } from '@/features/gocam/models/cam'
 import { getTermLabel } from '@/features/gocam/services/unitFields'
 import { selectChangedModelIds } from '@/features/gocam/slices/changesSlice'
@@ -23,10 +24,8 @@ import { getEvidenceError } from '../services/validation'
 import { closeEditDialog } from '../slices/editSlice'
 import type { SaveError } from '../slices/saveApiSlice'
 import { useSaveModelMutation } from '../slices/saveApiSlice'
-import { GroupNotice } from './EditFrame'
+import { CHANGED_MESSAGE, GroupNotice } from './EditFrame'
 import EvidenceEditor, { EvidenceChoiceField } from './EvidenceEditor'
-
-const CHANGED_MESSAGE = 'Someone changed this model. Reload it before editing.'
 
 interface SaveResult {
   status: 'Waiting' | 'Saving...' | 'Saved' | 'Failed'
@@ -51,7 +50,8 @@ const ChangeTermDialog: React.FC<ChangeTermDialogProps> = props => {
   const dispatch = useAppDispatch()
   const changedModelIds = useAppSelector(selectChangedModelIds)
   // As they were when the dialog opened. Saving gives new ones, which have the term already.
-  const [{ activities, models }] = useState(props)
+  const [{ activities, models }, setStart] = useState(props)
+  const reloadModel = useReloadModel()
   const [slot, setSlot] = useState<BulkSlot>('process')
   const [term, setTerm] = useState<Term | null>(null)
   const [evidenceChoice, setEvidenceChoice] = useState<EvidenceChoice | null>(null)
@@ -86,6 +86,18 @@ const ChangeTermDialog: React.FC<ChangeTermDialogProps> = props => {
   const isSaving = statuses.some(status => status === 'Waiting' || status === 'Saving...')
   const failed = plans.filter(({ model }) => results[model.id]?.status === 'Failed')
 
+  const reload = async (modelId: string) => {
+    const fresh = await reloadModel(modelId)
+    if (!fresh) return
+    setStart(current => ({
+      models: current.models.map(model => (model.id === modelId ? fresh : model)),
+      activities: current.activities.flatMap(unit =>
+        unit.modelId === modelId
+          ? (fresh.activities.find(({ uid }) => uid === unit.uid) ?? [])
+          : unit
+      ),
+    }))
+  }
   const run = async (chosen: ModelPlan[]) => {
     const setResult = (modelId: string, result: SaveResult) =>
       setResults(current => ({ ...current, [modelId]: result }))
@@ -198,6 +210,16 @@ const ChangeTermDialog: React.FC<ChangeTermDialogProps> = props => {
                 </div>
                 {result?.message && <p className="text-xs text-red-700">{result.message}</p>}
                 {problem && <p className="text-xs text-red-700">{problem}</p>}
+                {!isSaving && changedModelIds.includes(model.id) && (
+                  <Button
+                    size="compact-xs"
+                    variant="default"
+                    className="self-start"
+                    onClick={() => reload(model.id)}
+                  >
+                    Reload
+                  </Button>
+                )}
                 {!isStarted && <GroupNotice model={model} />}
                 <ul className="pl-6 text-xs empty:hidden">
                   {plan?.units.map(unit => (

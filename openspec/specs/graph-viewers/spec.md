@@ -47,14 +47,14 @@ be gold, with the number of each model. "All terms" in the key SHALL show every 
 #### Scenario: All terms of the box in view
 
 - **WHEN** a curator has zoomed in on RHO and turns on "All terms"
-- **THEN** RHO stays in the same place at the same zoom, or at 50% when it was smaller
+- **THEN** RHO stays in the same place at the same zoom, or at 70% when it was smaller
 
 ### Requirement: Network
 
 In "Network" the system SHALL show the models as circles, with a line between two models that share units or have links,
 wider the more there are and labelled with their number. Clicking a line SHALL select what it stands for. Clicking a
 circle SHALL show the preview of that model. "Units" SHALL show every unit and molecule as a circle instead, gold when
-models share it.
+models share it. The same graph SHALL look the same every time.
 
 #### Scenario: What two models share
 
@@ -65,6 +65,11 @@ models share it.
 
 - **WHEN** a model shares nothing with the others
 - **THEN** its circle has no line
+
+#### Scenario: A relation between units
+
+- **WHEN** the curator chooses "Units" and clicks a line
+- **THEN** that line looks selected, and no other does
 
 ### Requirement: Table
 
@@ -109,3 +114,31 @@ that is looked up SHALL be shown close enough to read its terms.
 
 - **WHEN** a curator exports the picture while only names are shown
 - **THEN** the boxes in the file have every term
+
+### Requirement: What the graph opens on
+
+"Cards", "Boxes" and "Cell drawing" SHALL open on the whole graph when the functions of the units can be read then.
+Otherwise they SHALL open large enough to read them, on the model that shares the most, or without model boxes on the unit
+of the most models. The menu of the viewers SHALL offer this as "Automatic", the default, next to "The whole graph",
+which always opens on everything. The browser SHALL remember the choice.
+
+#### Scenario: A small graph
+
+- **WHEN** the curator opens one model with four units
+- **THEN** all of it is in view, and the functions can be read
+
+#### Scenario: The three rod models
+
+- **WHEN** the curator opens the three example models
+- **THEN** the model that shares two units with the others is in view, with those units, and the functions can be read
+
+#### Scenario: Many models
+
+- **WHEN** 41 models are open and the curator chooses "Models"
+- **THEN** one model is in view, and its title and terms can be read
+
+#### Scenario: The whole graph
+
+- **WHEN** the curator chooses "The whole graph" after moving a box
+- **THEN** every box is in view, the moved one where it was put
+- **THEN** other models open on everything too, also after a reload

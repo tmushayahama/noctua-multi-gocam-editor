@@ -34,12 +34,12 @@ const RelatedModelList: React.FC = () => {
   const { models } = useLoadedModels()
   // Opening one of the results doesn't start a new search.
   const [geneProducts] = useState(() => getGeneProducts(models))
-  const {
-    data = [],
-    isFetching,
-    isError,
-  } = useFindRelatedModelsQuery(geneProducts.slice(0, MAX_GENE_PRODUCTS))
-  const related = data.filter(({ id, state }) => !modelIds.includes(id) && state !== 'delete')
+  const { data, isFetching, isError } = useFindRelatedModelsQuery(
+    geneProducts.slice(0, MAX_GENE_PRODUCTS)
+  )
+  const related = (data?.models ?? []).filter(
+    ({ id, state }) => !modelIds.includes(id) && state !== 'delete'
+  )
 
   if (isFetching) return <p>Searching...</p>
   if (isError) return <p className="text-red-700">Couldn&apos;t search Noctua.</p>
@@ -48,6 +48,13 @@ const RelatedModelList: React.FC = () => {
       {geneProducts.length > MAX_GENE_PRODUCTS && (
         <p className="mb-2 text-xs text-ink-soft">
           Searched for the {MAX_GENE_PRODUCTS} gene products that the most open models have.
+        </p>
+      )}
+      {data && (data.isCutOff || data.failedCount > 0) && (
+        <p className="mb-2 rounded-lg bg-accent-100 px-3 py-2 text-xs">
+          {data.isCutOff
+            ? 'Some gene products are in too many models to list all of them.'
+            : "Noctua didn't answer for some gene products, so models may be missing."}
         </p>
       )}
       {related.length === 0 ? (

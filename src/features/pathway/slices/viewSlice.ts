@@ -101,10 +101,12 @@ export const viewSlice = createSlice({
     setHidesUnlinked: (state, action: PayloadAction<boolean>) => {
       state.hidesUnlinked = action.payload
     },
-    /** For a model that is closed. */
-    forgetModel: (state, action: PayloadAction<string>) => {
-      state.hiddenModelIds = state.hiddenModelIds.filter(id => id !== action.payload)
-      if (state.highlightedModelId === action.payload) state.highlightedModelId = null
+    /** Forget what was chosen for models that are not open any more. */
+    keepModels: (state, { payload: openIds }: PayloadAction<string[]>) => {
+      state.hiddenModelIds = state.hiddenModelIds.filter(id => openIds.includes(id))
+      const { highlightedModelId } = state
+      if (highlightedModelId && !openIds.includes(highlightedModelId))
+        state.highlightedModelId = null
     },
     setTab: (state, action: PayloadAction<SidePanelTab>) => {
       state.tab = action.payload
@@ -142,7 +144,7 @@ export const {
   clearExceptions,
   toggleHiddenModel,
   setHidesUnlinked,
-  forgetModel,
+  keepModels,
   setTab,
 } = viewSlice.actions
 export const {

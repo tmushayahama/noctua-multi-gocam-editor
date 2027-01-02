@@ -1,5 +1,5 @@
 import type React from 'react'
-import { ActionIcon } from '@mantine/core'
+import { ActionIcon, Button } from '@mantine/core'
 import { MdHighlight } from 'react-icons/md'
 import { TbEye, TbEyeOff, TbX } from 'react-icons/tb'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
@@ -29,7 +29,7 @@ const ModelRow: React.FC<ModelRowProps> = ({ modelId, index, isLeftOut, onRemove
   const dispatch = useAppDispatch()
   const isHidden = useAppSelector(selectHiddenModelIds).includes(modelId)
   const isHighlighted = useAppSelector(selectHighlightedModelId) === modelId
-  const { data: model, error } = useGetModelQuery(modelId)
+  const { data: model, error, isFetching, refetch } = useGetModelQuery(modelId)
   const { data: speciesNames = {} } = useGetSpeciesNamesQuery()
   const name = model?.title || modelId
   const isNotDrawn = isHidden || isLeftOut
@@ -49,7 +49,12 @@ const ModelRow: React.FC<ModelRowProps> = ({ modelId, index, isLeftOut, onRemove
           {name}
         </button>
         {error ? (
-          <div className="text-xs break-words text-red-700">{getModelErrorMessage(error)}</div>
+          <div className="text-xs break-words text-red-700">
+            {getModelErrorMessage(error)}{' '}
+            <Button size="compact-xs" variant="default" loading={isFetching} onClick={refetch}>
+              Try again
+            </Button>
+          </div>
         ) : !model ? (
           <div className="text-xs text-ink-soft">Loading...</div>
         ) : (

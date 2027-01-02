@@ -4,12 +4,17 @@ import type { DrawnModel } from './modelBoxes'
 /** The viewers of the graph. The names are part of shared links. The table is no drawing. */
 export type GraphView = 'cards' | 'boxes' | 'network' | 'cell' | 'table'
 
+/** What the view opens on: as much as can be read, depending on the size of the graph, or everything. */
+export type Opening = 'auto' | 'whole'
+
 export interface DrawOptions {
   view: GraphView
   layout: GraphLayout
   models: DrawnModel[]
   /** Boxes with every term, instead of only the enabler and function. */
   showsTerms: boolean
+  /** The network is a map, so it always opens on everything. */
+  opening: Opening
   /** For a change in the models: what is still there stays where it is. */
   isUpdate?: boolean
 }
