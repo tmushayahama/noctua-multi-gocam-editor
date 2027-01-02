@@ -3,10 +3,14 @@ import type {
   EdgeSingular,
   ElementDefinition,
   LayoutOptions,
+  NodeSingular,
   StylesheetJson,
 } from 'cytoscape'
 import cytoscape from 'cytoscape'
 import fcose from 'cytoscape-fcose'
+import type { JoinedActivity } from '@/features/gocam/services/joinServices'
+import type { Arrangement } from './arrangement'
+import { findPlaces } from './arrangement'
 import type { DrawnGraph, GraphStyle } from './camCanvas'
 import {
   getModelChip,
@@ -18,6 +22,7 @@ import {
   MOLECULE_DOT_COLOR,
 } from './colors'
 import type { DrawOptions, GraphCanvas, WindowPoint } from './graphCanvas'
+import { Hover } from './hover'
 import type { NetworkElements } from './networkElements'
 import { getModelNetwork, getUnitNetwork } from './networkElements'
 import { FONT_FAMILY } from './shapes'
@@ -96,6 +101,7 @@ const STYLE: StylesheetJson = [
   },
   { selector: '.between-models', style: { opacity: 0.75, 'min-zoomed-font-size': 9 } },
   { selector: '.faded', style: { opacity: 0.15 } },
+  { selector: '.not-pointed', style: { opacity: 0.25 } },
   { selector: 'node.selected', style: { 'border-color': SELECTED_COLOR, 'border-width': 5 } },
   {
     selector: 'edge.selected',
@@ -137,8 +143,12 @@ export class NetworkCanvas implements GraphCanvas {
   onSelect: (uids: string[]) => void = () => {}
   onShowModel: (modelId: string) => void = () => {}
   onZoom: (scale: number) => void = () => {}
+  onMove: (before: Arrangement) => void = () => {}
 
   private cy: Core
+  private boxes: JoinedActivity[] = []
+  private style: GraphStyle | null = null
+  private hover = new Hover<NodeSingular | EdgeSingular>(thing => this.showConnections(thing))
   private elements: NetworkElements = { nodes: [], edges: [] }
   private selectedUids: string[] = []
   /** The circles are models, and not units. */
@@ -174,6 +184,13 @@ export class NetworkCanvas implements GraphCanvas {
       el.title = ''
       el.style.cursor = ''
     })
+    this.cy.on('mouseover', 'node, edge', event => this.hover.moveTo(event.target))
+    this.cy.on('mouseout', () => this.hover.moveTo(null))
+    this.cy.on('zoom pan', () => this.hover.stop())
+    let before: Arrangement = {}
+    this.cy.on('grab', () => (before = this.getArrangement()))
+    this.cy.on('drag', () => this.hover.stop())
+    this.cy.on('dragfree', () => this.onMove(before))
     this.cy.on('zoom', () => this.onZoom(this.cy.zoom()))
     this.cy.on('tap', event => {
       if (event.target === this.cy) this.onSelect([])
@@ -192,13 +209,18 @@ export class NetworkCanvas implements GraphCanvas {
     })
   }
 
-  draw(graph: DrawnGraph, { layout, models, isUpdate = false }: DrawOptions) {
+  draw(graph: DrawnGraph, { layout, models, isUpdate = false, arrangement }: DrawOptions) {
     const isOfModels = layout === 'models'
     this.isOfModels = isOfModels
     this.elements = isOfModels ? getModelNetwork(graph, models) : getUnitNetwork(graph)
     const { nodes, edges } = this.elements
-    const oldPositions = new Map(this.cy.nodes().map(node => [node.id(), { ...node.position() }]))
-    const isKept = isUpdate && nodes.some(({ id }) => oldPositions.has(id))
+    this.boxes = graph.activities
+    const oldPositions = findPlaces(
+      isUpdate ? this.getArrangement() : (arrangement ?? {}),
+      nodes.map(({ id }) => id),
+      graph.activities
+    )
+    this.hover.stop()
     this.cy.elements().remove()
     this.cy.add([
       ...nodes.map((data): ElementDefinition => ({ group: 'nodes', data: { ...data } })),
@@ -208,7 +230,7 @@ export class NetworkCanvas implements GraphCanvas {
       this.cy.nodes().toggleClass('numbered', nodes[0]?.label === '1')
       this.cy.edges().addClass('between-models')
     }
-    if (!isKept) {
+    if (oldPositions.size === 0) {
       withFixedChance(() => this.cy.layout(createLayout(isOfModels)).run())
       return this.fit()
     }
@@ -216,11 +238,36 @@ export class NetworkCanvas implements GraphCanvas {
     for (const node of this.cy.nodes()) {
       const neighbor = node.neighborhood('node').filter(other => oldPositions.has(other.id()))[0]
       const near = oldPositions.get(neighbor?.id() ?? '') ?? { x: 0, y: 0 }
-      node.position(oldPositions.get(node.id()) ?? { x: near.x + 60, y: near.y + 60 })
+      const { x, y } = oldPositions.get(node.id()) ?? { x: near.x + 60, y: near.y + 60 }
+      node.position({ x, y })
     }
+    if (!isUpdate) this.fit()
   }
 
-  setStyle({ selectedUids, colorBy, highlightedModelId, modelIds, focus }: GraphStyle) {
+  getArrangement() {
+    return Object.fromEntries(
+      this.cy.nodes().map(node => {
+        const { x, y } = node.position()
+        return [node.id(), { x, y }]
+      })
+    )
+  }
+
+  setArrangement(arrangement: Arrangement) {
+    const old = this.getArrangement()
+    const places = findPlaces(arrangement, Object.keys(old), this.boxes)
+    this.hover.stop()
+    this.cy.batch(() => {
+      for (const [id, { x, y }] of places) this.cy.getElementById(id).position({ x, y })
+    })
+    this.reveal(
+      [...places].filter(([id, { x, y }]) => old[id].x !== x || old[id].y !== y).map(([id]) => id)
+    )
+  }
+
+  setStyle(style: GraphStyle) {
+    const { selectedUids, colorBy, highlightedModelId, modelIds, focus } = style
+    this.style = style
     this.selectedUids = selectedUids
     const isFaded = (ids: string[]) =>
       highlightedModelId !== null && !ids.includes(highlightedModelId)
@@ -317,9 +364,25 @@ export class NetworkCanvas implements GraphCanvas {
   }
 
   destroy() {
+    this.hover.stop()
     const el = this.cy.container()
     this.cy.destroy()
     el?.remove()
+  }
+
+  /** Fade all but this circle or line, its lines and what they lead to. */
+  private showConnections(thing: NodeSingular | EdgeSingular | null) {
+    // What the curator follows or highlights is not to be disturbed.
+    const isPointing = thing !== null && !this.style?.focus && !this.style?.highlightedModelId
+    this.cy.batch(() => {
+      this.cy.elements().removeClass('not-pointed')
+      if (!isPointing) return
+      const pointed = this.cy.getElementById(thing.id())
+      const near = pointed.closedNeighborhood().union(pointed.connectedNodes())
+      // A chemical link is a circle of its own, between what it connects.
+      const all = near.union(near.filter('[kind = "chemical"]').closedNeighborhood())
+      this.cy.elements().difference(all).addClass('not-pointed')
+    })
   }
 
   /** The nodes of these boxes. Between models it is the lines that stand for them, with both ends. */

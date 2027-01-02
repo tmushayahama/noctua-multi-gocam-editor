@@ -516,7 +516,8 @@ export class CellBox extends dia.Element {
           y: MODEL_FRAME.titleHeight / 2 + 4,
           fontFamily: FONT_FAMILY,
           fontWeight: 700,
-          fill: INK_COLOR,
+          // Drawn by a `BoxTitle`, above the lines.
+          fill: 'transparent',
           textVerticalAnchor: 'middle',
           textWrap: {
             width: `calc(w-${2 * MODEL_FRAME.padding})`,
@@ -540,9 +541,9 @@ export class CellBox extends dia.Element {
   }
 
   /** With a membrane of two layers of lipids. Its size follows from what is in it, later. */
-  static create(label: string, kind: CellKind): CellBox {
+  static create(id: string, label: string, kind: CellKind): CellBox {
     // Below the arrows, with organelles above the cell they are in.
-    const box = new CellBox({ z: kind === 'cell' ? -3 : -2 })
+    const box = new CellBox({ id, z: kind === 'cell' ? -3 : -2 })
     const { colors, head, thickness, bumps, title, padding } = MEMBRANES[kind]
     const heads = { stroke: colors.head, strokeWidth: head, strokeDasharray: `0 ${head + 1.5}` }
     box.attr({
@@ -572,8 +573,8 @@ export class CellBox extends dia.Element {
     return box
   }
 
-  static createPlain(label: string, kind: CellKind): CellBox {
-    const box = new CellBox({ z: kind === 'cell' ? -3 : -2 })
+  static createPlain(id: string, label: string, kind: CellKind): CellBox {
+    const box = new CellBox({ id, z: kind === 'cell' ? -3 : -2 })
     const { colors, fontSize, titleHeight, padding } = PLAIN_GROUPS[kind]
     box.attr({
       body: { d: getBoxPath(14), ...colors, strokeWidth: 2 },
@@ -586,6 +587,21 @@ export class CellBox extends dia.Element {
       },
     })
     return box
+  }
+
+  /** Without the empty room around it. */
+  getTitleArea() {
+    const { x: left, y: top } = this.position()
+    const { x, y, text, fontSize } = this.attr('label') as Record<string, number | string>
+    const { width } = this.size()
+    const textWidth = Math.min(width, measure(String(text), `700 ${fontSize}px`))
+    return {
+      // The title of a cell in "Cell drawing" is in the middle.
+      x: left + (typeof x === 'number' ? x : (width - textWidth) / 2),
+      y: top + Number(fontSize) / 2,
+      width: textWidth,
+      height: 2 * Number(y) - Number(fontSize),
+    }
   }
 
   static getModelBoxId = (modelId: string) => `box of ${modelId}`
@@ -613,7 +629,7 @@ export class CellBox extends dia.Element {
         fontFamily: FONT_FAMILY,
         fontSize: 34,
         fontWeight: 700,
-        fill: INK_COLOR,
+        fill: 'transparent',
         cursor: 'pointer',
         textVerticalAnchor: 'middle',
         textWrap: {

@@ -1,3 +1,4 @@
+import type { Arrangement } from './arrangement'
 import type { DrawnGraph, GraphLayout, GraphStyle } from './camCanvas'
 import type { DrawnModel } from './modelBoxes'
 
@@ -17,6 +18,8 @@ export interface DrawOptions {
   opening: Opening
   /** For a change in the models: what is still there stays where it is. */
   isUpdate?: boolean
+  /** How it all lay the last time, if the curator moved something. */
+  arrangement?: Arrangement | null
 }
 
 /** A place in the window, such as where the pointer is. */
@@ -30,9 +33,14 @@ export interface GraphCanvas {
   onShowModel: (modelId: string) => void
   /** Called with the zoom, where 1 is life-size. */
   onZoom: (scale: number) => void
+  /** Called after something was moved, with how everything lay before that. */
+  onMove: (before: Arrangement) => void
 
   draw(graph: DrawnGraph, options: DrawOptions): void
   setStyle(style: GraphStyle): void
+  getArrangement(): Arrangement
+  /** Put back what is in it. The rest stays where it is. */
+  setArrangement(arrangement: Arrangement): void
   /** Zoom in or out around this place in the window, or else the middle of the view. */
   zoomBy(factor: number, at?: WindowPoint): void
   fit(): void

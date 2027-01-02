@@ -28,13 +28,14 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
 ## Architecture
 
 - `src/@noctua.core/` — shared library: dialogs, menu, toast, theme, constants. Some components keep their Redux slice alongside.
-- `src/app/` — store (`store/store.ts`, `store/apiService.ts`), typed hooks (`hooks.ts`), layout, and the page (`MultiGocamEditor.tsx`).
+- `src/app/` — store (`store/store.ts`, `store/apiService.ts`), typed hooks (`hooks.ts`), layout, and the page (`MultiGocamEditor.tsx`). `panels/` makes what is beside the graph resizable and hideable
 - `src/features/` — self-contained feature modules (components, hooks, models, services, slices):
   - `auth/` — Barista token (`?barista_token=`, then localStorage) and user info
   - `gocam/` — open models (`?ids=`), reading them from Barista, the parser from Minerva JSON to activities, and joining activities across models (`joinServices.ts`). `chemicalLinks.ts`, `proteinLinks.ts` and `nearMisses.ts` work out links that are in no model. `traceServices.ts` follows all of these from box to box. `noctuaSocket.ts` hears about changes made elsewhere. `ModelPicker.tsx` is the popup to find models in all of Noctua, with filters and `ModelPreview.tsx` (`GraphSearch.tsx` only looks in the open graph). `useSavedLists.ts` keeps lists of models in the browser
   - `editing/` — dialogs that change units and relations. A form edits a draft; `operations.ts` turns the differences into Minerva requests; `saveApiSlice.ts` saves one model and undoes a failed save with `reset`. `bulkPlan.ts` is the same change in many models
   - `pathway/` — the graph, its toolbar and side panel. Join options, layout and viewer live in the page address (`?match=`, `?join=`, `?layout=`, `?view=`), the rest of the view in `viewSlice.ts`.
-    What the graph opens on is a setting kept in the browser (`useOpening.ts`)
+    What the graph opens on is a setting kept in the browser (`useOpening.ts`), and so is how the curator arranged it
+    (`useArrangement.ts`)
   - `search/` — ontology term search (GOlr, read as JSONP)
   - `users/` — contributor and group types, and the list of groups
 - `tests/` — Vitest specs mirroring `src/`; `e2e/` — Playwright specs.
@@ -51,6 +52,13 @@ matches the Alliance preview: solid or dashed is a relation, dotted is what the 
 
 `layout.ts` (`dagre`) places everything. In "Boxes", `softLines.ts` then draws each line as one curve that stays out of other
 boxes where it can. Right-angled lines were tried and looked bad, so keep them smooth, also while dragging.
+Afterwards `lineLabels.ts` finds room for the names of relations.
+
+An arrangement is kept for each set of models with its viewer, layout and join options, never in a model. A new choice
+that changes what is drawn has to go into `viewKey` and `storageKey` (`useJoinedGraph.ts`).
+
+Names of relations (`labeledLinkView.ts`) and titles of boxes (`boxTitle.ts`) lie above the lines, outside the element
+they belong to but with the same `model-id`. So look for `.joint-element` or `.joint-link` when you mean the box or line.
 
 A card keeps its size and says more the closer it is: CSS classes on the canvas (`is-far`, `is-near`) hide and show its parts.
 Hidden text has to be `display: none`, and nothing may change a style of the whole canvas at every step, or zooming gets slow.

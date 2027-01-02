@@ -2,6 +2,7 @@ import type React from 'react'
 import { useEffect, useState } from 'react'
 import { Button, Switch, Textarea } from '@mantine/core'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import HidePanelButton from '@/app/panels/HidePanelButton'
 import {
   keepModels,
   selectHidesUnlinked,
@@ -43,6 +44,7 @@ const ModelsPanel: React.FC<ModelsPanelProps> = ({ unlinkedModelIds }) => {
         <span className="rounded-full bg-primary-500 px-2.5 py-0.5 text-xs font-bold text-white tabular-nums">
           {modelIds.length}
         </span>
+        <HidePanelButton className="-mr-2 ml-auto" />
       </div>
       <form
         className="flex items-start gap-1.5 px-4 pb-4"

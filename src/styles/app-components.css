@@ -21,18 +21,23 @@
   display: none;
 }
 
-/* A model has its title in large letters too, a cell type does not. */
+/* A model has its title in large letters too, a cell type does not. The first is to click, the second to see. */
 .graph-canvas.is-far
-  [data-type='noctua.CellBox']:not([model-id^='box of '])
+  :is([data-type='noctua.CellBox']:not([model-id^='box of ']), .box-title.is-shown-far)
   [joint-selector='label'] {
   display: inline;
+}
+
+/* What the pointer rests on stays clear, with what it is connected to. */
+.graph-canvas.is-pointing [model-id]:not(.is-pointed) {
+  opacity: 0.25;
 }
 
 /* With `visibility`, because JointJS measures the text on lines, and where a line meets a shape. */
 .graph-canvas.is-far
   [data-type='noctua.NodeCellList']
   :is([joint-selector='body'], [joint-selector='shadow'], [joint-selector='sheet']),
-.graph-canvas.is-small .joint-link .labels {
+.graph-canvas.is-small .labels {
   visibility: hidden;
 }
 

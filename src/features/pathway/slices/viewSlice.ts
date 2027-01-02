@@ -14,6 +14,8 @@ interface ViewState {
   colorBy: ColorBy
   highlightedModelId: string | null
   sharedOnly: boolean
+  /** Leaves out what is neither shared or linked, nor next to something that is. */
+  hidesUnlinkedUnits: boolean
   showsChemicalLinks: boolean
   showsProteinLinks: boolean
   showsNearMisses: boolean
@@ -33,6 +35,7 @@ const initialState: ViewState = {
   colorBy: 'default',
   highlightedModelId: null,
   sharedOnly: false,
+  hidesUnlinkedUnits: false,
   showsChemicalLinks: true,
   showsProteinLinks: true,
   showsNearMisses: true,
@@ -63,6 +66,9 @@ export const viewSlice = createSlice({
     },
     setSharedOnly: (state, action: PayloadAction<boolean>) => {
       state.sharedOnly = action.payload
+    },
+    setHidesUnlinkedUnits: (state, action: PayloadAction<boolean>) => {
+      state.hidesUnlinkedUnits = action.payload
     },
     setShowsChemicalLinks: (state, action: PayloadAction<boolean>) => {
       state.showsChemicalLinks = action.payload
@@ -103,7 +109,9 @@ export const viewSlice = createSlice({
     },
     /** Forget what was chosen for models that are not open any more. */
     keepModels: (state, { payload: openIds }: PayloadAction<string[]>) => {
-      state.hiddenModelIds = state.hiddenModelIds.filter(id => openIds.includes(id))
+      const kept = state.hiddenModelIds.filter(id => openIds.includes(id))
+      // A new list with the same models would draw the graph again.
+      if (kept.length < state.hiddenModelIds.length) state.hiddenModelIds = kept
       const { highlightedModelId } = state
       if (highlightedModelId && !openIds.includes(highlightedModelId))
         state.highlightedModelId = null
@@ -118,6 +126,7 @@ export const viewSlice = createSlice({
     selectColorBy: state => state.colorBy,
     selectHighlightedModelId: state => state.highlightedModelId,
     selectSharedOnly: state => state.sharedOnly,
+    selectHidesUnlinkedUnits: state => state.hidesUnlinkedUnits,
     selectShowsChemicalLinks: state => state.showsChemicalLinks,
     selectShowsProteinLinks: state => state.showsProteinLinks,
     selectShowsNearMisses: state => state.showsNearMisses,
@@ -135,6 +144,7 @@ export const {
   setColorBy,
   toggleHighlightedModel,
   setSharedOnly,
+  setHidesUnlinkedUnits,
   setShowsChemicalLinks,
   setShowsProteinLinks,
   setShowsNearMisses,
@@ -153,6 +163,7 @@ export const {
   selectColorBy,
   selectHighlightedModelId,
   selectSharedOnly,
+  selectHidesUnlinkedUnits,
   selectShowsChemicalLinks,
   selectShowsProteinLinks,
   selectShowsNearMisses,

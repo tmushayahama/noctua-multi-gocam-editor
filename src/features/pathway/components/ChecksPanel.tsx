@@ -38,7 +38,7 @@ const ChecksPanel: React.FC<ChecksPanelProps> = ({ checks, onShow }) => {
         ))}
       </div>
       <ul className="-mx-2">
-        {shown.map(({ uid, label, reasons, boxUids }) => (
+        {shown.map(({ uid, label, reasons, note, boxUids }) => (
           <li key={uid}>
             <button
               type="button"
@@ -51,6 +51,7 @@ const ChecksPanel: React.FC<ChecksPanelProps> = ({ checks, onShow }) => {
               <span className="block text-xs text-ink-soft">
                 {boxUids.length > 1 && `${boxUids.length} boxes. `}
                 {reasons.join(', ')}
+                {note && `: ${note}`}
               </span>
             </button>
           </li>

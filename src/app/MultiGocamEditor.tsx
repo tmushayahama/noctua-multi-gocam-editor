@@ -1,6 +1,7 @@
 import type React from 'react'
 import { useRef } from 'react'
 import { useAppDispatch } from './hooks'
+import PagePanel from './panels/PagePanel'
 import EditDialogs from '@/features/editing/components/EditDialogs'
 import ChangesBar from '@/features/gocam/components/ChangesBar'
 import ModelPicker from '@/features/gocam/components/ModelPicker'
@@ -28,6 +29,7 @@ const MultiGocamEditor: React.FC = () => {
     isLoading,
     drawnGraph,
     viewKey,
+    storageKey,
   } = useJoinedGraph()
   const { view } = useGraphOptions()
   const isTable = view === 'table' && drawnModels.length > 0
@@ -46,10 +48,10 @@ const MultiGocamEditor: React.FC = () => {
 
   return (
     <div className="relative flex h-full gap-4 p-4" data-testid="multi-gocam-editor">
-      <div className="relative z-10 flex w-66 shrink-0 flex-col gap-4 min-[1400px]:w-76">
+      <PagePanel side="left" title="Models">
         <ModelsPanel unlinkedModelIds={unlinkedModelIds} />
         {openModels.length > 0 && !isTable && <GraphKey graph={drawnGraph} />}
-      </div>
+      </PagePanel>
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <GraphToolbar
           graph={drawnGraph}
@@ -66,12 +68,15 @@ const MultiGocamEditor: React.FC = () => {
             graph={drawnGraph}
             models={drawnModels}
             viewKey={viewKey}
+            storageKey={storageKey}
             isLoading={isLoading}
             canvasRef={canvasRef}
           />
         )}
       </div>
-      <SidePanel graph={drawnGraph} models={visibleModels} onShow={showBoxes} onLook={lookAt} />
+      <PagePanel side="right" title="Details">
+        <SidePanel graph={drawnGraph} models={visibleModels} onShow={showBoxes} onLook={lookAt} />
+      </PagePanel>
       <EditDialogs graph={drawnGraph} models={visibleModels} />
       <ModelPicker />
       <ModelPreviewDialog />

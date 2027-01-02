@@ -26,3 +26,8 @@ const CURRENCY_CHEMICALS = {
 }
 
 export const CURRENCY_CHEMICAL_IDS = Object.values(CURRENCY_CHEMICALS).flat()
+
+/** The form that the GO wiki has, for each other form. */
+export const USUAL_FORMS = new Map(
+  Object.values(CURRENCY_CHEMICALS).flatMap(([usual, ...others]) => others.map(id => [id, usual]))
+)
