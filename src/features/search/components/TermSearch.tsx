@@ -36,9 +36,9 @@ const TermSearch: React.FC<TermSearchProps> = ({
     disabled: isDisabled,
   }))
   // The chosen term has to be among the options for its name to be shown.
-  if (value && !results.some(({ id }) => id === value.id)) {
-    options.unshift({ value: value.id, label: value.label, disabled: false })
-  }
+  const isMissing = value !== null && !results.some(({ id }) => id === value.id)
+  if (isMissing) options.unshift({ value: value.id, label: value.label, disabled: false })
+  const isOtherSearch = isMissing && text !== value.label
 
   return (
     <Select
@@ -46,8 +46,8 @@ const TermSearch: React.FC<TermSearchProps> = ({
       searchable
       placeholder="Search"
       data={options}
-      // The server has already chosen what fits.
-      filter={({ options }) => options}
+      // The server has already chosen what fits. Without the chosen term, the message below can be seen.
+      filter={({ options }) => (isOtherSearch ? options.slice(1) : options)}
       value={value?.id ?? null}
       searchValue={text}
       onSearchChange={setText}

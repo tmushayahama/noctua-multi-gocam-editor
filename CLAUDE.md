@@ -65,6 +65,9 @@ from `graph/colors.ts` and `index.css`. The graph lies behind the panels, so fit
 At most 47 models can be open together (`limits.ts`), to protect the Noctua server. `useOpenModels` sees to it, so open
 models only through that hook.
 
+`GraphModel.edges` has every relation of a model, also of what is in no unit. Decide from those what can be deleted: a term
+only goes when nothing else leads to it (`operations.ts`).
+
 A save changes one model, and every request needs an ID from `createPacketId()`, or the page reports its own change as someone else's.
 
 RTK Query endpoints are injected into the one `apiService` and pass absolute URLs. New slices are registered in `store.ts`.

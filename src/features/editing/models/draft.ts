@@ -18,6 +18,7 @@ export interface TermDraft {
   slot: SlotId
   /** To the term above it. Null for the root. */
   relation: Entity | null
+  /** Null while none is chosen. Without an ID when the model has one that can't be read here. */
   term: Term | null
   /** A "NOT" annotation. */
   isComplement: boolean

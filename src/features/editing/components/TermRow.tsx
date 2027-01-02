@@ -9,6 +9,7 @@ import {
   createTerm,
   getEnabler,
   hasEvidenceQuestion,
+  isUnreadable,
   setEvidenceChoice,
   setTerm,
   updateDraft,
@@ -19,21 +20,25 @@ interface TermRowProps {
   term: TermDraft
   draft: TermDraft
   original: Activity | null
-  /** Terms that another unit uses too. */
+  /** Terms that something else in the model uses too. */
   sharedUids: Set<string>
+  /** It is attached to one of those. */
+  isBelowShared?: boolean
   errors: Map<string, string>
   onChange: (draft: TermDraft) => void
 }
 
 /** A term with its evidence, and what is attached to it. */
-const TermRow: React.FC<TermRowProps> = ({ term, ...form }) => {
+const TermRow: React.FC<TermRowProps> = ({ term, isBelowShared = false, ...form }) => {
   const { draft, original, sharedUids, errors, onChange } = form
   const { uid, slot, relation, children } = term
   const { label, rootTypeIds, excludedRootTypeIds } = SLOTS[slot]
   const isRoot = uid === draft.uid
   const isShared = sharedUids.has(uid)
-  // Noctua keeps the evidence for the function on its enabler, so it is shown with the function.
-  const stated = slot === 'function' ? getEnabler(draft) : slot === 'enabler' ? undefined : term
+  // Noctua keeps evidence on relations: for the function on its enabler, so it is shown with the function. A
+  // molecule has none of its own.
+  const isStatedElsewhere = slot === 'enabler' || slot === 'chemical'
+  const stated = slot === 'function' ? getEnabler(draft) : isStatedElsewhere ? undefined : term
   const update = (target: string, change: Partial<TermDraft>) =>
     onChange(updateDraft(draft, target, current => ({ ...current, ...change })))
 
@@ -49,7 +54,7 @@ const TermRow: React.FC<TermRowProps> = ({ term, ...form }) => {
     <>
       <section className="flex flex-col gap-1.5 rounded-lg border border-line p-3">
         <div className="flex items-end gap-2">
-          {rootTypeIds.length > 0 ? (
+          {rootTypeIds.length > 0 && !isUnreadable(term) ? (
             <TermSearch
               label={`${label}${term.isComplement ? ' (NOT)' : ''}`}
               className="flex-1"
@@ -62,10 +67,11 @@ const TermRow: React.FC<TermRowProps> = ({ term, ...form }) => {
             />
           ) : (
             <p className="flex-1 text-sm">
-              <span className="text-ink-soft">{relation?.label}</span> {term.term?.label}
+              <span className="text-ink-soft">{relation?.label ?? label}</span>{' '}
+              {isUnreadable(term) ? "a term that can't be read here" : term.term?.label}
             </p>
           )}
-          {!isRoot && slot !== 'enabler' && (
+          {!isRoot && slot !== 'enabler' && !isBelowShared && (
             <ActionIcon
               variant="subtle"
               color="gray"
@@ -78,7 +84,9 @@ const TermRow: React.FC<TermRowProps> = ({ term, ...form }) => {
         </div>
         {isShared && (
           <p className="text-xs text-ink-soft">
-            Another unit of this model uses the same term, so it can only be removed here.
+            {isBelowShared
+              ? 'It belongs to a term that something else in this model uses, so only its evidence can be changed here.'
+              : 'Something else in this model uses the same term, so it can only be removed here.'}
           </p>
         )}
         {stated && hasEvidenceQuestion(stated, draft, original) && (
@@ -112,7 +120,7 @@ const TermRow: React.FC<TermRowProps> = ({ term, ...form }) => {
       {children.length > 0 && (
         <div className={isRoot ? 'flex flex-col gap-2' : 'ml-6 flex flex-col gap-2'}>
           {children.map(child => (
-            <TermRow key={child.uid} term={child} {...form} />
+            <TermRow key={child.uid} term={child} isBelowShared={isShared} {...form} />
           ))}
         </div>
       )}

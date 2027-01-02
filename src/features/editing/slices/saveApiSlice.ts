@@ -6,6 +6,11 @@ import type { GraphModel } from '@/features/gocam/models/cam'
 import type { MinervaModel } from '@/features/gocam/services/graphServices'
 import { transformGraphData } from '@/features/gocam/services/graphServices'
 import { createPacketId } from '@/features/gocam/services/noctuaSocket'
+import {
+  modelRequested,
+  modelsChanged,
+  selectChangedSinceRequestIds,
+} from '@/features/gocam/slices/changesSlice'
 import { modelApi } from '@/features/gocam/slices/modelApiSlice'
 import type { Operation } from '../services/operations'
 
@@ -38,6 +43,7 @@ const saveApi = apiService.injectEndpoints({
             requests: JSON.stringify(requests),
           })
           if (user?.group) body.set('provided-by', user.group.id)
+          dispatch(modelRequested(modelId))
           const { data, error } = await baseQuery({
             url: `${ENVIRONMENT.globalBaristaLocation}/api/${ENVIRONMENT.globalMinervaDefinitionName}/m3BatchPrivileged`,
             method: 'POST',
@@ -49,7 +55,10 @@ const saveApi = apiService.injectEndpoints({
           })
           if (error) return { error }
           const model = transformGraphData((data as { data: MinervaModel }).data)
+          const isChanged = selectChangedSinceRequestIds(getState() as RootState).includes(modelId)
           dispatch(modelApi.util.upsertQueryData('getModel', modelId, model))
+          // Someone else changed it during the save, which may not be in the answer.
+          if (isChanged) dispatch(modelsChanged([modelId]))
           return { data: model }
         }
         const step = (operation: string): Operation => ({
@@ -65,6 +74,7 @@ const saveApi = apiService.injectEndpoints({
         // Minerva keeps the steps before the one that failed, and the next save by anyone would
         // make them permanent.
         const undo = await request([step('reset')])
+        if (undo.error) dispatch(modelsChanged([modelId]))
         return { error: { ...result.error, isUndoFailed: undo.error !== undefined } as SaveError }
       },
     }),

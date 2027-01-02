@@ -87,4 +87,6 @@ export interface GraphModel {
   /** Nearly always one, e.g. NCBITaxon:9606. Noctua works it out from the genes. */
   speciesIds: string[]
   activities: Activity[]
+  /** Every relation, also of what is in no unit or molecule, such as a function without an enabler. */
+  edges: Edge[]
 }

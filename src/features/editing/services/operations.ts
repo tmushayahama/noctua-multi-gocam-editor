@@ -1,7 +1,7 @@
 import { nanoid } from '@reduxjs/toolkit'
 import type { Activity, Edge, Entity, Evidence, GraphModel } from '@/features/gocam/models/cam'
 import type { EvidenceDraft, TermDraft } from '../models/draft'
-import { getSharedUids } from './draftServices'
+import { follow, getEdge, getSharedUids } from './draftServices'
 
 /** One step of a change, as Minerva takes it. A save is a list of these for one model. */
 export interface Operation {
@@ -15,6 +15,9 @@ export type EdgeKey = Pick<Edge, 'id' | 'sourceId' | 'targetId'>
 
 // Pasted text can hold invisible characters, which break the export to other formats.
 const clean = (value: string) => value.replace(/[\p{Cf}\s]/gu, '')
+
+/** Several references are shown as one text, but Noctua keeps each on its own. */
+export const splitReferences = (references: string) => references.split(/,\s*(?=\w+:)/)
 
 /** Whether this evidence is in the model as it is. */
 export const isSameEvidence = (draft: EvidenceDraft, evidence: Evidence | undefined) =>
@@ -64,8 +67,9 @@ const createBuilder = (modelId: string) => {
       if (!code) return []
       const uid = nanoid()
       const values = [
-        { key: 'source', value: clean(reference) },
-        { key: 'with', value: clean(withFrom) },
+        ...splitReferences(reference).map(value => ({ key: 'source', value: clean(value) })),
+        // Unlike several in one value, which have no space after the comma.
+        ...withFrom.split(/,\s+/).map(value => ({ key: 'with', value: clean(value) })),
       ].filter(({ value }) => value)
       return [
         operation('individual', 'add', {
@@ -143,22 +147,30 @@ export function getUnitOperations(
   visit(draft)
 
   if (!original) return operations
-  // A term that another unit also uses only loses its relation to this one.
   const sharedUids = getSharedUids(model, original)
-  const isRemoved = (uid: string) => !draftUids.has(uid)
+  // What is below a shared term is not only of this unit, so that stays as it is.
+  const removedEdges = original.edges.filter(
+    edge =>
+      draftUids.has(edge.sourceId) &&
+      !draftUids.has(edge.targetId) &&
+      !sharedUids.has(edge.sourceId) &&
+      getEdge(original, edge.targetId) === edge
+  )
+  // A term is only deleted when nothing leads to it any more. Otherwise it just loses this relation.
+  const usedUids = follow(
+    [...draftUids, ...sharedUids],
+    original.edges.filter(edge => !removedEdges.includes(edge))
+  )
   return [
     ...operations,
-    ...original.edges
-      .filter(edge => isRemoved(edge.targetId) && sharedUids.has(edge.targetId))
-      .filter(edge => !sharedUids.has(edge.sourceId))
-      .map(removeEdge),
+    ...removedEdges.filter(({ targetId }) => usedUids.has(targetId)).map(removeEdge),
     ...original.nodes
-      .filter(({ uid }) => isRemoved(uid) && !sharedUids.has(uid))
+      .filter(({ uid }) => !usedUids.has(uid))
       .map(({ uid }) => removeIndividual(uid)),
   ]
 }
 
-/** Delete a unit or molecule. A term that another unit also uses stays. */
+/** Delete a unit or molecule. A term that anything else also uses stays. */
 export function getDeleteOperations(activity: Activity, model: GraphModel): Operation[] {
   const { removeIndividual } = createBuilder(model.id)
   const sharedUids = getSharedUids(model, activity)

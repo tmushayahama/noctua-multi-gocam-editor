@@ -195,7 +195,7 @@ export function joinModels(models: GraphModel[], rule: JoinRule): JoinedGraph {
   const molecules = joinByKey(
     all.filter(({ type }) => type === ActivityType.MOLECULE).map(createBox),
     molecule => {
-      const locations = molecule.nodes.slice(1).map(getTermKey)
+      const locations = molecule.nodes.slice(1).map(getTermKey).sort()
       const arrows = arrowsByMolecule.get(molecule.uid) ?? []
       if (!rule.options.includes('molecules') || locations.length === 0) return null
       if (arrows.length === 0) return null

@@ -1,5 +1,7 @@
 import type React from 'react'
 import { useMemo, useState } from 'react'
+import { showToast } from '@/@noctua.core/components/toast/toastSlice'
+import { useAppDispatch } from '@/app/hooks'
 import type { Activity, GraphModel } from '@/features/gocam/models/cam'
 import { ActivityType } from '@/features/gocam/models/cam'
 import { useGraphOptions } from '@/features/pathway/hooks/useGraphOptions'
@@ -8,6 +10,7 @@ import {
   createDraft,
   createNewDraft,
   getSharedUids,
+  getUnitContent,
   removeEmptyTerms,
   toActivity,
 } from '../services/draftServices'
@@ -22,10 +25,13 @@ interface UnitDialogProps {
   /** Null for a new one. */
   activity: Activity | null
   models: GraphModel[]
+  /** For when the unit is not what the form started from any more. */
+  onRestart?: () => void
 }
 
 /** Add or change one unit or molecule. */
-const UnitDialog: React.FC<UnitDialogProps> = ({ type, activity, models }) => {
+const UnitDialog: React.FC<UnitDialogProps> = ({ type, activity, models, onRestart }) => {
+  const dispatch = useAppDispatch()
   // As it was when the dialog opened, which is what the form is compared with.
   const [original] = useState(activity)
   const [draft, setDraft] = useState(() =>
@@ -33,7 +39,7 @@ const UnitDialog: React.FC<UnitDialogProps> = ({ type, activity, models }) => {
   )
   const [chosenId, setChosenId] = useState(models.length === 1 ? models[0].id : null)
   const [isChecked, setIsChecked] = useState(false)
-  const { save, isSaving, errorMessage } = useSave()
+  const { save, isSaving, errorMessage, clearError } = useSave()
   const { joinRule } = useGraphOptions()
 
   const model = models.find(({ id }) => id === (original?.modelId ?? chosenId)) ?? null
@@ -63,6 +69,21 @@ const UnitDialog: React.FC<UnitDialogProps> = ({ type, activity, models }) => {
     )
   }
 
+  // What was filled in still fits when the change was somewhere else in the model.
+  const handleReload = ({ activities }: GraphModel) => {
+    clearError()
+    const current = activities.find(({ uid }) => uid === original?.uid)
+    if (!original || !current || getUnitContent(current) === getUnitContent(original)) return
+    dispatch(
+      showToast({
+        message: `This ${name} was changed in Noctua, so the form starts again.`,
+        severity: 'warning',
+        duration: 8000,
+      })
+    )
+    onRestart?.()
+  }
+
   const getTitles = (modelIds: string[]) => (
     <ul className="list-disc pl-5">
       {modelIds.map(id => (
@@ -83,6 +104,7 @@ const UnitDialog: React.FC<UnitDialogProps> = ({ type, activity, models }) => {
       onSave={handleSave}
       isSaving={isSaving}
       errorMessage={errorMessage}
+      onReload={handleReload}
     >
       {effect?.isNewCopy && (
         <Notice>This model already has this {name}. Both will be drawn as one box.</Notice>

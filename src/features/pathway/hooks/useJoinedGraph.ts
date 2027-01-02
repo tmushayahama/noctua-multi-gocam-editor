@@ -29,6 +29,8 @@ export const useJoinedGraph = () => {
   const showsTerms = useAppSelector(selectShowsTerms)
 
   const unlinkedModelIds = useMemo(() => {
+    // A single model has nothing to be connected to.
+    if (visibleModels.length < 2) return []
     const graph = joinModels(visibleModels, joinRule)
     return getUnlinkedModelIds(
       {

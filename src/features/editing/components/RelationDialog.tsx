@@ -1,6 +1,8 @@
 import type React from 'react'
 import { useState } from 'react'
 import { Button, SegmentedControl, Select } from '@mantine/core'
+import { showToast } from '@/@noctua.core/components/toast/toastSlice'
+import { useAppDispatch } from '@/app/hooks'
 import type { Activity, Edge, GraphModel } from '@/features/gocam/models/cam'
 import { getCopyDifference, getCopyName } from '@/features/gocam/services/copies'
 import { getTermLabel } from '@/features/gocam/services/unitFields'
@@ -8,7 +10,8 @@ import { useSave } from '../hooks/useSave'
 import type { EvidenceChoice } from '../models/draft'
 import type { RelationOption } from '../models/relationOptions'
 import { getRelationOptions } from '../models/relationOptions'
-import { createEvidence, toEvidenceDraft } from '../services/draftServices'
+import { createEvidence, getEvidenceContent, toEvidenceDraft } from '../services/draftServices'
+import type { EdgeKey } from '../services/operations'
 import { getRelationOperations, isSameEvidence } from '../services/operations'
 import { getEvidenceError } from '../services/validation'
 import EditFrame from './EditFrame'
@@ -38,6 +41,8 @@ interface RelationDialogProps {
   targetUids: string[]
   /** Null for a new relation. */
   edge: Edge | null
+  /** For when the relation is not what the form started from any more. */
+  onRestart?: () => void
 }
 
 /** Add or change a relation between two units or molecules of one model. */
@@ -46,7 +51,9 @@ const RelationDialog: React.FC<RelationDialogProps> = ({
   sourceUids,
   targetUids,
   edge,
+  onRestart,
 }) => {
+  const dispatch = useAppDispatch()
   const [original] = useState(edge)
   const [chosenId, setChosenId] = useState(models[0].id)
   const model = models.find(({ id }) => id === chosenId) ?? models[0]
@@ -76,7 +83,7 @@ const RelationDialog: React.FC<RelationDialogProps> = ({
   )
   const [evidenceChoice, setEvidenceChoice] = useState<EvidenceChoice | null>(null)
   const [isChecked, setIsChecked] = useState(false)
-  const { save, isSaving, errorMessage } = useSave()
+  const { save, isSaving, errorMessage, clearError } = useSave()
 
   const [source, target] = isSwapped ? [ends[1], ends[0]] : ends
   const options = getRelationOptions(source.type, target.type)
@@ -97,7 +104,15 @@ const RelationDialog: React.FC<RelationDialogProps> = ({
       relation.targetId !== original.targetId)
   const hasQuestion = isChanged && original.evidence.length > 0
 
-  const relationError = relation ? null : 'Choose a relation.'
+  const isThereAlready = ({ id, sourceId, targetId }: EdgeKey) =>
+    model.edges.some(
+      edge => edge.id === id && edge.sourceId === sourceId && edge.targetId === targetId
+    )
+  const relationError = !relation
+    ? 'Choose a relation.'
+    : (isChanged || !original) && isThereAlready(relation)
+      ? 'These two have this relation already.'
+      : null
   const newEvidence = evidence.filter(
     draft =>
       !isSameEvidence(
@@ -114,11 +129,26 @@ const RelationDialog: React.FC<RelationDialogProps> = ({
 
   const handleSave = () => {
     setIsChecked(true)
-    if (!relation || evidenceError) return
+    if (!relation || relationError || evidenceError) return
     const { id, sourceId, targetId } = relation
     save(model, getRelationOperations(model.id, relation, evidence, original), () => [
       `${sourceId}|${id}|${targetId}`,
     ])
+  }
+
+  const handleReload = ({ edges }: GraphModel) => {
+    clearError()
+    const current = edges.find(({ uid }) => uid === original?.uid)
+    if (!original || !current) return
+    if (getEvidenceContent(current) === getEvidenceContent(original)) return
+    dispatch(
+      showToast({
+        message: 'This relation was changed in Noctua, so the form starts again.',
+        severity: 'warning',
+        duration: 8000,
+      })
+    )
+    onRestart?.()
   }
 
   return (
@@ -130,6 +160,7 @@ const RelationDialog: React.FC<RelationDialogProps> = ({
       onSave={handleSave}
       isSaving={isSaving}
       errorMessage={errorMessage}
+      onReload={handleReload}
     >
       <div className="flex items-center gap-3 text-sm">
         <span>

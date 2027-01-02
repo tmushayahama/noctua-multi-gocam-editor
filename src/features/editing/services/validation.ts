@@ -1,7 +1,7 @@
 import type { Activity } from '@/features/gocam/models/cam'
 import type { EvidenceDraft, TermDraft } from '../models/draft'
 import { getAllTerms, getEdge, hasEvidenceQuestion, isStatementChanged } from './draftServices'
-import { isSameEvidence } from './operations'
+import { isSameEvidence, splitReferences } from './operations'
 
 const REFERENCE_DATABASES = ['PMID', 'DOI', 'GO_REF']
 
@@ -19,7 +19,7 @@ const isBlank = ({ code, reference, with: withFrom }: EvidenceDraft) =>
 /** What is wrong with the evidence given, or null. */
 export const getEvidenceError = (evidence: EvidenceDraft[]): string | null => {
   if (evidence.length === 0 || evidence.some(({ code }) => !code)) return 'Choose an evidence code.'
-  if (evidence.some(({ reference }) => !isReference(reference))) {
+  if (evidence.some(({ reference }) => !splitReferences(reference).every(isReference))) {
     return 'Add a reference such as PMID:12345.'
   }
   if (evidence.some(({ with: withFrom }) => withFrom.trim() && !isIdentifierList(withFrom))) {

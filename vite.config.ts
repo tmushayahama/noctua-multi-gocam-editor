@@ -44,7 +44,8 @@ export default defineConfig(({ mode }) => {
         : [tsChecker({ typescript: { tsconfigPath: 'tsconfig.app.json' } })]),
       workbenchInjectTmpl,
       visualizer({
-        filename: `${outDir}/stats-treemap.html`,
+        // Not in the folder that is deployed.
+        filename: 'stats/treemap.html',
         template: 'treemap',
         gzipSize: true,
         brotliSize: true,

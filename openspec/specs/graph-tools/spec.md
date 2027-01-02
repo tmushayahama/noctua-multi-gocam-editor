@@ -32,12 +32,17 @@ always show each model's color and number.
 ### Requirement: Highlight one model
 
 The system SHALL let the curator highlight a model in the list, fading every box, molecule and arrow
-that is not in it. Clicking again SHALL end it.
+that is not in it. Clicking again, or closing the model, SHALL end it.
 
 #### Scenario: Highlight
 
 - **WHEN** the curator highlights a model
 - **THEN** only what is in that model keeps its full color
+
+#### Scenario: Another list
+
+- **WHEN** a model is highlighted and the curator opens a list without it
+- **THEN** nothing is faded
 
 ### Requirement: Shared boxes only
 
@@ -101,7 +106,8 @@ the zoom: as PNG, at most 8,000 pixels wide or high, or as SVG.
 
 The system SHALL let the curator hide a model in the list without closing it, and show it again. In every
 layout, the graph, the join options, the checks and the dialogs SHALL work as if a hidden model were closed.
-The list SHALL say "Hidden" for it, and the page address MUST keep it.
+The list SHALL say "Hidden" for it, and the page address MUST keep it. A model that is closed and opened again SHALL be
+shown.
 
 #### Scenario: Hide one of three
 
@@ -126,7 +132,7 @@ The system SHALL offer "Chemical links", "Protein links" and "Near-misses" in th
 
 The system SHALL offer "Hide unconnected models", off by default. When it is on, models without a shared box
 SHALL be left out of the graph, and the list SHALL say "Hidden, not connected" for them. A model with a
-chemical or protein link SHALL stay, unless that kind of link is turned off.
+chemical or protein link SHALL stay, unless that kind of link is turned off. So SHALL a model that is the only one.
 
 #### Scenario: One model without a link
 
@@ -137,6 +143,11 @@ chemical or protein link SHALL stay, unless that kind of link is turned off.
 
 - **WHEN** it is on, chemical and protein links are off, and a join option leaves nothing shared
 - **THEN** no model is drawn, and the list says why
+
+#### Scenario: Only one left
+
+- **WHEN** it is on and the curator closes all models but one
+- **THEN** that model is drawn
 
 ### Requirement: Export the shared boxes
 

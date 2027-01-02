@@ -1,4 +1,5 @@
 import type React from 'react'
+import { useState } from 'react'
 import { useAppSelector } from '@/app/hooks'
 import type { GraphModel } from '@/features/gocam/models/cam'
 import { getCopyDifference, getCopyName } from '@/features/gocam/services/copies'
@@ -20,6 +21,9 @@ interface EditDialogsProps {
 /** The dialog that is open, if any. */
 const EditDialogs: React.FC<EditDialogsProps> = ({ graph, models }) => {
   const dialog = useAppSelector(selectEditDialog)
+  // Another key starts a form again, with what is in the model now.
+  const [version, setVersion] = useState(0)
+  const restart = () => setVersion(current => current + 1)
   if (!dialog) return null
 
   if (dialog.kind === 'addUnit') {
@@ -39,9 +43,12 @@ const EditDialogs: React.FC<EditDialogsProps> = ({ graph, models }) => {
           sourceUids.includes(source) &&
           activities.some(({ uid }) => uid !== source && targetUids.includes(uid))
       )
+    const fitting = models.filter(hasBoth)
+    // One of its ends was deleted, or its model closed.
+    if (fitting.length === 0) return null
     return (
       <RelationDialog
-        models={models.filter(hasBoth)}
+        models={fitting}
         sourceUids={sourceUids}
         targetUids={targetUids}
         edge={null}
@@ -58,7 +65,15 @@ const EditDialogs: React.FC<EditDialogsProps> = ({ graph, models }) => {
     // Not there any more while a deletion is finishing.
     if (!activity) return null
     if (dialog.kind === 'editUnit') {
-      return <UnitDialog type={activity.type} activity={activity} models={models} />
+      return (
+        <UnitDialog
+          key={version}
+          type={activity.type}
+          activity={activity}
+          models={models}
+          onRestart={restart}
+        />
+      )
     }
     const { uid, enabledBy, rootNode } = activity
     const units = findBoxes(graph, [uid]).flatMap(box => box.activities)
@@ -97,7 +112,14 @@ const EditDialogs: React.FC<EditDialogsProps> = ({ graph, models }) => {
   const ends = [edge.sourceId, edge.targetId]
   if (dialog.kind === 'editRelation') {
     return (
-      <RelationDialog models={[model]} sourceUids={[ends[0]]} targetUids={[ends[1]]} edge={edge} />
+      <RelationDialog
+        key={version}
+        models={[model]}
+        sourceUids={[ends[0]]}
+        targetUids={[ends[1]]}
+        edge={edge}
+        onRestart={restart}
+      />
     )
   }
   const [source, target] = ends.map(end => {
