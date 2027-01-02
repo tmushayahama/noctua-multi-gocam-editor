@@ -55,8 +55,8 @@ boxes where it can. Right-angled lines were tried and looked bad, so keep them s
 A card keeps its size and says more the closer it is: CSS classes on the canvas (`is-far`, `is-near`) hide and show its parts.
 Hidden text has to be `display: none`, and nothing may change a style of the whole canvas at every step, or zooming gets slow.
 
-Scrolling zooms in every viewer (`wheelZoom.ts`), and dragging anything empty moves the view. The inside of a cell or model
-box counts as empty, so such a box moves by its title.
+Scrolling zooms in every viewer (`wheelZoom.ts`), and dragging anything empty moves the view. Dragging the
+inside of a cell or model box moves that box, or the view when the box is large enough to fill it. Its title always moves it.
 
 The page is navy, pale blue and gold, and gold is where models meet. The curators want it plain and professional, like
 their prototype: rounded shapes only in "Cell drawing". A model has the same number and color everywhere. Colors come

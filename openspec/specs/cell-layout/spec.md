@@ -55,8 +55,8 @@ those outside the cell, SHALL be drawn outside the boxes.
 
 ### Requirement: Moving things between boxes
 
-The system SHALL let the curator move a cell box by its title, with everything in it, and SHALL let the curator drag a unit into or
-out of a box. This MUST change only the drawing, not the model.
+The system SHALL let the curator move a cell box by its title or an empty place in it, with everything in it, and SHALL
+let the curator drag a unit into or out of a box. This MUST change only the drawing, not the model.
 
 #### Scenario: Drag a cell
 

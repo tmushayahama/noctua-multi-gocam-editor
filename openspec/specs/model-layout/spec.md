@@ -49,8 +49,13 @@ longer shared. Then the system SHALL arrange the models again and keep the selec
 
 ### Requirement: Dragging in the models layout
 
-The system SHALL let the curator move a model box by its title, with everything in it. A unit dropped on the box of another model MUST NOT
-become part of it, in the drawing or in the model.
+The system SHALL let the curator move a model box by its title or an empty place in it, with everything in it. A unit
+dropped on the box of another model MUST NOT become part of it, in the drawing or in the model.
+
+#### Scenario: Drag a model
+
+- **WHEN** the curator drags an empty place in the box of a model that does not fill the view
+- **THEN** the box moves with everything in it, and the other models stay
 
 #### Scenario: Drop on another model
 

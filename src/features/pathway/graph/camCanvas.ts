@@ -115,8 +115,8 @@ export interface Focus {
   modelIds: string[]
 }
 
-/** The inside of a cell or model box, so the view can be moved from anywhere. Its title moves the box. */
-const isBackground = ({ model }: dia.ElementView, { target }: dia.Event) =>
+/** An empty place in a cell or model box. */
+const isInside = ({ model }: dia.ElementView, { target }: dia.Event) =>
   model instanceof CellBox && (target as Element).matches('[joint-selector="body"]')
 
 const createElement = (
@@ -232,6 +232,7 @@ export class CamCanvas implements GraphCanvas {
   /** How everything is stacked: cell boxes, organelle boxes, arrows, then units and molecules. */
   private stacking = new Map<dia.Cell.ID, number | undefined>()
   private stopListening = new AbortController()
+  private hovered: dia.ElementView | null = null
   private pressedAt: WindowPoint = { clientX: 0, clientY: 0 }
 
   /** `frame` is the part of the container that no panel covers. */
@@ -274,6 +275,7 @@ export class CamCanvas implements GraphCanvas {
     })
     this.paper.on('scale', () => {
       this.updateFar()
+      this.updateCursor()
       this.onZoom(this.paper.scale().sx)
     })
     // The cytoplasm moves along with what is in it.
@@ -803,6 +805,10 @@ export class CamCanvas implements GraphCanvas {
 
   private listenForMoving() {
     this.paper.on('blank:pointerdown', event => this.dragBackground(event))
+    this.paper.on('element:mouseenter', (elementView: dia.ElementView) => {
+      this.hovered = elementView
+      this.updateCursor()
+    })
 
     // The other selected boxes follow the one that is dragged.
     let last = { x: 0, y: 0 }
@@ -811,7 +817,8 @@ export class CamCanvas implements GraphCanvas {
     this.paper.on('element:pointerdown', (elementView: dia.ElementView, event: dia.Event) => {
       last = elementView.model.position()
       movedLines = null
-      if (!isBackground(elementView, event)) return
+      if (!isInside(elementView, event)) return
+      if (!event.shiftKey && !this.canFillView(elementView.model)) return
       elementView.preventDefaultInteraction(event)
       this.dragBackground(event)
     })
@@ -861,7 +868,7 @@ export class CamCanvas implements GraphCanvas {
 
   private listenForSelecting() {
     this.paper.on('element:pointerclick', (elementView: dia.ElementView, event: dia.Event) => {
-      if (isBackground(elementView, event)) return this.clickBackground(event)
+      if (isInside(elementView, event)) return this.clickBackground(event)
       const { model } = elementView
       const uid = String(model.id)
       if (model instanceof ChemicalNode) return this.onSelect([uid])
@@ -882,6 +889,19 @@ export class CamCanvas implements GraphCanvas {
       this.onSelect(edge ? [edge.uid] : (this.dottedLines.get(model.id) ?? []))
     })
     this.paper.on('blank:pointerclick', (event: dia.Event) => this.clickBackground(event))
+  }
+
+  /** Whether a cell or model box can fill the view. Then it moves the view, or there would be no way out of it. */
+  private canFillView(box: dia.Element) {
+    const { width, height } = box.size()
+    const { sx } = this.paper.scale()
+    return width * sx >= this.frame.clientWidth && height * sx >= this.frame.clientHeight
+  }
+
+  /** Shows what dragging an empty place in a box will move. */
+  private updateCursor() {
+    if (!(this.hovered?.model instanceof CellBox)) return
+    this.hovered.el.classList.toggle('cursor-move', !this.canFillView(this.hovered.model))
   }
 
   private hasDragged({ clientX, clientY }: dia.Event) {
