@@ -2,6 +2,7 @@ import type React from 'react'
 import { useMemo } from 'react'
 import { Tabs } from '@mantine/core'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
+import HidePanelButton from '@/app/panels/HidePanelButton'
 import { SelectionActions } from '@/features/editing/components/EditActions'
 import { UnitName } from '@/features/gocam/components/ModelColors'
 import type { GraphModel } from '@/features/gocam/models/cam'
@@ -52,13 +53,14 @@ const SidePanel: React.FC<SidePanelProps> = ({ graph, models, onShow, onLook }) 
   const checks = useMemo(() => getJoinChecks(graph, joinRule, models), [graph, joinRule, models])
 
   return (
-    <aside className="relative z-10 flex h-full w-72 shrink-0 flex-col overflow-hidden rounded-[26px] bg-white shadow-panel min-[1400px]:w-[22rem]">
+    <aside className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[26px] bg-white shadow-panel">
+      <HidePanelButton className="absolute top-2.5 right-3 z-10" />
       <Tabs
         className="shrink-0"
         value={tab}
         onChange={value => dispatch(setTab(value as SidePanelTab))}
       >
-        <Tabs.List grow>
+        <Tabs.List grow className="pr-12">
           <Tabs.Tab value="details">Details</Tabs.Tab>
           <Tabs.Tab value="checks">Checks ({checks.length})</Tabs.Tab>
         </Tabs.List>

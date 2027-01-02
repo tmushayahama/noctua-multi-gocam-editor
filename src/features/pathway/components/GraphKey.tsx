@@ -20,12 +20,14 @@ import {
 } from '../graph/colors'
 import {
   selectColorBy,
+  selectHidesUnlinkedUnits,
   selectSharedOnly,
   selectShowsChemicalLinks,
   selectShowsNearMisses,
   selectShowsProteinLinks,
   selectShowsTerms,
   setColorBy,
+  setHidesUnlinkedUnits,
   setSharedOnly,
   setShowsChemicalLinks,
   setShowsNearMisses,
@@ -122,6 +124,7 @@ const GraphKey: React.FC<GraphKeyProps> = ({ graph }) => {
   const showsTerms = useAppSelector(selectShowsTerms)
   const colorBy = useAppSelector(selectColorBy)
   const sharedOnly = useAppSelector(selectSharedOnly)
+  const hidesUnlinkedUnits = useAppSelector(selectHidesUnlinkedUnits)
   const showsChemicalLinks = useAppSelector(selectShowsChemicalLinks)
   const showsProteinLinks = useAppSelector(selectShowsProteinLinks)
   const showsNearMisses = useAppSelector(selectShowsNearMisses)
@@ -259,6 +262,13 @@ const GraphKey: React.FC<GraphKeyProps> = ({ graph }) => {
               sample={<Beads count={2} />}
               isOn={sharedOnly}
               onChange={isOn => dispatch(setSharedOnly(isOn))}
+            />
+            <Toggle
+              label="Hide unconnected units"
+              title="Keeps what models share or what links them, and what a relation joins to it"
+              sample={<span className="w-8" />}
+              isOn={hidesUnlinkedUnits}
+              onChange={isOn => dispatch(setHidesUnlinkedUnits(isOn))}
             />
             {view === 'boxes' && (
               <Toggle

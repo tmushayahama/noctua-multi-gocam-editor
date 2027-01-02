@@ -1,3 +1,4 @@
+import { USUAL_FORMS } from '../data/currencyChemicals'
 import type { GraphModel } from '../models/cam'
 import { ActivityType, RootTypes } from '../models/cam'
 import type { JoinRule } from '../models/joinOptions'
@@ -16,6 +17,7 @@ export interface JoinCheck {
   /** The enabler, the chemical or the title of the model. */
   label: string
   reasons: string[]
+  note?: string
   boxUids: string[]
 }
 
@@ -160,6 +162,19 @@ export function getJoinChecks(
     })
   )
 
+  const otherForms = activities.filter(({ activities: [{ rootNode }] }) =>
+    USUAL_FORMS.has(rootNode.id)
+  )
+  const unusualForms = [
+    ...Map.groupBy(otherForms, ({ activities: [{ rootNode }] }) => rootNode.id),
+  ].map(([id, boxes]) => ({
+    uid: `form ${id}`,
+    label: getBoxLabel(boxes[0]),
+    reasons: ['Other form of a common chemical'],
+    note: `${id}, the GO list has ${USUAL_FORMS.get(id)}`,
+    boxUids: boxes.map(({ uid }) => uid),
+  }))
+
   const linkedGraph = { ...graph, chemicalLinks, proteinLinks: getProteinLinks(graph, models) }
   const drawnIds = getModelIds(activities.flatMap(box => box.activities))
   const unlinkedIds = drawnIds.length > 1 ? getUnlinkedModelIds(linkedGraph, drawnIds) : []
@@ -178,6 +193,7 @@ export function getJoinChecks(
     ...obsolete,
     ...withoutLocation,
     ...unlinkedChemicals,
+    ...unusualForms,
     ...unlinkedModels,
   ].sort((a, b) => a.label.localeCompare(b.label))
 }

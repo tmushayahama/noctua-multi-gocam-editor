@@ -1,4 +1,4 @@
-import { connectors, dia } from '@joint/core'
+import { anchors, connectors, dia } from '@joint/core'
 import type { g } from '@joint/core'
 import { ActivityType } from '@/features/gocam/models/cam'
 import type {
@@ -37,10 +37,16 @@ import {
   UNIT_COLOR,
   UNIT_EDGE_COLOR,
 } from './colors'
+import type { Arrangement, Place } from './arrangement'
+import { findPlaces } from './arrangement'
+import { BoxTitle } from './boxTitle'
 import { exportPng, exportSvg } from './exportPicture'
 import type { DrawOptions, GraphCanvas, GraphView, Opening, WindowPoint } from './graphCanvas'
+import { Hover } from './hover'
 import type { LayoutNode } from './layout'
 import { arrange, arrangeColumns, keepPositions } from './layout'
+import { LabeledLinkView } from './labeledLinkView'
+import { besideAnchor, placeLabels, spreadLines } from './lineLabels'
 import type { DrawnModel } from './modelBoxes'
 import { getGapIndex, getHome, getHomes, orderModels } from './modelBoxes'
 import { CardBox, cellNamespace, getPlainFarLabel, MoleculeBox, UnitBox } from './plainShapes'
@@ -57,7 +63,7 @@ import {
   NodeLink,
 } from './shapes'
 import type { SoftLine } from './softLines'
-import { followBoxes, getSoftLines, placeLabels, setSoftLine, softConnector } from './softLines'
+import { followBoxes, getSoftLines, setSoftLine, softConnector } from './softLines'
 
 const MIN_SCALE = 0.05
 const MAX_SCALE = 3
@@ -196,6 +202,12 @@ const createNearMissLine = ({ uid, boxUids: [sourceId, targetId], reasons }: Nea
     label: reasons.join(', '),
   })
 
+/** Its name is drawn apart from it. */
+const setLinkOpacity = (link: dia.Link, opacity: number) => {
+  link.attr('root/opacity', opacity)
+  if (link.label(0)) link.prop(['labels', 0, 'attrs', 'root', 'opacity'], opacity)
+}
+
 /** One color, or a part for each. */
 const getFill = (colors: string[]) =>
   colors.length === 1
@@ -213,6 +225,7 @@ export class CamCanvas implements GraphCanvas {
   onSelect: (uids: string[]) => void = () => {}
   onShowModel: (modelId: string) => void = () => {}
   onZoom: (scale: number) => void = () => {}
+  onMove: (before: Arrangement) => void = () => {}
 
   private graph = new dia.Graph({}, { cellNamespace })
   private paper: dia.Paper
@@ -223,8 +236,12 @@ export class CamCanvas implements GraphCanvas {
   private dottedLines = new Map<dia.Cell.ID, string[]>()
   private selectedUids: string[] = []
   private style: GraphStyle | null = null
-  /** How the lines between the boxes are drawn, by their ID. */
+  /** In "Boxes", the lines that are curves around the boxes, and how each is drawn, by its ID. */
+  private curvedLinks: dia.Link[] = []
   private softLines = new Map<string, SoftLine>()
+  /** The names of relations get a place once the lines are drawn. */
+  private hasNewLines = false
+  private hover = new Hover<dia.Cell>(cell => this.showConnections(cell))
   private view: GraphView = 'cards'
   private layout: GraphLayout = 'flow'
   private showsTerms = false
@@ -248,6 +265,8 @@ export class CamCanvas implements GraphCanvas {
       el,
       model: this.graph,
       cellViewNamespace: cellNamespace,
+      linkView: LabeledLinkView,
+      labelsLayer: 'cells',
       width: '100%',
       height: '100%',
       async: true,
@@ -258,6 +277,7 @@ export class CamCanvas implements GraphCanvas {
       defaultConnectionPoint: { name: 'boundary', args: { sticky: true } },
       defaultConnector: LINES.smooth,
       connectorNamespace: { ...connectors, soft: softConnector },
+      anchorNamespace: { ...anchors, beside: besideAnchor },
       // Dragging a box only changes the drawing. Relations are edited in a dialog.
       interactive: {
         elementMove: true,
@@ -274,29 +294,38 @@ export class CamCanvas implements GraphCanvas {
         (this.layout !== 'models' || this.getModelBoxId(child.model.id) === parent.model.id),
     })
     this.paper.on('scale', () => {
+      this.hover.stop()
       this.updateFar()
       this.updateCursor()
       this.onZoom(this.paper.scale().sx)
     })
     // The cytoplasm moves along with what is in it.
     this.paper.on('translate', (x: number, y: number) => {
+      this.hover.stop()
       this.container.style.backgroundPosition = `${x}px ${y}px`
+    })
+    this.paper.on('render:done', () => {
+      if (!this.hasNewLines) return
+      this.hasNewLines = false
+      placeLabels(this.paper)
     })
     this.updateFar()
     this.listenForMoving()
     this.listenForSelecting()
+    this.listenForHovering(el)
   }
 
   draw(
     { activities, edges, chemicalLinks, proteinLinks, nearMisses }: DrawnGraph,
     options: DrawOptions
   ) {
-    const { view, layout, models, opening } = options
+    const { view, layout, models, opening, arrangement } = options
     const showsTerms = view === 'boxes' && options.showsTerms
     const isUpdate = options.isUpdate ?? false
     const isFirst = this.boxes.size === 0
     // A unit that is shared from now on, or no longer, has to leave its place in this layout.
     const isKept = isUpdate && (layout !== 'models' || !this.hasNewHomes(activities))
+    const before = isUpdate ? isKept && this.getArrangement() : arrangement
     const oldPositions = isKept ? this.getPositions(activities) : new Map<string, dia.Point>()
     const selectedUnitUids = findBoxes(
       { activities: [...this.boxes.values()], edges: [] },
@@ -372,13 +401,23 @@ export class CamCanvas implements GraphCanvas {
       ...nearMisses.map(({ uid, boxUids }): [dia.Cell.ID, string[]] => [uid, boxUids]),
     ])
     this.paper.options.defaultConnector = view === 'cards' ? LINES.straightEnds : LINES.smooth
+    this.hover.stop()
     this.graph.resetCells([...nodes.flatMap(flatten), ...links, ...nearMissLines])
     this.stacking = new Map(this.graph.getCells().map(cell => [cell.id, cell.z()]))
+    const places = before ? this.findPlaces(before) : null
     if (columns) arrangeColumns(columns, links)
     else arrange(nodes, links)
-    keepPositions(nodes, oldPositions)
-    this.drawSoftLines(view === 'boxes' ? links : [])
+    keepPositions(nodes, (!isUpdate && places) || oldPositions)
     nodes.forEach(embed)
+    if (places && this.isAllAsBefore(places)) this.setPlaces(places)
+    this.curvedLinks = view === 'boxes' ? links : []
+    this.drawSoftLines()
+    if (view !== 'boxes') spreadLines(this.graph)
+    this.hasNewLines = true
+    for (const element of this.graph.getElements()) {
+      if (element instanceof CellBox)
+        BoxTitle.show(element, this.paper, !CellBox.getModelId(element.id))
+    }
     if (this.style) this.setStyle(this.style)
     if (watched && this.boxes.has(watched.uid)) return this.keepInPlace(watched)
     if (!isUpdate || isFirst || isOpenedAnew) return this.open(models)
@@ -391,17 +430,84 @@ export class CamCanvas implements GraphCanvas {
     }
   }
 
-  private drawSoftLines(links: dia.Link[]) {
+  getArrangement() {
+    return Object.fromEntries(
+      this.graph.getElements().map((element): [string, Place] => {
+        const { x, y } = element.position()
+        const { width, height } = element.size()
+        const parentId = element.parent()
+        const home = this.layout === 'models' ? this.getModelBoxId(element.id) : null
+        return [
+          String(element.id),
+          {
+            x,
+            y,
+            width,
+            height,
+            ...((parentId || home) && { parentId: String(parentId || home) }),
+            ...(home && !parentId && { isOutside: true }),
+          },
+        ]
+      })
+    )
+  }
+
+  setArrangement(arrangement: Arrangement) {
+    const old = this.getArrangement()
+    const places = this.findPlaces(arrangement) ?? new Map<string, Place>()
+    this.hover.stop()
+    this.setPlaces(places)
+    this.drawSoftLines()
+    this.hasNewLines = true
+    this.reveal(
+      [...places].filter(([id, { x, y }]) => old[id].x !== x || old[id].y !== y).map(([id]) => id)
+    )
+  }
+
+  /** Null when a unit has become shared since then, or is no longer, because then it belongs somewhere else. */
+  private findPlaces(arrangement: Arrangement) {
+    const ids = this.graph.getElements().map(({ id }) => String(id))
+    const places = findPlaces(arrangement, ids, [...this.boxes.values()])
+    const isOutdated =
+      this.layout === 'models' &&
+      [...places].some(([id, { parentId = null }]) => parentId !== this.getModelBoxId(id))
+    return isOutdated || places.size === 0 ? null : places
+  }
+
+  /** Nothing is new or has another size, so the boxes around it all still fit. */
+  private isAllAsBefore(places: Map<string, Place>) {
+    return this.graph.getElements().every(element => {
+      const place = places.get(String(element.id))
+      const { width, height } = element.size()
+      if (!place?.width || !place.height) return false
+      // Kept ones are in whole pixels.
+      const isSame = Math.abs(place.width - width) < 1 && Math.abs(place.height - height) < 1
+      return isSame || element instanceof CellBox
+    })
+  }
+
+  private setPlaces(places: Map<string, Place>) {
+    for (const [id, { x, y, width, height, parentId, isOutside }] of places) {
+      const element = this.graph.getCell(id) as dia.Element
+      element.position(x, y)
+      if (element instanceof CellBox && width && height) element.resize(width, height)
+      const newParentId = isOutside ? undefined : parentId
+      if ((element.parent() || undefined) === newParentId) continue
+      element.getParentCell()?.unembed(element)
+      if (newParentId) this.graph.getCell(newParentId)?.embed(element)
+    }
+  }
+
+  private drawSoftLines() {
     const boxes = this.graph
       .getElements()
       .filter(element => !(element instanceof CellBox))
       .map(element => ({ id: element.id, area: element.getBBox() }))
-    this.softLines = getSoftLines(links, boxes)
-    for (const link of links) {
+    this.softLines = getSoftLines(this.curvedLinks, boxes)
+    for (const link of this.curvedLinks) {
       const line = this.softLines.get(String(link.id))
       if (line) setSoftLine(link, line)
     }
-    placeLabels(links, this.softLines, boxes)
   }
 
   setStyle(style: GraphStyle) {
@@ -478,7 +584,7 @@ export class CamCanvas implements GraphCanvas {
     }
     for (const { uid, edges } of this.edges.values()) {
       const link = this.graph.getCell(uid) as NodeLink
-      link.attr('root/opacity', isFaded(edges, [uid]) ? FADED : 1)
+      setLinkOpacity(link, isFaded(edges, [uid]) ? FADED : 1)
       link.setSelected(selectedUids.includes(uid))
     }
     for (const link of this.chemicalLinks) {
@@ -491,7 +597,7 @@ export class CamCanvas implements GraphCanvas {
       const ends = [line.source().id, line.target().id].map(String)
       const units = ends.flatMap(id => this.boxes.get(id)?.activities ?? [])
       const uids = [...ends, ...(this.dottedLines.get(line.id) ?? [])]
-      line.attr('root/opacity', isFaded(units, uids) ? FADED : 1)
+      setLinkOpacity(line, isFaded(units, uids) ? FADED : 1)
       line.setSelected(selectedUids.includes(String(line.id)))
     }
   }
@@ -531,6 +637,7 @@ export class CamCanvas implements GraphCanvas {
   }
 
   destroy() {
+    this.hover.stop()
     this.stopListening.abort()
     this.paper.remove()
   }
@@ -782,8 +889,9 @@ export class CamCanvas implements GraphCanvas {
       const existing = groups.get(key)
       if (existing) return existing.children!
       const isPlain = view !== 'cell'
+      const id = `place ${key}`
       const group = {
-        element: isPlain ? CellBox.createPlain(label, kind) : CellBox.create(label, kind),
+        element: isPlain ? CellBox.createPlain(id, label, kind) : CellBox.create(id, label, kind),
         children: [],
         frame: (isPlain ? getPlainFrame : getCellFrame)(label, kind),
       }
@@ -814,15 +922,18 @@ export class CamCanvas implements GraphCanvas {
     let last = { x: 0, y: 0 }
     /** Those to what stays where it is. Null when nothing has moved yet. */
     let movedLines: dia.Link[] | null = null
+    let before: Arrangement = {}
     this.paper.on('element:pointerdown', (elementView: dia.ElementView, event: dia.Event) => {
       last = elementView.model.position()
       movedLines = null
+      before = this.getArrangement()
       if (!isInside(elementView, event)) return
       if (!event.shiftKey && !this.canFillView(elementView.model)) return
       elementView.preventDefaultInteraction(event)
       this.dragBackground(event)
     })
     this.paper.on('element:pointermove', ({ model }: dia.ElementView) => {
+      this.hover.stop()
       const { x, y } = model.position()
       if (this.selectedUids.includes(String(model.id))) {
         for (const uid of this.selectedUids) {
@@ -848,6 +959,10 @@ export class CamCanvas implements GraphCanvas {
     // JointJS raises what is dragged, with its arrows, and leaves it there.
     this.paper.on('element:pointerup', () => {
       for (const cell of this.graph.getCells()) cell.set('z', this.stacking.get(cell.id))
+      if (!movedLines) return
+      movedLines = null
+      this.hasNewLines = true
+      this.onMove(before)
     })
   }
 
@@ -864,6 +979,40 @@ export class CamCanvas implements GraphCanvas {
       const ends = [line.source().id, line.target().id]
       return ends.filter(id => id && movedIds.has(id)).length === 1
     })
+  }
+
+  private listenForHovering(el: HTMLElement) {
+    el.addEventListener('pointermove', ({ target, buttons }) => {
+      if (buttons > 0) return
+      const cell = this.paper.findView(target as SVGElement)?.model
+      // Inside a cell or model box there is always something, so that says nothing.
+      this.hover.moveTo(cell && !(cell instanceof CellBox) ? cell : null)
+    })
+    el.addEventListener('pointerleave', () => this.hover.moveTo(null))
+  }
+
+  /** Fade all but this box or line, its lines and what they lead to. */
+  private showConnections(cell: dia.Cell | null) {
+    const { container, graph } = this
+    // What the curator follows or highlights is not to be disturbed.
+    const isPointing = cell !== null && !this.style?.focus && !this.style?.highlightedModelId
+    container.classList.toggle('is-pointing', isPointing)
+    if (!isPointing) return
+    const lines = (cell.isLink() ? [cell] : graph.getConnectedLinks(cell)) as dia.Link[]
+    const getEnds = (link: dia.Link) =>
+      [link.getSourceElement(), link.getTargetElement()].filter(end => end !== null)
+    // A chemical link is a box of its own, between what it connects.
+    const chemicalNodes = lines.flatMap(getEnds).filter(end => end instanceof ChemicalNode)
+    const allLines = [...lines, ...chemicalNodes.flatMap(node => graph.getConnectedLinks(node))]
+    const boxes = [...(cell.isElement() ? [cell] : []), ...allLines.flatMap(getEnds)]
+    const ids = new Set(
+      [...allLines, ...boxes, ...boxes.flatMap(box => box.getAncestors())].map(({ id }) =>
+        String(id)
+      )
+    )
+    for (const el of container.querySelectorAll('[model-id]')) {
+      el.classList.toggle('is-pointed', ids.has(el.getAttribute('model-id')!))
+    }
   }
 
   private listenForSelecting() {

@@ -2,7 +2,8 @@ import type React from 'react'
 import type { RefObject } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActionIcon, Button, CloseButton, Loader } from '@mantine/core'
-import { TbMaximize, TbMinus, TbPlus } from 'react-icons/tb'
+import { useHotkeys } from '@mantine/hooks'
+import { TbArrowBackUp, TbMaximize, TbMinus, TbPlus, TbWand } from 'react-icons/tb'
 import { useAppDispatch, useAppSelector } from '@/app/hooks'
 import { showToast } from '@/@noctua.core/components/toast/toastSlice'
 import { useOpenModels } from '@/features/gocam/hooks/useOpenModels'
@@ -16,6 +17,7 @@ import { INSIDE_COLOR, PLAIN_CANVAS_COLOR } from '../graph/colors'
 import type { GraphCanvas } from '../graph/graphCanvas'
 import type { DrawnModel } from '../graph/modelBoxes'
 import { getWheelFactor } from '../graph/wheelZoom'
+import { useArrangement } from '../hooks/useArrangement'
 import { useGraphOptions } from '../hooks/useGraphOptions'
 import { useOpening } from '../hooks/useOpening'
 import { useTrace } from '../hooks/useTrace'
@@ -47,6 +49,8 @@ interface PathwayGraphProps {
   models: GraphModel[]
   /** Changes when the graph should be arranged anew. */
   viewKey: string
+  /** What the browser keeps the arrangement of this graph under. */
+  storageKey: string
   isLoading: boolean
   /** Filled in here, for the toolbar and the panels to show boxes with. */
   canvasRef: RefObject<GraphCanvas | null>
@@ -57,6 +61,7 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
   graph,
   models,
   viewKey,
+  storageKey,
   isLoading,
   canvasRef,
 }) => {
@@ -72,6 +77,12 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
   const { opening } = useOpening()
   const [canvas, setCanvas] = useState<GraphCanvas | null>(null)
   const [hidesHint, setHidesHint] = useState(false)
+  const { opened, resets, isArranged, canUndo, undo, arrangeAgain } = useArrangement(
+    canvas,
+    isLoading ? '' : viewKey,
+    storageKey
+  )
+  useHotkeys([['mod+Z', undo]])
   const containerRef = useRef<HTMLDivElement>(null)
   const frameRef = useRef<HTMLDivElement>(null)
   const zoomRef = useRef<HTMLSpanElement>(null)
@@ -135,16 +146,31 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
   // Once, when the last model is in, so the graph doesn't jump with each one.
   useEffect(() => {
     if (isLoading || !canvas || canvas !== canvasRef.current) return
+    const arrangedKey = `${resets} ${viewKey}`
     canvas.draw(graph, {
       view,
       layout,
       models: drawnModels,
       showsTerms,
       opening,
-      isUpdate: viewKey === drawnViewKey.current,
+      isUpdate: arrangedKey === drawnViewKey.current,
+      arrangement: opened,
     })
-    drawnViewKey.current = viewKey
-  }, [canvas, canvasRef, graph, view, layout, drawnModels, showsTerms, opening, viewKey, isLoading])
+    drawnViewKey.current = arrangedKey
+  }, [
+    canvas,
+    canvasRef,
+    graph,
+    view,
+    layout,
+    drawnModels,
+    showsTerms,
+    opening,
+    viewKey,
+    isLoading,
+    opened,
+    resets,
+  ])
 
   // After every render: a redraw makes new shapes, and unchanged ones cost nothing.
   useEffect(() => {
@@ -204,6 +230,23 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
         ) : (
           <>
             <div className="absolute right-0 bottom-0 flex items-center gap-0.5 rounded-full bg-white p-1.5 shadow-panel">
+              <ActionIcon
+                aria-label="Undo move"
+                title="Undo move (Ctrl+Z)"
+                disabled={!canUndo}
+                onClick={undo}
+              >
+                <TbArrowBackUp />
+              </ActionIcon>
+              <ActionIcon
+                aria-label="Arrange again"
+                title="Arrange again, without what you moved"
+                disabled={!isArranged}
+                onClick={arrangeAgain}
+              >
+                <TbWand />
+              </ActionIcon>
+              <span className="mx-1 h-5 w-px bg-line" />
               <ActionIcon aria-label="Zoom out" onClick={() => canvas?.zoomBy(1 / 1.3)}>
                 <TbMinus />
               </ActionIcon>
