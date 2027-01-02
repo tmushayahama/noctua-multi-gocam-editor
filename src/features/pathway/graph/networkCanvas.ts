@@ -17,7 +17,7 @@ import {
   SHARED_COLOR,
   MOLECULE_DOT_COLOR,
 } from './colors'
-import type { DrawOptions, GraphCanvas } from './graphCanvas'
+import type { DrawOptions, GraphCanvas, WindowPoint } from './graphCanvas'
 import type { NetworkElements } from './networkElements'
 import { getModelNetwork, getUnitNetwork } from './networkElements'
 import { FONT_FAMILY } from './shapes'
@@ -260,11 +260,14 @@ export class NetworkCanvas implements GraphCanvas {
     })
   }
 
-  zoomBy(factor: number) {
+  zoomBy(factor: number, at?: WindowPoint) {
     const { x, y, width, height } = this.getFreeArea()
+    const { left, top } = this.container.getBoundingClientRect()
     this.cy.zoom({
       level: this.cy.zoom() * factor,
-      renderedPosition: { x: x + width / 2, y: y + height / 2 },
+      renderedPosition: at
+        ? { x: at.clientX - left, y: at.clientY - top }
+        : { x: x + width / 2, y: y + height / 2 },
     })
   }
 

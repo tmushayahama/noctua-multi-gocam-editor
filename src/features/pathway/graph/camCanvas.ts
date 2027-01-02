@@ -37,12 +37,12 @@ import {
   UNIT_EDGE_COLOR,
 } from './colors'
 import { exportPng, exportSvg } from './exportPicture'
-import type { DrawOptions, GraphCanvas, GraphView } from './graphCanvas'
+import type { DrawOptions, GraphCanvas, GraphView, WindowPoint } from './graphCanvas'
 import type { LayoutNode } from './layout'
 import { arrange, arrangeColumns, keepPositions } from './layout'
 import type { DrawnModel } from './modelBoxes'
 import { getGapIndex, getHome, getHomes, orderModels } from './modelBoxes'
-import { cellNamespace, getPlainFarLabel, MoleculeBox, UnitBox } from './plainShapes'
+import { CardBox, cellNamespace, getPlainFarLabel, MoleculeBox, UnitBox } from './plainShapes'
 import { getMoleculeUids, isDrawnReversed } from './relationStyles'
 import {
   CellBox,
@@ -64,11 +64,22 @@ const MAX_SCALE = 3
 const FAR_SCALE = 0.4
 /** Below this the text on arrows is too small to read, and only in the way. */
 const LABELS_SCALE = 0.55
+/** From here on a card shows all its terms, because they can be read. */
+const NEAR_SCALE = 1.1
+/** The largest that boxes are brought into view: life-size, or for cards where their small terms are easy to read. */
+const MAX_OPEN_SCALE = { card: 1.3, other: 1 }
 /** The view opens on everything when it fits at this size, so the names can be read. */
 const OPEN_SCALE = { boxes: 0.24, cell: FAR_SCALE }
 /** Otherwise it opens on one model with at least this. */
 const READABLE_SCALE = 0.5
 const FADED = 0.15
+/** Cards are low, so a line that ends near a corner would run along their side. These meet it straight. */
+const LINES = {
+  smooth: { name: 'smooth' },
+  straightEnds: { name: 'curve', args: { distanceCoefficient: 0.4 } },
+} as const
+/** A pointer that moves no further, in pixels, is still a click. */
+const CLICK_DISTANCE = 5
 
 export type GraphLayout = 'flow' | 'cells' | 'models'
 export type ColorBy = 'default' | 'shared' | 'model'
@@ -102,11 +113,15 @@ export interface Focus {
   modelIds: string[]
 }
 
+/** The inside of a cell or model box, so the view can be moved from anywhere. Its title moves the box. */
+const isBackground = ({ model }: dia.ElementView, { target }: dia.Event) =>
+  model instanceof CellBox && (target as Element).matches('[joint-selector="body"]')
+
 const createElement = (
   box: JoinedActivity,
   { view, models, showsTerms }: DrawOptions
 ): dia.Element => {
-  const isPlain = view === 'boxes'
+  const isPlain = view !== 'cell'
   const { uid, type, activities } = box
   if (type === ActivityType.MOLECULE) {
     const location = activities[0].nodes.find(isLocation)
@@ -132,6 +147,7 @@ const createElement = (
         beadColor: getModelBead(index),
       })),
   }
+  if (view === 'cards') return CardBox.createCard(unit)
   return isPlain ? UnitBox.create(unit, showsTerms) : NodeCellList.create(unit)
 }
 
@@ -207,12 +223,13 @@ export class CamCanvas implements GraphCanvas {
   private style: GraphStyle | null = null
   /** How the lines between the boxes are drawn, by their ID. */
   private softLines = new Map<string, SoftLine>()
-  private view: GraphView = 'boxes'
+  private view: GraphView = 'cards'
   private layout: GraphLayout = 'flow'
   private showsTerms = false
   /** How everything is stacked: cell boxes, organelle boxes, arrows, then units and molecules. */
   private stacking = new Map<dia.Cell.ID, number | undefined>()
   private stopListening = new AbortController()
+  private pressedAt: WindowPoint = { clientX: 0, clientY: 0 }
 
   /** `frame` is the part of the container that no panel covers. */
   constructor(
@@ -222,6 +239,7 @@ export class CamCanvas implements GraphCanvas {
     // JointJS removes its element when destroyed, so it gets one of its own.
     const el = document.createElement('div')
     container.appendChild(el)
+    el.addEventListener('pointerdown', event => (this.pressedAt = event), { capture: true })
     this.paper = new dia.Paper({
       el,
       model: this.graph,
@@ -230,10 +248,11 @@ export class CamCanvas implements GraphCanvas {
       height: '100%',
       async: true,
       sorting: dia.Paper.sorting.APPROX,
-      // A pointer that moves this little is still a click.
-      clickThreshold: 5,
+      // JointJS counts how often the pointer moves, so a quick drag would be a click too.
+      clickThreshold: Infinity,
+      guard: event => event.type === 'click' && this.hasDragged(event),
       defaultConnectionPoint: { name: 'boundary', args: { sticky: true } },
-      defaultConnector: { name: 'smooth' },
+      defaultConnector: LINES.smooth,
       connectorNamespace: { ...connectors, soft: softConnector },
       // Dragging a box only changes the drawing. Relations are edited in a dialog.
       interactive: {
@@ -267,7 +286,8 @@ export class CamCanvas implements GraphCanvas {
     { activities, edges, chemicalLinks, proteinLinks, nearMisses }: DrawnGraph,
     options: DrawOptions
   ) {
-    const { view, layout, models, showsTerms } = options
+    const { view, layout, models } = options
+    const showsTerms = view === 'boxes' && options.showsTerms
     const isUpdate = options.isUpdate ?? false
     const isFirst = this.boxes.size === 0
     // A unit that is shared from now on, or no longer, has to leave its place in this layout.
@@ -285,7 +305,7 @@ export class CamCanvas implements GraphCanvas {
         getTermLabel(link.chemical),
         getPlaceLabel(link)
       )
-      if (view === 'boxes') {
+      if (view !== 'cell') {
         const { width, height } = element.size()
         element.attr({
           body: { rx: 7, ry: 7, fill: PLAIN_SHARED_COLOR.fill },
@@ -344,6 +364,7 @@ export class CamCanvas implements GraphCanvas {
       ...proteinLinks.map(({ uid }): [dia.Cell.ID, string[]] => [uid, [uid]]),
       ...nearMisses.map(({ uid, boxUids }): [dia.Cell.ID, string[]] => [uid, boxUids]),
     ])
+    this.paper.options.defaultConnector = view === 'cards' ? LINES.straightEnds : LINES.smooth
     this.graph.resetCells([...nodes.flatMap(flatten), ...links, ...nearMissLines])
     this.stacking = new Map(this.graph.getCells().map(cell => [cell.id, cell.z()]))
     if (columns) arrangeColumns(columns, links)
@@ -390,7 +411,7 @@ export class CamCanvas implements GraphCanvas {
       const element = this.graph.getCell(uid)
       const isUnit = type === ActivityType.ACTIVITY
       const modelIdsOfBox = getModelIds(activities)
-      if (this.view === 'boxes') {
+      if (this.view !== 'cell') {
         const isShared = modelIdsOfBox.length > 1
         const kind = isShared
           ? PLAIN_SHARED_COLOR
@@ -468,16 +489,18 @@ export class CamCanvas implements GraphCanvas {
     }
   }
 
-  /** Zoom in or out around the middle of the view. */
-  zoomBy(factor: number) {
-    this.zoomAt(factor, this.getVisibleArea().center())
+  zoomBy(factor: number, at?: WindowPoint) {
+    const point = at
+      ? this.paper.clientToLocalPoint(at.clientX, at.clientY)
+      : this.getVisibleArea().center()
+    const scale = this.paper.scale().sx * factor
+    this.paper.scaleUniformAtPoint(Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale)), point)
   }
 
   fit() {
     this.showArea(this.graph.getBBox())
   }
 
-  /** Bring boxes into view, as large as fits but not larger than life. */
   showBoxes(uids: string[]) {
     this.showArea(this.graph.getCellsBBox(uids.flatMap(uid => this.graph.getCell(uid) ?? [])))
   }
@@ -583,7 +606,7 @@ export class CamCanvas implements GraphCanvas {
       contentArea: area,
       padding: this.getPadding(),
       minScale,
-      maxScale: 1,
+      maxScale: MAX_OPEN_SCALE[this.view === 'cards' ? 'card' : 'other'],
       horizontalAlign: 'middle',
       verticalAlign: 'middle',
     })
@@ -637,7 +660,11 @@ export class CamCanvas implements GraphCanvas {
     const isFar = sx < FAR_SCALE
     this.container.classList.toggle('is-far', isFar)
     this.container.classList.toggle('is-small', sx < LABELS_SCALE)
-    this.container.style.setProperty('--line-width', `${0.6 + 2 * sx}px`)
+    this.container.classList.toggle('is-near', sx >= NEAR_SCALE)
+    // In steps, because each change makes the browser style the whole drawing again.
+    const width = `${Math.round((0.6 + 2 * Math.min(sx, LABELS_SCALE)) * 4) / 4}px`
+    const { style } = this.container
+    if (style.getPropertyValue('--line-width') !== width) style.setProperty('--line-width', width)
   }
 
   /** Two columns for each model: the model, then what it shares with models further on. */
@@ -661,7 +688,7 @@ export class CamCanvas implements GraphCanvas {
         if (home === modelId) {
           own.push({
             element: elements[position],
-            isAside: view === 'boxes' && box.type === ActivityType.MOLECULE,
+            isAside: view !== 'cell' && box.type === ActivityType.MOLECULE,
           })
         }
         if (!home && getGapIndex(box, ordered) === index)
@@ -697,7 +724,7 @@ export class CamCanvas implements GraphCanvas {
     ) => {
       const existing = groups.get(key)
       if (existing) return existing.children!
-      const isPlain = view === 'boxes'
+      const isPlain = view !== 'cell'
       const group = {
         element: isPlain ? CellBox.createPlain(label, kind) : CellBox.create(label, kind),
         children: [],
@@ -720,29 +747,18 @@ export class CamCanvas implements GraphCanvas {
   }
 
   private listenForMoving() {
-    this.paper.on('paper:pan', (event: dia.Event, deltaX: number, deltaY: number) => {
-      event.preventDefault()
-      this.pan(-deltaX, -deltaY)
-    })
-    // Ctrl and the wheel, or pinching on a touchpad.
-    this.paper.on('paper:pinch', (event: dia.Event, x: number, y: number, factor: number) => {
-      event.preventDefault()
-      this.zoomAt(factor, { x, y })
-    })
-
-    this.paper.on('blank:pointerdown', event => {
-      if (!event.shiftKey) {
-        this.whileDragging(({ movementX, movementY }) => this.pan(movementX, movementY))
-      }
-    })
+    this.paper.on('blank:pointerdown', event => this.dragBackground(event))
 
     // The other selected boxes follow the one that is dragged.
     let last = { x: 0, y: 0 }
     /** Those to what stays where it is. Null when nothing has moved yet. */
     let movedLines: dia.Link[] | null = null
-    this.paper.on('element:pointerdown', ({ model }: dia.ElementView) => {
-      last = model.position()
+    this.paper.on('element:pointerdown', (elementView: dia.ElementView, event: dia.Event) => {
+      last = elementView.model.position()
       movedLines = null
+      if (!isBackground(elementView, event)) return
+      elementView.preventDefaultInteraction(event)
+      this.dragBackground(event)
     })
     this.paper.on('element:pointermove', ({ model }: dia.ElementView) => {
       const { x, y } = model.position()
@@ -789,7 +805,9 @@ export class CamCanvas implements GraphCanvas {
   }
 
   private listenForSelecting() {
-    this.paper.on('element:pointerclick', ({ model }: dia.ElementView, event: dia.Event) => {
+    this.paper.on('element:pointerclick', (elementView: dia.ElementView, event: dia.Event) => {
+      if (isBackground(elementView, event)) return this.clickBackground(event)
+      const { model } = elementView
       const uid = String(model.id)
       if (model instanceof ChemicalNode) return this.onSelect([uid])
       if (model instanceof CellBox) {
@@ -808,13 +826,22 @@ export class CamCanvas implements GraphCanvas {
       const edge = this.edges.get(String(model.id))?.edges[0]
       this.onSelect(edge ? [edge.uid] : (this.dottedLines.get(model.id) ?? []))
     })
-    this.paper.on('blank:pointerclick', (event: dia.Event) => {
-      if (!event.shiftKey) this.onSelect([])
-    })
+    this.paper.on('blank:pointerclick', (event: dia.Event) => this.clickBackground(event))
+  }
 
-    this.paper.on('blank:pointerdown', event => {
-      if (event.shiftKey) this.drawRectangle(event.clientX!, event.clientY!)
-    })
+  private hasDragged({ clientX, clientY }: dia.Event) {
+    const { pressedAt } = this
+    const distance = Math.hypot(clientX! - pressedAt.clientX, clientY! - pressedAt.clientY)
+    return distance > CLICK_DISTANCE
+  }
+
+  private clickBackground(event: dia.Event) {
+    if (!event.shiftKey) this.onSelect([])
+  }
+
+  private dragBackground(event: dia.Event) {
+    if (event.shiftKey) return this.drawRectangle(event.clientX!, event.clientY!)
+    this.whileDragging(({ movementX, movementY }) => this.pan(movementX, movementY))
   }
 
   /** Shift and drag: select everything the rectangle touches. */
@@ -860,11 +887,6 @@ export class CamCanvas implements GraphCanvas {
       },
       options
     )
-  }
-
-  private zoomAt(factor: number, point: dia.Point) {
-    const scale = this.paper.scale().sx * factor
-    this.paper.scaleUniformAtPoint(Math.min(MAX_SCALE, Math.max(MIN_SCALE, scale)), point)
   }
 
   private pan(deltaX: number, deltaY: number) {

@@ -42,14 +42,20 @@ Env files are `.env.<mode>` (committed, no secrets); runtime vars are prefixed `
 A box can hold several units of one model (`copies.ts`), so a box and a model don't name one unit: pass
 its `uid`, and count models with `getModelIds`.
 
-Three viewers draw the same graph behind one interface, `GraphCanvas`, and `UnitTable.tsx` shows it as a table. `camCanvas.ts` (`@joint/core` 4)
-draws "Boxes", the default, with `plainShapes.ts`, and "Cell drawing" with `shapes.ts` and `blobs.ts`.
+Four viewers draw the same graph behind one interface, `GraphCanvas`, and `UnitTable.tsx` shows it as a table. `camCanvas.ts` (`@joint/core` 4)
+draws "Cards", the default, and "Boxes" with `plainShapes.ts`, and "Cell drawing" with `shapes.ts` and `blobs.ts`.
 `networkCanvas.ts` (Cytoscape, loaded when needed) draws "Network". What is drawn, such as a new kind of link, has to
 be added to both. How a relation looks is in `relationStyles.ts`, copied from the GO-CAM viewer (`go-gocam-viewer`) so it
 matches the Alliance preview: solid or dashed is a relation, dotted is what the app works out itself.
 
 `layout.ts` (`dagre`) places everything. In "Boxes", `softLines.ts` then draws each line as one curve that stays out of other
 boxes where it can. Right-angled lines were tried and looked bad, so keep them smooth, also while dragging.
+
+A card keeps its size and says more the closer it is: CSS classes on the canvas (`is-far`, `is-near`) hide and show its parts.
+Hidden text has to be `display: none`, and nothing may change a style of the whole canvas at every step, or zooming gets slow.
+
+Scrolling zooms in every viewer (`wheelZoom.ts`), and dragging anything empty moves the view. The inside of a cell or model
+box counts as empty, so such a box moves by its title.
 
 The page is navy, pale blue and gold, and gold is where models meet. The curators want it plain and professional, like
 their prototype: rounded shapes only in "Cell drawing". A model has the same number and color everywhere. Colors come

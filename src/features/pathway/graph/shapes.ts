@@ -92,10 +92,10 @@ export const countLines = (text: string, fullWidth: number, font: string) => {
  * The name in large letters, shown instead of the other text when zoomed out. Short names get the
  * largest letters that fit.
  */
-export const getFarLabelAttrs = (label: string, width: number) => {
+export const getFarLabelAttrs = (label: string, width: number, height: number) => {
   const text = splitName(label).name
   const longestWord = Math.max(...text.split(' ').map(word => measure(word, '700 10px') / 10))
-  return { text, fontSize: Math.min(60, Math.max(14, (width * 0.76) / longestWord)) }
+  return { text, fontSize: Math.min(60, height / 2, Math.max(14, (width * 0.76) / longestWord)) }
 }
 
 export const farLabel = {
@@ -142,12 +142,14 @@ const rowText = {
   textVerticalAnchor: 'middle',
 }
 
+export const rowMarkup: dia.MarkupJSON = [
+  { tagName: 'text', selector: 'relation' },
+  { tagName: 'text', selector: 'term' },
+]
+
 export const rowGroup: dia.Element.PortGroup = {
   position: rowPosition,
-  markup: [
-    { tagName: 'text', selector: 'relation' },
-    { tagName: 'text', selector: 'term' },
-  ],
+  markup: rowMarkup,
   attrs: {
     relation: { ...rowText, fontSize: 10, fill: MUTED_COLOR },
     term: { ...rowText, fontSize: 12, lineHeight: ROW_LINE, fill: INK_COLOR },
@@ -155,13 +157,21 @@ export const rowGroup: dia.Element.PortGroup = {
 }
 
 /** A row for each term, below each other from `top`. */
-export const createRows = (rows: BoxRow[], top: number) => {
+export const createRows = (
+  rows: BoxRow[],
+  top: number,
+  { width: boxWidth, margin, termLeft } = {
+    width: BOX_WIDTH,
+    margin: MARGIN,
+    termLeft: TERM_LEFT,
+  }
+) => {
   let y = top
-  const ports = rows.map(({ relation, term, depth }): dia.Element.Port => {
-    const relationLeft = MARGIN + Math.min(depth, 3) * 7
-    const relationWidth = TERM_LEFT - relationLeft - 6
-    const x = relation ? TERM_LEFT : MARGIN
-    const termWidth = BOX_WIDTH - x - MARGIN
+  const ports = rows.map(({ relation, term, depth }) => {
+    const relationLeft = margin + Math.min(depth, 3) * 7
+    const relationWidth = termLeft - relationLeft - 6
+    const x = relation ? termLeft : margin
+    const termWidth = boxWidth - x - margin
     const font = relation ? '400 12px' : '500 12px'
     const lines = Math.max(
       countLines(term, termWidth, font),
@@ -171,7 +181,7 @@ export const createRows = (rows: BoxRow[], top: number) => {
     const port = {
       group: ROWS,
       args: { y },
-      size: { width: BOX_WIDTH, height },
+      size: { width: boxWidth, height },
       attrs: {
         relation: {
           text: relation,
@@ -298,7 +308,6 @@ export class NodeCellList extends dia.Element {
       },
       count: { text: count, y: headerHeight - 15 },
       sheet: { y: headerHeight, height: `calc(h-${headerHeight + SHEET_BOTTOM})` },
-      farLabel: getFarLabelAttrs(label, BOX_WIDTH - 16),
     })
 
     const { ports, bottom } = createRows(rows, headerHeight + 6)
@@ -308,7 +317,12 @@ export class NodeCellList extends dia.Element {
     const getPath = (bumps: typeof BUMPS) =>
       getBlobPath(splitName(label).name, { width: BOX_WIDTH, height, ...bumps })
     const d = getPath(BUMPS)
-    box.attr({ shadow: { d }, body: { d }, farBody: { d: getPath(FAR_BUMPS) } })
+    box.attr({
+      shadow: { d },
+      body: { d },
+      farBody: { d: getPath(FAR_BUMPS) },
+      farLabel: getFarLabelAttrs(label, BOX_WIDTH - 16, height),
+    })
     box.resize(BOX_WIDTH, height)
     return box
   }
@@ -379,7 +393,7 @@ export class NodeCellMolecule extends dia.Element {
     const place = [location && `in ${location}`, count].filter(Boolean).join('\n')
     molecule.attr('label', { text: name, y: place ? 'calc(0.42*h)' : 'calc(h/2)' })
     molecule.attr('place/text', place)
-    molecule.attr('farLabel', getFarLabelAttrs(name, MOLECULE_SIZE))
+    molecule.attr('farLabel', getFarLabelAttrs(name, MOLECULE_SIZE, MOLECULE_SIZE))
     return molecule
   }
 }
@@ -429,7 +443,10 @@ export class ChemicalNode extends dia.Element {
   static create(uid: string, chemical: string, place: string) {
     const node = new ChemicalNode({ id: uid })
     node.attr('label/text', `${chemical}\n${place}`)
-    node.attr('farLabel', getFarLabelAttrs(chemical, CHEMICAL_NODE_SIZE.width))
+    node.attr(
+      'farLabel',
+      getFarLabelAttrs(chemical, CHEMICAL_NODE_SIZE.width, CHEMICAL_NODE_SIZE.height)
+    )
     return node
   }
 
@@ -489,12 +506,12 @@ export class CellBox extends dia.Element {
       ...super.defaults,
       type: 'noctua.CellBox',
       attrs: {
-        root: { cursor: 'move' },
         body: { fill: 'none' },
-        lipids: { fill: 'none' },
-        outerHeads: { fill: 'none', strokeLinecap: 'round' },
-        innerHeads: { fill: 'none', strokeLinecap: 'round' },
+        lipids: { fill: 'none', cursor: 'move' },
+        outerHeads: { fill: 'none', strokeLinecap: 'round', cursor: 'move' },
+        innerHeads: { fill: 'none', strokeLinecap: 'round', cursor: 'move' },
         label: {
+          cursor: 'move',
           x: MODEL_FRAME.padding,
           y: MODEL_FRAME.titleHeight / 2 + 4,
           fontFamily: FONT_FAMILY,

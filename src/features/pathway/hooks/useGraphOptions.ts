@@ -12,10 +12,10 @@ const isGraphLayout = (name: string): name is GraphLayout =>
 
 const DEFAULT_LAYOUT: GraphLayout = 'models'
 
-const isGraphView = (name: string): name is GraphView =>
-  name === 'boxes' || name === 'network' || name === 'cell' || name === 'table'
+const VIEWS: string[] = ['cards', 'boxes', 'network', 'cell', 'table'] satisfies GraphView[]
+const isGraphView = (name: string): name is GraphView => VIEWS.includes(name)
 
-const DEFAULT_VIEW: GraphView = 'boxes'
+const DEFAULT_VIEW: GraphView = 'cards'
 
 /**
  * The join rule, the layout and the viewer. They are in the page address, so a shared link has them. Only what was

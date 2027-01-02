@@ -15,6 +15,7 @@ import { getCrowdImage } from '../graph/blobs'
 import { INSIDE_COLOR, PLAIN_CANVAS_COLOR } from '../graph/colors'
 import type { GraphCanvas } from '../graph/graphCanvas'
 import type { DrawnModel } from '../graph/modelBoxes'
+import { getWheelFactor } from '../graph/wheelZoom'
 import { useGraphOptions } from '../hooks/useGraphOptions'
 import { useTrace } from '../hooks/useTrace'
 import {
@@ -111,6 +112,21 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
     }
   }, [canvasRef, dispatch, isNetwork])
 
+  // The same for every viewer. React can't keep the page from scrolling, and Cytoscape has a wheel of its own.
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container || !canvas) return
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault()
+      event.stopPropagation()
+      const isDragging = event.buttons > 0
+      if (!isDragging) canvas.zoomBy(getWheelFactor(event), event)
+    }
+    const options = { capture: true, passive: false }
+    container.addEventListener('wheel', onWheel, options)
+    return () => container.removeEventListener('wheel', onWheel, options)
+  }, [canvas])
+
   // With another viewer, the old canvas is destroyed before the effects below run, but still in the
   // state. The ref is already empty then.
 
@@ -153,7 +169,7 @@ const PathwayGraph: React.FC<PathwayGraphProps> = ({
     <>
       {/* Behind the panels, over the whole page. What lies on it is in the part that stays free. */}
       <div
-        className="graph-canvas absolute inset-0 overflow-hidden select-none"
+        className="graph-canvas absolute inset-0 cursor-grab overflow-hidden select-none active:cursor-grabbing"
         style={view === 'cell' ? INSIDE : PLAIN}
         ref={containerRef}
       />
